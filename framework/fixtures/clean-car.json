@@ -1,0 +1,9 @@
+{
+ "plugins": [
+  {
+   "folder": "NBT-AAD",
+   "name": "NBT-AAD",
+   "connector": null
+  }
+ ]
+}

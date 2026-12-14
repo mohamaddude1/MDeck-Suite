@@ -1,0 +1,192 @@
+[
+ {
+  "path": "optional-extras/MCodes/MCodes.manifest",
+  "connector": 105,
+  "menu_text": "Engine codes",
+  "weight": 195,
+  "descfile_max_x": 1440,
+  "descfile_max_y": 540,
+  "image_db": true,
+  "text_db": true
+ },
+ {
+  "path": "optional-extras/XDriveControl/XDriveControl.manifest",
+  "connector": 112,
+  "menu_text": "xDrive",
+  "weight": 188,
+  "descfile_max_x": 1260,
+  "descfile_max_y": 411,
+  "image_db": true,
+  "text_db": false
+ },
+ {
+  "path": "optional-extras/ExhaustOwl/ExhaustOwl.manifest",
+  "connector": 118,
+  "menu_text": "Exhaust",
+  "weight": 182,
+  "descfile_max_x": 1240,
+  "descfile_max_y": 438,
+  "image_db": true,
+  "text_db": false
+ },
+ {
+  "path": "apps/MBoost/MBoost.manifest",
+  "connector": 260,
+  "menu_text": "Gauges",
+  "weight": 273,
+  "descfile_max_x": 1440,
+  "descfile_max_y": 540,
+  "image_db": true,
+  "text_db": true
+ },
+ {
+  "path": "apps/MShift/MShift.manifest",
+  "connector": 261,
+  "menu_text": "Shift",
+  "weight": 272,
+  "descfile_max_x": 1440,
+  "descfile_max_y": 540,
+  "image_db": true,
+  "text_db": true
+ },
+ {
+  "path": "apps/MTemps/MTemps.manifest",
+  "connector": 262,
+  "menu_text": "Warm-up",
+  "weight": 271,
+  "descfile_max_x": 1440,
+  "descfile_max_y": 540,
+  "image_db": true,
+  "text_db": true
+ },
+ {
+  "path": "apps/MLaunch/MLaunch.manifest",
+  "connector": 263,
+  "menu_text": "Launch",
+  "weight": 270,
+  "descfile_max_x": 1440,
+  "descfile_max_y": 540,
+  "image_db": true,
+  "text_db": true
+ },
+ {
+  "path": "apps/HealthOwlFS/HealthOwlFS.manifest",
+  "connector": 264,
+  "menu_text": "Fault codes",
+  "weight": 269,
+  "descfile_max_x": 1240,
+  "descfile_max_y": 470,
+  "image_db": false,
+  "text_db": false
+ },
+ {
+  "path": "apps/MStrobe/MStrobe.manifest",
+  "connector": 265,
+  "menu_text": "Strobe",
+  "weight": 268,
+  "descfile_max_x": 1440,
+  "descfile_max_y": 540,
+  "image_db": true,
+  "text_db": true
+ },
+ {
+  "path": "apps/MTools/MTools.manifest",
+  "connector": 266,
+  "menu_text": "Tools",
+  "weight": 267,
+  "descfile_max_x": 1440,
+  "descfile_max_y": 540,
+  "image_db": false,
+  "text_db": true
+ },
+ {
+  "path": "apps/MService/MService.manifest",
+  "connector": 267,
+  "menu_text": "Service",
+  "weight": 266,
+  "descfile_max_x": 1440,
+  "descfile_max_y": 540,
+  "image_db": true,
+  "text_db": true
+ },
+ {
+  "path": "apps/SaveDiag/SaveDiag.manifest",
+  "connector": 268,
+  "menu_text": "Save diagnostics",
+  "weight": 265,
+  "descfile_max_x": 1440,
+  "descfile_max_y": 540,
+  "image_db": true,
+  "text_db": true
+ },
+ {
+  "path": "apps/SportDeck/SportDeck.manifest",
+  "connector": 269,
+  "menu_text": "Sport",
+  "weight": 264,
+  "descfile_max_x": 1260,
+  "descfile_max_y": 461,
+  "image_db": true,
+  "text_db": false
+ },
+ {
+  "path": "apps/RoadJet/RoadJet.manifest",
+  "connector": 270,
+  "menu_text": "RoadJet",
+  "weight": 263,
+  "descfile_max_x": 1260,
+  "descfile_max_y": 410,
+  "image_db": true,
+  "text_db": false
+ },
+ {
+  "path": "optional-airplay/Airplay/Airplay.manifest",
+  "connector": 271,
+  "menu_text": "AirPlay",
+  "weight": 262,
+  "descfile_max_x": 1440,
+  "descfile_max_y": 540,
+  "image_db": true,
+  "text_db": true
+ },
+ {
+  "path": "tune-options/BM3/BM3.manifest",
+  "connector": 272,
+  "menu_text": "Tune (bootmod3)",
+  "weight": 261,
+  "descfile_max_x": 1440,
+  "descfile_max_y": 540,
+  "image_db": true,
+  "text_db": true
+ },
+ {
+  "path": "tune-options/MGFlasher/MGFlasher.manifest",
+  "connector": 272,
+  "menu_text": "Tune (MG Flasher)",
+  "weight": 261,
+  "descfile_max_x": 1440,
+  "descfile_max_y": 540,
+  "image_db": true,
+  "text_db": true
+ },
+ {
+  "path": "tune-options/MHDLive/MHDLive.manifest",
+  "connector": 272,
+  "menu_text": "Tune (MHD)",
+  "weight": 261,
+  "descfile_max_x": 1440,
+  "descfile_max_y": 540,
+  "image_db": true,
+  "text_db": true
+ },
+ {
+  "path": "optional-launcher/MApps/MApps.manifest",
+  "connector": 274,
+  "menu_text": "M Apps",
+  "weight": 259,
+  "descfile_max_x": 1440,
+  "descfile_max_y": 540,
+  "image_db": true,
+  "text_db": true
+ }
+]

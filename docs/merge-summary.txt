@@ -1,0 +1,49 @@
+Team B merge summary — CalgonDD + iDriveDeck for the maintainer's F90 (full plan: docs/merge-plan.md)
+
+DECISION: v1 = co-install bundle, one installer, one design system, deduped
+app set (~11-13 My Vehicle entries vs ~25 whole-suite). Single-launcher shell
+is phase 2 on top of same workers (MApps pattern), only after v1 car-proven.
+Why: per-folder plugin registration + connector IDs, crash isolation,
+always-on/GPL/one-shot pieces don't fit one plugin, and both suites already
+share the gateway lease (loopback UDP 42861) so co-install doesn't double
+gateway load if only foreground app polls.
+
+DEDUPE (F90 profile): Gauges=BoostDeck base (drop MBoost), Shift=ShiftDeck+
+MShift gear display, Warm-up=WarmDeck+MTemps merged, Launch=MLaunch (drop
+LaunchDeck), Codes=MCodes shell+EngineCodes descriptions/re-read-after-clear,
+Lights=MStrobe gated (drop BEAMer), Accent=MTools SOLE owner (drop iDrive
+Appearance), keep Airplay (opt-in), MService read-first, SaveDiag, SportDeck,
+Road Jet optional. Drop Hybrid/DPF (wrong powertrain), HUD Gauges (retired +
+unavailable with NBT-AAD), Wired AA/CarPlay extras. Tune apps: one max, only
+if the maintainer's tune vendor confirmed (currently unknown) — MHDLive/BM3/MGFlasher
+CalgonDD versions preferred. xDrive excluded v1.
+
+INSTALLER CONFLICT (repo-source-based, PENDING BINARY VERIFICATION — Team A
+to static-inspect Drive iDriveDeck installer; CalgonDD binary would help):
+iDriveDeck installer retires only its own managed menus, refuses (aborts) on
+foreign connector clash, leaves CalgonDD folders untouched. BUT new iDriveDeck
+apps collide with CalgonDD connector IDs: 243 DeckAppearance/MStrobe, 244
+SportDeck/MHybrid, 246 ID6FullSportDeck/SaveDiag, 247 ID6FullDPFDeck/MTools
+(already on the maintainer's car), 248 ID6FullDeckAppearance/Airplay. So today's
+installers can refuse/partial-install next to each other. Merged installer:
+fresh connector registry (260+ after car audit), inventory manifests first,
+foreign plugins (NBT-AAD/NBTApps/NBT Tools) never touched, dry-run diff,
+timestamped backup + rollback, W20204I/1440x540 profile gating.
+
+NBT-AAD: no second AA, no HUD/cluster senders in v1, HSFZ-only diagnostics
+(disable MOST fallback when AAD present), don't touch kombi-player/PF rules,
+baseline Pull diagnostics before first install. Nothing here fixes nav-on-
+cluster/Check Control/DisplaySink — don't imply it does.
+
+SAFETY: read-only default. MStrobe gate code exists but compiled OUT upstream
+(MSTROBE_GATES 0) — merged build compiles Park+speed-0 in, per-step check,
+per-output hand-back. Clear/flap/tune writes parked+confirm+read-back.
+xDrive + MService reset excluded v1.
+
+LICENCE: both MIT (iDriveDeck source/LICENSE verified in clone) — code-merge
+feasible with notices. Airplay GPL-3 stays separate program. No AAD code
+(PolyForm NC), no BMW proprietary data. Bundle fallback (deduped co-install,
+clash selections removed) if QNX build chain blocks rebuild.
+
+OPEN: binary verification, twin-DME signal diff, SportDeck signals on F90,
+fault-description data licence, car plugin/connector audit, tune vendor.

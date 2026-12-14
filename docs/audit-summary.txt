@@ -1,0 +1,73 @@
+Team A audit summary — 2026-12-13 CST. Full report: docs/audit.md
+Clones in repos/ (depth 50), plain-text audit only: runtime flagged both
+clones execution-risk, so nothing was run/built/extracted and no git
+commands were run inside them. Build attempt needs the maintainer's go-ahead.
+
+PINNED
+- CalgonDD Custom-ID6-Apps HEAD e1c34a205814dad13483cc8c7801a9c4a988178c
+  = tag v1.8.9. 15 apps: MBoost MHDLive MShift MTemps MLaunch MStrobe
+  MHybrid SaveDiag MTools Airplay MApps MService BM3 MGFlasher MCodes.
+- iDriveDeck HEAD 9c947a55efd6a197d061fc9aa2828380d62a6ebb, NOT the
+  installer-v0.7.20 tag (ce31e123...); docs still say v0.7.20.
+  Standard: BoostDeck EngineCodes MHD+ ShiftDeck Bootmod3 xDrive WarmDeck
+  MGFlasher HybridDeck LaunchDeck DPFDeck BEAMer RoadJet DeckAppearance
+  SportDeck WiredCarPlay + CarPlayDeck + Wired AA; full-screen bundle
+  (LibraryLab/AppUpdates + 15 ID6Full*); EntryNav2 12 (irrelevant to F90).
+- Commit dates unverified (git log barred by flag).
+
+LICENCE: both MIT core = mergeable/redistributable with notices kept.
+CalgonDD root+source LICENSE (CalgonDD, ID6 Apps contributors,
+cauliflowermossgrape, JackieZ123430). iDriveDeck source/LICENSE MIT but
+NO root LICENSE -> root packages/*.zip/images have no explicit grant;
+rebuild from source. Traps: AirPlay receiver GPL-3 (+LGPL libplist) keep
+separate program + source, or drop AirPlay; NBT-AAD/CarPlayDeck parts
+PolyForm Noncommercial (personal use fine, no commercialisation, keep
+Required Notice); BMW frameworks/QNX never redistributable.
+
+ARCHITECTURE: same lineage (CalgonDD forked from iDriveDeck). C++ RHMI
+plugin (manifest XML, Etch connector ID, applicationWeight) + C QNX
+worker per app, loopback UDP IPC, HSFZ 6801 UDS to ZGW + MOST fallback,
+shared diagnostic lease 127.0.0.1:42861 (keep!), weights/ports designed
+to coexist. Go installers, embedded payload, SSH staging, transaction
+backup folders + install lock (different lock names per installer),
+uninstall = move to backup. CalgonDD Windows/WebView2 only, user-entered
+SSH password, Pull diagnostics. iDriveDeck macOS+Windows, embeds default
+SSH password (redacted), removes managed menus not selected, signed USB
+updates. Fault scan DME-only in BOTH at HEAD (CalgonDD MCodes has
+multi-module infrastructure but list fixed to 0x12) -> 36-ECU scan still
+to build; CalgonDD is closer.
+
+F90 / W20204I: identical installer-profiles.json both sides (26 profiles,
+exact framework-pair match). NBTevo_W20204I present, = V20153I pair;
+iDriveDeck COMPATIBILITY.md cites F90 report (BoostDeck/ShiftDeck/
+EngineCodes working). 1440x540 supported both. Caveats: CalgonDD tested
+only F22s; BDC MStrobe + S63 flap untested; iDriveDeck xDrive NOT enabled
+for G30 DSC_G11 (F90) - status only.
+
+COLLISIONS (merge must renumber): connector 243 MStrobe/DeckAppearance,
+244 MHybrid/SportDeck, 246 SaveDiag/ID6FullSportDeck, 247 MTools/
+ID6FullDPFDeck, 248 Airplay/ID6FullDeckAppearance. CalgonDD coexist test
+is stale (only excludes iDriveDeck IDs <=242).
+
+BUILD: not attempted (flag + blockers). This box: gcc13/clang23/make/
+python3.12+Pillow/node24 present; NO Go (need 1.27.3), NO licensed QNX
+SDP 6.5 ARM GCC 4.4.2, NO BMW framework/libscreen/QNX-OpenSSL link inputs
+(proprietary, absent by design). Host tests + installer work feasible
+here after approval + Go; QNX payload needs licensed SDP host or release
+binaries.
+
+INSTALLER BINARIES (Drive, static only, not executed; audit.md S9):
+- iDriveDeck ID6Apps-Installer-v0.7.20-Windows.zip 86,995,118 B
+  sha256 6b19b0af...7ab8 verified twice (coordinator daf3f602... does NOT
+  match Drive copy - reconcile). Bundled README says v0.7.20-test.12.
+  x64 exe 62.6MB Go1.27.5 UNSIGNED; arm64 entry corrupt in this zip.
+- CalgonDD ID6-App-Installer-Windows-x64.zip 30,485,168 B sha256
+  a307e182...6b6 matches coordinator. Exe 186MB Go1.27.4 UNSIGNED.
+- Binary-verified: W20204I + V20153I framework pair embedded in both;
+  connector collisions 243-248 present in shipped manifests; both
+  installers REFUSE on collision ("connector %s is already used by %s"),
+  neither deletes the other suite's apps; locks/backups as source.
+  Each bundles other's licence; isolate AirPlay GPL-3 + NBT-AAD/
+  CarPlayDeck PolyForm Noncommercial.
+- OwlDrive = third input, Team E docs/owldrive-addendum.md; no OwlDrive
+  strings/notices in either tree/binary found here.

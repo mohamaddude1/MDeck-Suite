@@ -1,0 +1,94 @@
+Team E OwlDrive addendum — third source for the maintainer's F90 ID6 suite
+Full doc: docs/owldrive-addendum.md (merge-plan.md NOT overwritten).
+Local only: no car install, no push, no author contact, no BMW data/VIN,
+no binaries executed (clone flagged execution-risk; plain-text audit only).
+
+PIN + LICENCE
+Cloned repos/dds-owldrive-mg1 @ 13c2ecd0227b5d1902192f7f30dd1562b1427d0f,
+2026-12-13, tag v2.34 = HEAD. MIT (DDS Performance). Third-party: inotbarnacle
+ID6 Apps MIT (MOST cable-free link, 42861 lease/discovery, launch timer, FS
+window handling; full notice + per-file pointers verified), Barlow Condensed
+OFL 1.1 (FS renderer font), BMW disclaimer. No dtc_*.txt in repo; fault
+descriptions user-generated from own ISTA, excluded from packages — correct
+model, adopt mechanism, ship no texts. DID/scaling/address knowledge is
+BMW-file-derived like both other suites; no BMW data files bundled.
+
+VERDICT
+Adopt Health Owl scan DESIGN into MCodes-merged (36-ECU full scan moves into
+v1 scope, rebuilt to F90 profile). Do NOT co-install OwlDrive as third suite,
+no new v1 entries. Sport/Track/Engine = BoostDeck/SportDeck duplicates, drop.
+Launch = MLaunch duplicate (fewer modes), drop. Tuning = new capability but
+S63-unproven, phase-2 candidate. xDrive write excluded v1 (unchanged),
+live display watch. Exhaust ungated, drop (MCodes flap pattern wins).
+
+HEALTH OWL vs 36-ECU REGISTRY
+Hardcoded 76 candidates (BMW KIS S15A+S15C), no enumeration. All 36 F90 ECUs
+present incl KAFAS 0x5D (corroborates Team C; registry JSON 0x50 wrong) and
+twin DME 0x12/0x13 separate. 40 candidates absent on F90. Primary 12 includes
+absent SME 0x07, excludes diff/VDP/HU/ATM/KAFAS/SAS/FRR — not quick-17.
+19 02 AF, status kept, FS 16 codes/ECU cap, menu 8 shown. No clear (read-only
+verified). Refusal != 21/25 counts fitted. Descriptions codes-only default.
+Only Primary/Full — no group/single/faulty-only. Single attempt/ECU, 1800ms
+HSFZ / 8s tunnel floor, 0x78 consumed but deadline NOT extended, late-reply
+dropping (v2.28 car-observed fix). Lease correct: gw_reserve 42861 held whole
+scan, busy = refuse; pollers hold-until-pinged, wire-compatible.
+DO NOT ADOPT: learned units.prefs — silent in 2 scans = "not fitted", skipped
+forever. On the maintainer's faulting HU/CAN box that hides real ECUs; violates profile.
+VIN shown unmasked (profile: masked). Ident only 4 ECUs menu, none FS.
+
+TRANSPORT LANDMINE
+Cable-free = diagbridge MOST/DSI tunnel (127.0.0.1:42880), tunnel-FIRST,
+prewarmed at iDrive start by every app. Collides with merge-plan NBT-AAD rule
+(HSFZ-only, MOST fallback off; kombi-player DisplaySink faulting). Merged scan
+= direct HSFZ under lease, no bridge. Ports: bridge 42880 = CalgonDD Airplay
+status, prewarm 42881 = MTemps screen control — co-install interference.
+
+S63 / TWIN DME
+Proven one G30 B58 MG1CS201 only. S63 0x0F2460 recognised file-checked
+(matches iDriveDeck f150 both DMEs), UI labels unconfirmed — keep pattern.
+Twin handling broken: only Tuning knock cyl5-8 from 0x13 (knock page only);
+misfire cyl5-8 read from WRONG DME (all MIS_DID via 0x12-hardwired rd16);
+all other values 0x12-only presented as whole-engine, no bank label.
+Scalings B58/SGBD-derived; 4205 boost + 586F oil pressure corroborated by
+iDriveDeck dme8ff rows, rest unvalidated; torque 5717 bank-vs-total unknown;
+xDrive split uses 8HP50 ratio table + CAR-VERIFY A155 scale.
+
+WRITES
+xDrive: confirm + speed-0 + Park (EGS DA2E + second witness) + capability
+detect + NRC21 retry + read-back + auto-restore next ignition — best gating
+seen, still EXCLUDED v1 (DSC_G11/F90 unproven, CAN box, engine-off unknown).
+Copy pattern if ever revisited. Exhaust: no confirm/Park/speed/hand-back,
+2F 60FD to 0x12 only — drop. No other writes; bridge policy refuses writes
+except DME + one xDrive exception (good pattern, bridge still not shipped).
+
+INSTALLER / CONNECTORS
+13 entries (7 menu + 6 FS, side-by-side). Connectors 109,112,114,118,121,
+127,128,131-136: none in 243-248, but XDriveOwl 112 = iDriveDeck
+XDriveControl 112. Weights 197-216 interleave iDriveDeck. Installer: inventory,
+clash detect + slot reassign 100-999, dry-run, byte verify, backup/restore,
+framework+panel gate. Gaps: no lock, no transaction/rollback, CLI removes
+"archived" folders incl iDriveDeck LaunchDeck/XDriveControl unless
+--keep-archived (web UI passes it). Embeds default SSH password (not reproduced).
+FRAMEWORK: built/tested Y21432J/T21424I pair; W20204I recognised but refused
+without --allow-other-framework "early beta, unproven". 1440x540 accepted.
+Strongest anti-co-install argument; rebuild scan in merged W20204I build.
+
+BUILD / TESTS
+Host tests NOT RUN (execution-risk flag; needs the maintainer go-ahead). Inspection:
+11 suites, gcc+python mock HSFZ gateways simulating ECUs, data-layer drivers
+— adopt harness pattern with F90 fixtures (36 ECUs, KAFAS 0x5D, twin-DME
+bank-split, silent/refusing/late/0x78, lease contention). No V8 mock (misses
+misfire bug). QNX build blocked: SDP 6.5 + HU framework libs + libscreen +
+absent plugin_factory.h; build.sh paths stale/placeholder, not runnable from
+clone. Data layers self-contained C; plugins/FS not rebuildable from clone.
+Prebuilt installer/apps payloads present, correspondence unverified.
+
+ROADMAP FOR COORDINATOR
+1. MCodes-merged -> all-ECU fault codes in v1 (profile spec + Health lessons),
+   gateway-gate before car use, clear stays DME-only until scan proven.
+2. No third suite/no new entries; record 112 + 42880/42881 clashes.
+3. Health-only co-install = optional gated experiment only (default: skip).
+4. Phase 2: Tuning page + DID probe, read-only xDrive tile, after twin-DME
+   DID validation. xDrive write excluded, Exhaust dropped.
+5. Mock-gateway tests before car install; OwlDrive suite run needs go-ahead.
+6. Ported code => DDS + inotbarnacle MIT notices; no dtc texts/framework/SGBD.

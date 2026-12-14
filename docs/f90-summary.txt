@@ -1,0 +1,98 @@
+F90 PROFILE SUMMARY - the maintainer's ID6 suite (Team C)
+Full doc: docs/f90-profile.md. Spec only: no car install, no writes,
+no author contact, no BMW proprietary data, no VIN.
+
+CAR PINNED
+2019 F90 M5 pre-LCI, G30/S15A, HU_NBT2 ID6, NBTevo_W20204I, 1440x540
+touch, S63 twin DME 0x12 right / 0x13 left, BDC 0x40, ZGW 0x10,
+KOMBI 0x60, FLM01 0x43/0x44, 36 ECUs (17 primary).
+Faults: BMW nav not on cluster; service/Check Control missing in HU;
+unknown CAN-filter box in series on HU CAN pins 9/11; kombi-player
+DisplaySink timeout (frames decoded, zero delivered). Nothing found
+fixes nav/service - suite gathers evidence, must not claim a cure.
+Repos folder was empty (no clones), so DID maps/collector internals/
+layout code are flagged UNVERIFIED-CLONE in the profile.
+
+LAYOUT
+Native 1440x540, never upscale 1280x480. Controller-first (rotary +
+push, BACK cancels), touch optional only, one visible focus, status
+as words not colour alone, step aside for reverse/PDC/nav/calls, one
+accent owner (MTools OR iDriveDeck Appearance). "ID6 supported"
+without naming W20204I is not support for this car.
+
+TWIN DME + LIVE DATA
+Never merge 0x12/0x13: separate scan/list/count/detail (car already
+showed bank-split codes 138104 vs 138A04). One DME silent = fault
+state, not single-DME fallback.
+Proven on this car: BDC voltage 22 DAD6 u16/10; 56 Mode 01 PIDs
+answered (bank attribution unrecorded); iDriveDeck Boost/Shift/
+Engine Fault Codes feature-level. Implemented PID set (RPM, speed,
+MAP, throttle, baro, coolant, oil, intake, load, timing, lambda,
+voltage, fuel) still needs two-state validation on both DMEs.
+OBDb BMW DIDs (4205 boost, 4506 oil temp, 586F oil pressure, 58BA
+ATF temp etc.) are CANDIDATE only, scalings conflict. CBS, steering,
+wheel speeds, flap/ASD state, diff/transfer temps, RDC, odometer:
+unproven, needs capture. F30/N57 and B58 scalings do not transfer.
+
+36-ECU FULL SCAN (read-only v1)
+CORRECTION: KAFAS is 0x5D, not registry JSON's 0x50 (broadcast +
+36/36 scan evidence). Suite overrides; upstream JSON needs fixing.
+Selective scan required: quick 17 / full 36 / group / single /
+faulty-only re-scan, progress + BACK cancel, faulty first.
+Per-ECU sequential HSFZ from HU, gateway lease respected, endpoint
+verified on this car (never assume F-series address). Reads only:
+3E 00 presence, 19 02 0C fault memory (FF/AF detail/debug only),
+ident F187/F18C/F101/F197, VIN masked/local only. Raw DTC + status
+bits, no bundled BMW texts. Timeout: short try, one longer retry,
+0x78 extends, late replies dropped; "did not answer" never means
+absent/dead (KAFAS wrong-address lesson). No clear/write/routine/
+reset/coding/FSC/SecurityAccess in v1.
+
+LIGHTING CORRECTIONS (MLights, external-proven; on-HU untested)
+FLM01 routine 31 01 3000 + 12ch PWM, stop 31 02 3000; channel-lamp
+map incomplete (ch10/11 must not be hidden like original); FLM02
+D6DC refused - never send; routine can refuse 7F 31 22 by car state,
+report honestly, never show ON when refused.
+BDC timed 2E D542 (hazards 0x12, interior 0x13, ambient 0x14 on/off
+only, no front fogs fitted, front indicators not a function).
+BDC held 2F 4501: front indicators 0x0D/0x0E virtual (accepted,
+dark) - use FLM side + mirror/repeater 0x10/0x11 which work;
+per-side beams are FLM-only (BDC beam fn lights both sides; BDC beam
+outputs accepted-but-invisible); rear indicators 0x20/0x21 work;
+steady indicators in manual, blink only hazards/shows.
+Hand-back per-output, trailing-00 form first on this car, bulk FE
+refused. STOP = end functions, hand back, stop routines, 10 01.
+Namespace trap: fn 0x10/0x11 parking vs output 0x10/0x11 repeater.
+
+GATEWAY GATE - MUST PASS BEFORE CAR INSTALL
+Read-only HU probe vs same-session external baseline: ZGW 0x10,
+KOMBI 0x60, BDC 0x40, DME 0x12, DME 0x13 (+ HU 0x63 control), each
+3E 00 + ident + 19 02 0C, 3 runs (as-is / ignition cycle / sleep-
+wake), parked, charger, one diagnostic client, raw logs.
+PASS-SCAN: all targets positive 3/3 within retry budget, DTC view
+matches external baseline, ident consistent, no new comm DTCs.
+PASS-CLUSTER: PASS-SCAN plus BMW nav on cluster, service/Check
+Control back in HU, kombi frames delivered with no DisplaySink
+timeout. PASS-SCAN alone authorises read-only scan only; cluster
+features stay blocked. Any timeout/missing ECU/new DTC = FAIL, no
+install, use interpretation matrix in profile.
+MILEAGE WARNING: do not unplug CAN box/HU/cluster during gate.
+Before any future unplug, record stored mileages in gateway/cluster/
+other modules + DTCs + tamper dot with photos - unplugging can sync
+mileages and light the tamper dot.
+
+PER-APP (detail table in profile)
+F90-proven: iDriveDeck Boost/Shift/Engine Fault Codes; MLights,
+MRadar, MCoding externally (phone/ENET). CalgonDD suite installed,
+apps F22-tested/W20204I profile-matched, per-app S63 unproven,
+MCodes DME-only. NBT-AAD 1.9.131 installed, cluster delivery
+failing. OwlDrive Health Owl G30 B58 only, S63 untested. Foundry,
+Game Room, CarPlay-cluster projects: other-car/untested/watch.
+nbtevo-diag/evocode: PC read-only only.
+
+SAFETY GATES
+Profile assert fail-closed; gateway gate; read-only v1; one
+collector/lease; parked + battery support for full scan; one AA
+path, one accent owner, one store/agent; backup + verified
+uninstall; no VIN/proprietary data bundled; honest UI (accepted
+is not lit, no-answer is not absent, candidate is not verified).

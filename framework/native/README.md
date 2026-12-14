@@ -1,0 +1,60 @@
+# native/ — QNX-port build scaffolding + portable C logic (phase 5)
+
+Host compiler on this box, verified phase 5: **gcc/cc 13.3.0, clang
+23.1.8, Python 3.12.3, make 4.3, cmake 3.28.3**. No `qcc`, no QNX SDP,
+no Go. So: the portable logic is real C99 compiled and tested here;
+the QNX target is scaffolding that **refuses cleanly** until a porter
+with a licensed SDP 6.5 + HU framework libs runs it. **Nothing has
+been QNX-compiled; no car artifact exists.**
+
+## Layout
+- `include/mdeck_logic.h`, `src/mdeck_logic.c` — portable C99, no
+  QNX/BMW headers, no I/O: read-only scan allowlist, vehicle gate,
+  twin-DME bank-balance monitor (hysteresis/debounce), connector
+  weight/action-ID arithmetic, HSFZ reply classification. Mirrors
+  `mdeck/f90logic.py` + `mdeck/scan.py` + `mdeck/input.py`.
+- `src/plugin_stub.c` — link-shape stub: sole export `pluginAppInfo`
+  under `-fvisibility=hidden`; replaced by the real RHMI C++ plugin
+  on the QNX port. Never staged.
+- `tests/vectors.txt` — 2,839 shared vectors (phase 7 count); `tests/test_native.c`
+  prints canonical lines, `framework/tests/test_phase5_native.py`
+  generates the same lines from Python and diffs exactly (gcc + clang).
+- `Makefile`, `CMakeLists.txt` — host-stub and QNX modes.
+
+## Run
+```sh
+make -C framework/native test     # host build + nm/soname gates + vectors
+make -C framework/native qnx      # REFUSED here: no qcc (correct)
+cmake -S framework/native -B /tmp/mdeck-native && cmake --build /tmp/mdeck-native
+```
+
+## Flags: triple-check vs upstream build scripts
+| Choice | CalgonDD v1.8.9 | iDriveDeck 9c947a55 | OwlDrive v2.34 | MDeck |
+|---|---|---|---|---|
+| C variant | `qcc -V4.4.2,gcc_ntoarmv7le -Wc,-std=c99 -Wall -Wextra -Werror` (`source/native/build.sh:21`) | same + `-include stddef.h -mno-unaligned-access` (`source/native/build.sh:21`) | `gnu99`, no `-Werror` (`tools/build.sh:35`) | strictest: CalgonDD + iDriveDeck additions |
+| C++ variant | `_gpp -lang-c++ -Wc,-std=gnu++98` (`build.sh:22`) | + `-D_QNX_SOURCE -mno-unaligned-access` (`build.sh:22`) | `_gpp gnu++98` (`tools/build.sh:36`) | iDriveDeck line |
+| Worker link | `worker()` HSFZ+MOST `-lm -lsocket` (`build.sh:32`) | same shape (`build.sh:27`) | diagbridge MOST (`tools/build.sh` bridge) | HSFZ-only (NBT-AAD rule), `-lm -lsocket` on QNX |
+| Plugin link | `-fPIC -shared -fno-exceptions --allow-shlib-undefined -soname` (`build.sh:46`) | same shape | + `-fvisibility=hidden`, `--exclude-libs,ALL` (`tools/build.sh:37-38,83`) | all of it; sole export `pluginAppInfo` |
+| Post-link gate | — | `nm -D -u \| grep bd_` (`build.sh:115`) | aeabi count + export list (`tools/build.sh:90-93`) | nm gate adapted to `mdeck_`, exact export list |
+| Licence gate | framework-pair refusal (`build.sh:9-11`) | same (`build.sh:9-11`) | `qcc -V` or exit (`tools/build.sh:132`) | both refusals, in `qnx-check` |
+| Strobe gates | `MSTROBE_GATES` default 0 (`build.sh:97-99`) | BEAMer worker | — | compiled **in** (`=1`), no bypass |
+| Static helper | `fileops.c -static` (`build.sh:122`) | `fileops.c -static` (`build.sh:47`) | — | porter step (QNX-PORT.md), not host-built |
+
+`-mno-unaligned-access` is ARM-only: host gcc/clang on x86 reject it
+(verified), so host mode omits it and QNX mode keeps it — the one
+deliberate host/QNX flag difference, besides `-lsocket` (QNX-only)
+and the framework libs (porter-supplied, never bundled).
+
+## Unverified
+QNX compile/link/ABI, RHMI plugin C++, DescFile exact schema, on-car
+paths/permissions, HU→ZGW reachability. See `../QNX-PORT.md` §5.
+
+## Phase 9 workers (2026-12-14)
+`include/mdeck_workers.h` + `src/mdeck_workers.c`: full write-capable
+logic for 260-269 + 272 tune slot (clear, flap, strobe actuation,
+accent/effects/restart, CBS/history, xDrive, tune interlocks),
+mirrored in `mdeck/workers.py`. 862 shared vectors
+(`tests/vectors_workers.txt`) byte-identical gcc == clang == Python;
+gcc ASan+UBSan clean (`make test-asan`; clang sanitizer runtimes
+absent on this box). Spec + citations: `docs/phase9-native-workers.md`.
+Built+mock-tested only; no QNX payload, nothing on the car.

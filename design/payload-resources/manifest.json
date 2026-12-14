@@ -1,0 +1,172 @@
+{
+ "bundle_target": "mdeck-suite-9.2.1-rc1 (NOT yet integrated)",
+ "accent": {
+  "mdeck_hex": "3FA9F5",
+  "ui_closest_custom": {
+   "hex": "3399FF",
+   "hue_step": 21,
+   "strength": "Strong (0.8)"
+  },
+  "ui_named_closest": {
+   "name": "Sky blue",
+   "hex": "0099FF"
+  },
+  "exact_route": "mtools-accent-qnx --apply 3FA9F5 (SSH, parked; restarts iDrive)"
+ },
+ "files": [
+  {
+   "path": "mtools-picture.png",
+   "sha256": "9bd86eb156366bca80ddd8be2272e1366d674888bc874a5d5020ad1a704f5208",
+   "bytes": 42098,
+   "size": [
+    378,
+    243
+   ],
+   "route": "USB root -> Tools (266) Car picture > Install from USB",
+   "validated": "upstream png_check.h valid_picture() rules reimplemented: PASS"
+  },
+  {
+   "path": "previews/MBoost-59000.png",
+   "sha256": "e28a5120aab11e65827e47bdc74e345a99b10adfb176891ef2b47e99b18f59b4",
+   "bytes": 32964,
+   "size": [
+    549,
+    484
+   ],
+   "mode": "RGB",
+   "route": "replace 59000.png in MBoost_ALL_Images.zip (menu preview, imageIdModel 951)",
+   "accent_apps_map_listed_zip": false,
+   "builder_note": "zip hash changes: bundle-manifest must be regenerated; accent-apps.map unaffected (this zip is not listed)"
+  },
+  {
+   "path": "previews/MLaunch-59000.png",
+   "sha256": "77eac2198e3fc2ecc264d67fb2f2a2b4674e4e79732af96ecd0ca233a1c672a2",
+   "bytes": 30115,
+   "size": [
+    549,
+    484
+   ],
+   "mode": "RGB",
+   "route": "replace 59000.png in MLaunch_ALL_Images.zip (menu preview, imageIdModel 951)",
+   "accent_apps_map_listed_zip": false,
+   "builder_note": "zip hash changes: bundle-manifest must be regenerated; accent-apps.map unaffected (this zip is not listed)"
+  },
+  {
+   "path": "previews/MTemps-59000.png",
+   "sha256": "5805c6059ce87b21d276606cccd1cdde35b646d4e999df0d3d47ac33f69753e3",
+   "bytes": 34524,
+   "size": [
+    549,
+    484
+   ],
+   "mode": "RGB",
+   "route": "replace 59000.png in MTemps_ALL_Images.zip (menu preview, imageIdModel 951)",
+   "accent_apps_map_listed_zip": false,
+   "builder_note": "zip hash changes: bundle-manifest must be regenerated; accent-apps.map unaffected (this zip is not listed)"
+  },
+  {
+   "path": "previews/MStrobe-59000.png",
+   "sha256": "8c625833f7201f088b9000af98f6e808de6030b53123f0757667c23589abb979",
+   "bytes": 31169,
+   "size": [
+    549,
+    484
+   ],
+   "mode": "RGB",
+   "route": "replace 59000.png in MStrobe_ALL_Images.zip (menu preview, imageIdModel 951)",
+   "accent_apps_map_listed_zip": false,
+   "builder_note": "zip hash changes: bundle-manifest must be regenerated; accent-apps.map unaffected (this zip is not listed)"
+  },
+  {
+   "path": "previews/MTools-59000.png",
+   "sha256": "9ab33b6f2f7e2f461ba406ccc3c8364c94a040c22da56485f5b00070ea3b4cfc",
+   "bytes": 28438,
+   "size": [
+    549,
+    484
+   ],
+   "mode": "RGB",
+   "route": "replace 59000.png in MTools_ALL_Images.zip (menu preview, imageIdModel 951)",
+   "accent_apps_map_listed_zip": false,
+   "builder_note": "zip hash changes: bundle-manifest must be regenerated; accent-apps.map unaffected (this zip is not listed)"
+  },
+  {
+   "path": "previews/MService-59000.png",
+   "sha256": "3cd4471b2e67f250dc9002db1934fa80fa7251bdd7832517e8514cddb5fabbb3",
+   "bytes": 31778,
+   "size": [
+    549,
+    484
+   ],
+   "mode": "RGB",
+   "route": "replace 59000.png in MService_ALL_Images.zip (menu preview, imageIdModel 951)",
+   "accent_apps_map_listed_zip": false,
+   "builder_note": "zip hash changes: bundle-manifest must be regenerated; accent-apps.map unaffected (this zip is not listed)"
+  },
+  {
+   "path": "previews/SaveDiag-59000.png",
+   "sha256": "368384a6704920300ea3080f0c87234c8de1de05ca2f4377126edc27dfe15e90",
+   "bytes": 40748,
+   "size": [
+    549,
+    484
+   ],
+   "mode": "RGB",
+   "route": "replace 59000.png in SaveDiag_ALL_Images.zip (menu preview, imageIdModel 951)",
+   "accent_apps_map_listed_zip": false,
+   "builder_note": "zip hash changes: bundle-manifest must be regenerated; accent-apps.map unaffected (this zip is not listed)"
+  },
+  {
+   "path": "previews/Airplay-59000.png",
+   "sha256": "f65a4e62d3b98aa32e3c47145a0dfb1aee38a3e490b880767f206dc6b429cbba",
+   "bytes": 29075,
+   "size": [
+    549,
+    484
+   ],
+   "mode": "RGB",
+   "route": "replace 59000.png in Airplay_ALL_Images.zip (menu preview, imageIdModel 951)",
+   "accent_apps_map_listed_zip": false,
+   "builder_note": "zip hash changes: bundle-manifest must be regenerated; accent-apps.map unaffected (this zip is not listed)"
+  },
+  {
+   "path": "previews/BM3-59000.png",
+   "sha256": "3f5669ae77d4cd71463783cf13f8989246def1a853075894cb6e41cdff696864",
+   "bytes": 25508,
+   "size": [
+    549,
+    484
+   ],
+   "mode": "RGB",
+   "route": "replace 59000.png in BM3_ALL_Images.zip (menu preview, imageIdModel 951)",
+   "accent_apps_map_listed_zip": false,
+   "builder_note": "zip hash changes: bundle-manifest must be regenerated; accent-apps.map unaffected (this zip is not listed)"
+  },
+  {
+   "path": "previews/MGFlasher-59000.png",
+   "sha256": "3f5669ae77d4cd71463783cf13f8989246def1a853075894cb6e41cdff696864",
+   "bytes": 25508,
+   "size": [
+    549,
+    484
+   ],
+   "mode": "RGB",
+   "route": "replace 59000.png in MGFlasher_ALL_Images.zip (menu preview, imageIdModel 951)",
+   "accent_apps_map_listed_zip": false,
+   "builder_note": "zip hash changes: bundle-manifest must be regenerated; accent-apps.map unaffected (this zip is not listed)"
+  },
+  {
+   "path": "previews/SportDeck-59000.png",
+   "sha256": "57ed31cb51b59eeb5f1a75d0c2ee6ab31ceba742a16fd1294bf6445e6c8fb0f6",
+   "bytes": 60448,
+   "size": [
+    1260,
+    461
+   ],
+   "mode": "RGBA",
+   "route": "replace 59000.png in SportDeck_ALL_Images.zip (menu preview, imageIdModel 951)",
+   "accent_apps_map_listed_zip": false,
+   "builder_note": "zip hash changes: bundle-manifest must be regenerated; accent-apps.map unaffected (this zip is not listed)"
+  }
+ ]
+}

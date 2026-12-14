@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<plugin>
+  <name>MDeckSport</name><type>App</type><file>{pluginDir}/MDeckSport</file>
+  <config>
+    <autoStart>yes</autoStart>
+    <dependencies><pluginAppConnector><type>Etch</type><id>269</id><asyncCallbacks>yes</asyncCallbacks></pluginAppConnector></dependencies>
+    <parameters>
+      <DescFile>{pluginDir}/MDeckSport.xml</DescFile>
+    </parameters>
+  </config>
+</plugin>

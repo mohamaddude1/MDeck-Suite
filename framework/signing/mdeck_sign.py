@@ -1,0 +1,759 @@
+#!/usr/bin/env python3
+"""MDeck bundle signing: Ed25519 (RFC 8032), pure stdlib.
+
+Phase 11 Team 3.  This implements the host side of
+docs/signed-updates.md so it can be rehearsed end to end:
+keygen / sign / verify.  HONESTY RULES, enforced in code:
+
+* No release key exists yet and none is created by default.
+  ``keygen`` refuses to write a private key inside this project
+  tree (a key in the repo/bundle is a leaked key), refuses to
+  overwrite, writes 0600, and prints that the key is only as
+  trustworthy as its out-of-band fingerprint publication.
+* Current bundles are UNSIGNED.  A signature produced here is a
+  detached ``.sig.json`` next to the bundle; it authenticates
+  only against a public key whose fingerprint the maintainer verified
+  out-of-band.  Signing with a fresh rehearsal key proves the
+  mechanism, NOT authenticity -- verify output says so.
+* Phase 12 pinning readiness: pin JSON files (public data
+  only), fingerprint pinning, and a sign-side counter-state
+  that refuses counter reuse/decrease for the same key.  The
+  installer pin slot is still empty until the maintainer's ceremony.
+* Phase 12 FIX1 (A12-M1/L3): every file this tool reads is
+  capped, regular-file and no-follow (symlinks refuse); the
+  private seed must not be group/world-accessible; every
+  temp/output is O_EXCL|O_NOFOLLOW so a pre-seeded .tmp
+  symlink is never followed; JSON duplicate keys refuse
+  everywhere; release counters are bounded; a real
+  mdeck-suite bundle may only be signed at/above the current
+  version, under its released filename, with a counter-state
+  (superseded bundles and counter reuse refuse).
+* The signed payload binds bundle name + bundle sha256 +
+  manifest sha256 + a monotonic release_counter, so a signature
+  cannot be transplanted onto another bundle or a tampered
+  manifest, and downgrade checks have a number to compare.
+
+The installer ships a verify-only copy of the curve code
+(installable-routes/installer.py); tests pin both against the
+RFC 8032 vectors and against each other.  Pure-Python Ed25519
+is not constant-time: acceptable for offline signing of public
+bundle hashes on the maintainer's PC, not a general-purpose crypto library.
+"""
+import argparse
+import base64
+import hashlib
+import json
+import os
+import re
+import secrets
+import sys
+import zipfile
+from pathlib import Path
+
+# --- Ed25519 core (RFC 8032) -------------------------------------
+_P = 2 ** 255 - 19
+_L = 2 ** 252 + 27742317777372353535851937790883648493
+_D = (-121665 * pow(121666, _P - 2, _P)) % _P
+_I = pow(2, (_P - 1) // 4, _P)
+_BY = (4 * pow(5, _P - 2, _P)) % _P
+
+
+def _xrecover(y):
+    xx = (y * y - 1) * pow(_D * y * y + 1, _P - 2, _P) % _P
+    x = pow(xx, (_P + 3) // 8, _P)
+    if (x * x - xx) % _P != 0:
+        x = x * _I % _P
+    if (x * x - xx) % _P != 0:
+        raise ValueError("point not on curve")
+    if x & 1:
+        x = _P - x
+    return x
+
+
+_BX = _xrecover(_BY)
+_B = (_BX, _BY, 1, _BX * _BY % _P)  # extended (X, Y, Z, T)
+_IDENTITY = (0, 1, 1, 0)
+
+
+def _add(Pt, Qt):
+    # Extended twisted-Edwards addition, a = -1 (RFC 8032 curve).
+    A = (Pt[1] - Pt[0]) * (Qt[1] - Qt[0]) % _P
+    Bv = (Pt[1] + Pt[0]) * (Qt[1] + Qt[0]) % _P
+    C = 2 * _D * Pt[3] * Qt[3] % _P
+    Dv = 2 * Pt[2] * Qt[2] % _P
+    E, F, G, H = (Bv - A) % _P, (Dv - C) % _P, (Dv + C) % _P, \
+        (Bv + A) % _P
+    return (E * F % _P, G * H % _P, F * G % _P, E * H % _P)
+
+
+def _mul(Pt, e):
+    Qt = _IDENTITY
+    while e > 0:
+        if e & 1:
+            Qt = _add(Qt, Pt)
+        Pt = _add(Pt, Pt)
+        e >>= 1
+    return Qt
+
+
+def _encode_point(Pt):
+    zinv = pow(Pt[2], _P - 2, _P)
+    x, y = Pt[0] * zinv % _P, Pt[1] * zinv % _P
+    bits = [(y >> i) & 1 for i in range(255)] + [x & 1]
+    return bytes(sum(bits[i * 8 + j] << j for j in range(8))
+                 for i in range(32))
+
+
+def _decode_point(data):
+    if len(data) != 32:
+        raise ValueError("point must be 32 bytes")
+    y = int.from_bytes(data, "little") & ((1 << 255) - 1)
+    sign = data[31] >> 7
+    if y >= _P:
+        raise ValueError("non-canonical y")
+    x = _xrecover(y)
+    if x & 1 != sign:
+        x = _P - x
+    if x == 0 and sign:
+        raise ValueError("invalid sign bit for x=0")
+    Pt = (x, y, 1, x * y % _P)
+    # Reject small-order points (identity / cofactor torsion):
+    # a forged key or R in the small subgroup must never verify.
+    if _encode_point(_mul(Pt, 8)) == _encode_point(_IDENTITY):
+        raise ValueError("small-order point refused")
+    return Pt
+
+
+def _hint(data):
+    return int.from_bytes(hashlib.sha512(data).digest(), "little")
+
+
+def public_key(seed):
+    """32-byte seed -> 32-byte Ed25519 public key."""
+    if len(seed) != 32:
+        raise ValueError("seed must be 32 bytes")
+    h = hashlib.sha512(seed).digest()
+    a = int.from_bytes(h[:32], "little")
+    a &= (1 << 254) - 8
+    a |= 1 << 254
+    return _encode_point(_mul(_B, a))
+
+
+def sign(seed, msg):
+    """Detached 64-byte Ed25519 signature over msg (bytes)."""
+    pub = public_key(seed)
+    h = hashlib.sha512(seed).digest()
+    a = int.from_bytes(h[:32], "little")
+    a &= (1 << 254) - 8
+    a |= 1 << 254
+    r = _hint(h[32:] + msg) % _L
+    R = _encode_point(_mul(_B, r))
+    S = (r + _hint(R + pub + msg) * a) % _L
+    return R + S.to_bytes(32, "little")
+
+
+def verify(pub, msg, sig):
+    """True iff sig is a valid Ed25519 signature; never raises."""
+    try:
+        if len(pub) != 32 or len(sig) != 64:
+            return False
+        R_enc, S = sig[:32], int.from_bytes(sig[32:], "little")
+        if S >= _L:
+            return False
+        A = _decode_point(pub)
+        R = _decode_point(R_enc)
+        # [S]B == R + [H(R||A||msg)]A  (cofactorless, RFC 8032)
+        lhs = _encode_point(_mul(_B, S))
+        rhs = _encode_point(_add(R, _mul(A, _hint(R_enc + pub + msg)
+                                         % _L)))
+        return secrets.compare_digest(lhs, rhs)
+    except Exception:
+        return False
+
+
+# --- Bundle signature envelope -----------------------------------
+SIG_FORMAT = 1
+PROJECT_ROOT = Path(__file__).resolve().parents[2]
+# Keep in sync with installer.MIN_BUNDLE_VERSION /
+# MAX_RELEASE_COUNTER (tests assert equality): signing a
+# superseded real bundle is refused, not rehearsed.
+MIN_SIGNABLE_VERSION = (9, 3, 6, 1)  # 9.3.6-rc1
+MAX_RELEASE_COUNTER = 999999999
+_BUNDLE_NAME_RE = re.compile(
+    r"mdeck-suite-(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)"
+    r"-rc(0|[1-9]\d*)(-slim)?")
+
+
+def _bundle_version(name):
+    m = _BUNDLE_NAME_RE.fullmatch(name or "")
+    if not m:
+        return None
+    return tuple(int(m.group(i)) for i in range(1, 5))
+
+
+def _read_capped_no_follow(path, cap, what):
+    """Read <=cap bytes from a regular file, never following a
+    symlink and never trusting a pre-read stat size (the cap
+    is enforced on actual bytes read)."""
+    flags = os.O_RDONLY
+    if hasattr(os, "O_NOFOLLOW"):
+        flags |= os.O_NOFOLLOW
+    try:
+        fd = os.open(path, flags)
+    except OSError as exc:
+        raise ValueError("%s unreadable/symlink: %s (%s)"
+                         % (what, path, exc.__class__.__name__))
+    try:
+        st = os.fstat(fd)
+        if not (st.st_mode & 0o170000) == 0o100000:
+            raise ValueError("%s is not a regular file: %s"
+                             % (what, path))
+        chunks, total = [], 0
+        while total <= cap:
+            chunk = os.read(fd, min(65536, cap + 1 - total))
+            if not chunk:
+                break
+            chunks.append(chunk)
+            total += len(chunk)
+        if total > cap:
+            raise ValueError("%s over %d-byte cap: %s"
+                             % (what, cap, path))
+        return b"".join(chunks), st
+    finally:
+        os.close(fd)
+
+
+def _parse_json_no_dup(data, what):
+    def hook(pairs):
+        out = {}
+        for k, v in pairs:
+            if k in out:
+                raise ValueError("duplicate JSON key %r in %s"
+                                 % (k, what))
+            out[k] = v
+        return out
+    try:
+        return json.loads(data, object_pairs_hook=hook)
+    except ValueError:
+        raise
+    except Exception as exc:
+        raise ValueError("malformed %s (%s)"
+                         % (what, exc.__class__.__name__))
+
+
+def _check_zip_container(zip_path):
+    """Refuse prepended/appended junk and zip comments (same
+    polyglot rule as the installer) before signing bytes."""
+    size = os.path.getsize(zip_path)
+    with open(zip_path, "rb") as fh:
+        head = fh.read(4)
+        fh.seek(max(0, size - 22))
+        tail = fh.read(22)
+    if size < 22 or head != b"PK\x03\x04" \
+            or len(tail) != 22 or tail[:4] != b"PK\x05\x06":
+        raise ValueError("bundle zip has prepended/appended "
+                         "junk or a comment (polyglot refused)")
+    import struct as _struct
+    (_sig, disk, cd_disk, _nd, _nt, cd_size, cd_offset,
+     comment_len) = _struct.unpack("<IHHHHIIH", tail)
+    if comment_len or disk or cd_disk \
+            or cd_offset + cd_size != size - 22:
+        raise ValueError("bundle zip comment/multi-disk/"
+                         "directory mismatch refused")
+
+
+def key_id(pub):
+    return hashlib.sha256(pub).hexdigest()[:16]
+
+
+def fingerprint(pub):
+    h = hashlib.sha256(pub).hexdigest()
+    return " ".join(h[i:i + 4] for i in range(0, 64, 4))
+
+
+def bundle_identity(zip_path):
+    """(bundle name, bundle sha256, manifest sha256) read from
+    the zip itself; the manifest hash binds every listed file.
+    Phase 12: manifest read is capped and duplicates refuse
+    (signing must never hash an unbounded/ambiguous entry)."""
+    _check_zip_container(zip_path)
+    h = hashlib.sha256()
+    with open(zip_path, "rb") as fh:
+        for chunk in iter(lambda: fh.read(1024 * 1024), b""):
+            h.update(chunk)
+    with zipfile.ZipFile(zip_path) as z:
+        names = z.namelist()
+        if len(names) != len(set(names)):
+            raise ValueError("bundle zip has duplicate entries")
+        for info in z.infolist():
+            perm = (info.external_attr >> 16) & 0o7777
+            if info.comment or info.extra or info.flag_bits \
+                    or not perm or perm & 0o7022:
+                raise ValueError(
+                    "bundle entry %s has comment/extra/flags "
+                    "or a dangerous mode %o; refusing to sign"
+                    % (info.filename, perm))
+        if names.count("bundle-manifest.json") != 1:
+            raise ValueError("bundle must contain exactly one "
+                             "bundle-manifest.json")
+        info = z.getinfo("bundle-manifest.json")
+        if info.file_size > 2 * 1024 * 1024:
+            raise ValueError("bundle manifest over 2 MiB cap")
+        with z.open(info) as fh:
+            raw = fh.read(2 * 1024 * 1024 + 1)
+        if len(raw) > 2 * 1024 * 1024:
+            raise ValueError("bundle manifest expands past cap")
+    manifest = _parse_json_no_dup(raw, "bundle manifest")
+    if not isinstance(manifest, dict) \
+            or not isinstance(manifest.get("bundle"), str) \
+            or not re.fullmatch(r"[A-Za-z0-9._-]+",
+                                manifest["bundle"]):
+        raise ValueError("malformed bundle name in manifest")
+    if manifest["bundle"].startswith("mdeck-suite") \
+            and _bundle_version(manifest["bundle"]) is None:
+        raise ValueError("non-canonical mdeck-suite bundle "
+                         "name %r" % manifest["bundle"])
+    return (manifest["bundle"], h.hexdigest(),
+            hashlib.sha256(raw).hexdigest())
+
+
+def pin_dict(pub):
+    """Public pin file content (safe to publish/commit)."""
+    return {"format": 1, "kind": "mdeck-pubkey-pin",
+            "key_id": key_id(pub), "public_key_hex": pub.hex(),
+            "fingerprint": fingerprint(pub)}
+
+
+def normalise_fingerprint(text):
+    cleaned = re.sub(r"[\s:.-]", "", str(text or "")).lower()
+    if not re.fullmatch(r"[0-9a-f]{64}", cleaned):
+        raise ValueError("fingerprint must be 64 hex chars "
+                         "(grouped spaces/colons are fine)")
+    return cleaned
+
+
+def read_counter_state(path):
+    """Sign-side counter memory or None.  Same file format the
+    installer writes (mdeck-counter-state v1)."""
+    p = Path(path)
+    if not os.path.lexists(p):
+        return None
+    raw, _st = _read_capped_no_follow(p, 4096, "counter-state")
+    state = _parse_json_no_dup(raw, "counter-state")
+    if not isinstance(state, dict) or set(state) != {
+            "format", "kind", "signing_key_id",
+            "highest_release_counter", "bundle"} \
+            or state.get("format") != 1 \
+            or state.get("kind") != "mdeck-counter-state" \
+            or not re.fullmatch(r"[0-9a-f]{16}",
+                                str(state.get(
+                                    "signing_key_id", ""))) \
+            or not isinstance(state.get(
+                "highest_release_counter"), int) \
+            or isinstance(state.get(
+                "highest_release_counter"), bool) \
+            or state["highest_release_counter"] < 0 \
+            or state["highest_release_counter"] \
+            > MAX_RELEASE_COUNTER \
+            or not isinstance(state.get("bundle"), str) \
+            or not state["bundle"]:
+        raise ValueError("malformed counter-state %s" % path)
+    return state
+
+
+def write_counter_state(path, pub, counter, bundle):
+    state = {"format": 1, "kind": "mdeck-counter-state",
+             "signing_key_id": key_id(pub),
+             "highest_release_counter": counter,
+             "bundle": bundle}
+    p = Path(path)
+    tmp = p.with_name(p.name + ".tmp")
+    if os.path.lexists(tmp):
+        raise ValueError("stale counter-state temp %s" % tmp)
+    flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL
+    if hasattr(os, "O_NOFOLLOW"):
+        flags |= os.O_NOFOLLOW
+    fd = os.open(tmp, flags, 0o644)
+    try:
+        with os.fdopen(fd, "w") as fh:
+            fh.write(json.dumps(state, indent=1, sort_keys=True)
+                     + "\n")
+            fh.flush()
+            os.fsync(fh.fileno())
+    except BaseException:
+        try:
+            tmp.unlink()
+        except OSError:
+            pass
+        raise
+    os.replace(tmp, p)
+    return state
+
+
+def signed_payload(bundle, bundle_sha256, manifest_sha256,
+                   release_counter):
+    return json.dumps(
+        {"alg": "ed25519", "bundle": bundle,
+         "bundle_sha256": bundle_sha256,
+         "manifest_sha256": manifest_sha256,
+         "release_counter": release_counter},
+        sort_keys=True, separators=(",", ":")).encode()
+
+
+def make_signature(seed, zip_path, release_counter):
+    if not isinstance(release_counter, int) \
+            or isinstance(release_counter, bool) \
+            or release_counter < 0 \
+            or release_counter > MAX_RELEASE_COUNTER:
+        raise ValueError("release_counter must be an int in "
+                         "[0, %d]" % MAX_RELEASE_COUNTER)
+    pub = public_key(seed)
+    bundle, bsha, msha = bundle_identity(zip_path)
+    payload = signed_payload(bundle, bsha, msha, release_counter)
+    return {"format": SIG_FORMAT, "alg": "ed25519",
+            "key_id": key_id(pub),
+            "public_key_b64": base64.b64encode(pub).decode(),
+            "bundle": bundle, "bundle_sha256": bsha,
+            "manifest_sha256": msha,
+            "release_counter": release_counter,
+            "signature_b64": base64.b64encode(
+                sign(seed, payload)).decode()}
+
+
+def check_signature(sig, zip_path, expected_pub=None,
+                    expected_fingerprint=None):
+    """(ok, reason).  expected_pub (bytes) / expected_fingerprint
+    (grouped sha256 of the public key) is the out-of-band pin;
+    without either, a valid signature only proves the envelope
+    is self-consistent, which the reason states."""
+    try:
+        if not isinstance(sig, dict) or set(sig) != {
+                "format", "alg", "key_id", "public_key_b64",
+                "bundle", "bundle_sha256", "manifest_sha256",
+                "release_counter", "signature_b64"} \
+                or sig.get("format") != SIG_FORMAT \
+                or sig.get("alg") != "ed25519":
+            return False, "unknown/malformed signature envelope"
+        pub = base64.b64decode(sig["public_key_b64"], validate=True)
+        raw_sig = base64.b64decode(sig["signature_b64"],
+                                   validate=True)
+        if len(pub) != 32 or len(raw_sig) != 64:
+            return False, "key/signature length malformed"
+        if sig.get("key_id") != key_id(pub):
+            return False, "key_id does not match embedded public key"
+        if expected_pub is not None and pub != expected_pub:
+            return False, ("public key %s != trusted key %s "
+                           "(fingerprint %s)"
+                           % (key_id(pub), key_id(expected_pub),
+                              fingerprint(pub)))
+        if expected_fingerprint is not None and \
+                normalise_fingerprint(expected_fingerprint) != \
+                hashlib.sha256(pub).hexdigest():
+            return False, ("fingerprint %s != pinned fingerprint"
+                           % fingerprint(pub))
+        bundle, bsha, msha = bundle_identity(zip_path)
+        for field, want in (("bundle", bundle),
+                            ("bundle_sha256", bsha),
+                            ("manifest_sha256", msha)):
+            if sig.get(field) != want:
+                return False, ("%s mismatch: signature is for %r, "
+                               "bundle is %r (transplant/tamper)"
+                               % (field, sig.get(field), want))
+        counter = sig.get("release_counter")
+        if not isinstance(counter, int) \
+                or isinstance(counter, bool) or counter < 0 \
+                or counter > MAX_RELEASE_COUNTER:
+            return False, "release_counter malformed"
+        payload = signed_payload(bundle, bsha, msha, counter)
+        if not verify(pub, payload, raw_sig):
+            return False, "Ed25519 signature does not verify"
+        if expected_pub is None and expected_fingerprint is None:
+            return True, ("signature valid for key %s but NO "
+                          "trusted key was pinned: this proves "
+                          "self-consistency only, not authenticity. "
+                          "Compare fingerprint %s out-of-band."
+                          % (key_id(pub), fingerprint(pub)))
+        return True, ("signature valid; bundle authenticated by "
+                      "trusted key %s, release_counter %d"
+                      % (key_id(pub), counter))
+    except Exception as exc:
+        return False, "malformed signature envelope (%s)" % \
+            exc.__class__.__name__
+
+
+# --- CLI ----------------------------------------------------------
+def _read_seed(path):
+    # A12-M1 FIX1: no symlink, capped actual read, and the
+    # seed file must not be group/world-accessible (a 0644
+    # seed is a leaked seed; chmod 600 or regenerate).
+    data, st = _read_capped_no_follow(path, 4096,
+                                      "private key file")
+    if st.st_mode & 0o077:
+        raise ValueError(
+            "private key file %s is group/world-accessible "
+            "(mode %o); refusing -- chmod 600 it (and treat "
+            "the seed as exposed if it was ever shared)"
+            % (path, st.st_mode & 0o777))
+    # Accept raw 32-byte seed or hex text.
+    if len(data) == 32:
+        return data
+    text = data.decode().strip()
+    seed = bytes.fromhex(text)
+    if len(seed) != 32:
+        raise ValueError("private key file must hold a 32-byte seed")
+    return seed
+
+
+def _read_pub(text):
+    """--pubkey value: 64-hex, base64, pin JSON file, or a file
+    containing hex/base64.  Symlink/oversized files refuse."""
+    p = Path(text)
+    if os.path.lexists(p):
+        raw, _st = _read_capped_no_follow(p, 4096,
+                                          "--pubkey file")
+        text = raw.decode(errors="replace").strip()
+    text = text.strip()
+    if text.startswith("{"):
+        pin = _parse_json_no_dup(text.encode(), "pubkey pin")
+        if not isinstance(pin, dict) or set(pin) != {
+                "format", "kind", "key_id", "public_key_hex",
+                "fingerprint"} or pin.get("format") != 1 \
+                or pin.get("kind") != "mdeck-pubkey-pin":
+            raise ValueError("malformed pubkey pin file")
+        raw = bytes.fromhex(re.sub(r"\s", "",
+                                   str(pin["public_key_hex"])))
+        if len(raw) != 32 or pin["key_id"] != key_id(raw) \
+                or normalise_fingerprint(pin["fingerprint"]) \
+                != hashlib.sha256(raw).hexdigest():
+            raise ValueError("pubkey pin internally inconsistent")
+        return raw
+    compact = re.sub(r"\s", "", text)
+    try:
+        raw = bytes.fromhex(compact)
+        if len(raw) == 32:
+            return raw
+    except ValueError:
+        pass
+    raw = base64.b64decode(compact, validate=True)
+    if len(raw) != 32:
+        raise ValueError("public key must be 32 bytes")
+    return raw
+
+
+def _write_new_json(path, obj, what):
+    p = Path(path)
+    if os.path.lexists(p):
+        raise ValueError("%s %s exists; never silently replace"
+                         % (what, p))
+    tmp = p.with_name(p.name + ".tmp")
+    if os.path.lexists(tmp):
+        raise ValueError("stale temp %s exists" % tmp)
+    # A12-M1 FIX1: O_EXCL|O_NOFOLLOW temp -- a pre-seeded
+    # .tmp symlink is refused, never followed/truncated.
+    flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL
+    if hasattr(os, "O_NOFOLLOW"):
+        flags |= os.O_NOFOLLOW
+    fd = os.open(tmp, flags, 0o644)
+    try:
+        with os.fdopen(fd, "w") as fh:
+            fh.write(json.dumps(obj, indent=1, sort_keys=True)
+                     + "\n")
+            fh.flush()
+            os.fsync(fh.fileno())
+    except BaseException:
+        try:
+            tmp.unlink()
+        except OSError:
+            pass
+        raise
+    os.replace(tmp, p)
+    return p
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser(
+        prog="mdeck-sign",
+        description="Ed25519 bundle signing rehearsal/host tool. "
+                    "Current MDeck bundles are UNSIGNED; a "
+                    "signature authenticates only against a "
+                    "public key fingerprint verified out-of-band.")
+    sub = ap.add_subparsers(dest="cmd", required=True)
+    k = sub.add_parser("keygen", help="create a NEW keypair "
+                       "(refuses paths inside the project tree)")
+    k.add_argument("--out", required=True,
+                   help="private seed file to create (0600, "
+                        "outside the project tree)")
+    k.add_argument("--pin-out",
+                   help="also write the public pin JSON here "
+                        "(safe to publish; refuses overwrite)")
+    pn = sub.add_parser("pin", help="write a public pin JSON "
+                        "for an existing public key")
+    pn.add_argument("--pubkey", required=True,
+                    help="public key hex/base64/file")
+    pn.add_argument("--out", required=True)
+    s = sub.add_parser("sign", help="sign a bundle zip")
+    s.add_argument("--key", required=True)
+    s.add_argument("--bundle", required=True)
+    s.add_argument("--release-counter", type=int, required=True,
+                   help="monotonic counter; never reuse/decrease "
+                        "for a later release")
+    s.add_argument("--out", help="default <bundle>.sig.json")
+    s.add_argument("--counter-state",
+                   help="refuse counter reuse/decrease for "
+                        "this key and record the new counter")
+    v = sub.add_parser("verify", help="verify <bundle>.sig.json")
+    v.add_argument("--bundle", required=True)
+    v.add_argument("--signature", help="default <bundle>.sig.json")
+    v.add_argument("--pubkey",
+                   help="trusted public key (hex/base64/pin "
+                        "file) pinned out-of-band; without a "
+                        "pin verify proves self-consistency only")
+    v.add_argument("--fingerprint",
+                   help="trusted fingerprint (grouped sha256 "
+                        "of the public key) instead of --pubkey")
+    args = ap.parse_args(argv)
+    try:
+        if args.cmd == "keygen":
+            out = Path(args.out).resolve()
+            if out == PROJECT_ROOT or \
+                    PROJECT_ROOT in out.parents:
+                print("REFUSED: private key must not live inside "
+                      "the project tree (%s); pick a path outside "
+                      "it, ideally encrypted/offline storage"
+                      % PROJECT_ROOT, file=sys.stderr)
+                return 2
+            if out.exists():
+                print("REFUSED: %s exists; never overwrite a key"
+                      % out, file=sys.stderr)
+                return 2
+            if args.pin_out and os.path.lexists(args.pin_out):
+                print("REFUSED: pin file %s exists; never "
+                      "overwrite a pin" % args.pin_out,
+                      file=sys.stderr)
+                return 2
+            seed = secrets.token_bytes(32)
+            flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL
+            if hasattr(os, "O_NOFOLLOW"):
+                flags |= os.O_NOFOLLOW
+            fd = os.open(out, flags, 0o600)
+            with os.fdopen(fd, "w") as fh:
+                fh.write(seed.hex() + "\n")
+                fh.flush()
+                os.fsync(fh.fileno())
+            pub = public_key(seed)
+            print("private seed: %s (0600, back it up offline; "
+                  "losing it = new key + manual re-trust)" % out)
+            print("public key hex: %s" % pub.hex())
+            print("key_id: %s" % key_id(pub))
+            print("fingerprint (publish out-of-band): %s"
+                  % fingerprint(pub))
+            if args.pin_out:
+                _write_new_json(args.pin_out, pin_dict(pub),
+                                "pin file")
+                print("pin file: %s (public data, publish it "
+                      "with the fingerprint)" % args.pin_out)
+            print("NOTE: bundles signed with this key are "
+                  "authentic only to someone who pinned this "
+                  "fingerprint through a trusted channel.")
+            print("Ceremony next steps (the maintainer): back the seed up "
+                  "offline/sealed, publish the fingerprint "
+                  "out-of-band, then a version bump embeds the "
+                  "public key in installer PINNED_PUBKEYS_HEX. "
+                  "Until then bundles stay UNSIGNED.")
+            return 0
+        if args.cmd == "pin":
+            pub = _read_pub(args.pubkey)
+            _write_new_json(args.out, pin_dict(pub), "pin file")
+            print("pin file: %s (key %s, fingerprint %s)"
+                  % (args.out, key_id(pub), fingerprint(pub)))
+            return 0
+        if args.cmd == "sign":
+            seed = _read_seed(args.key)
+            pub = public_key(seed)
+            # A12-L3 FIX1: a REAL mdeck-suite bundle signs only
+            # at/above the current version, under its released
+            # filename, with counter-state memory.  Synthetic
+            # bundles remain signable for rehearsal/tests and
+            # are labelled as such.
+            bundle_name, _bsha, _msha = bundle_identity(
+                args.bundle)
+            version = _bundle_version(bundle_name)
+            if version is not None:
+                if version < MIN_SIGNABLE_VERSION:
+                    print("REFUSED: %s is superseded; signing "
+                          "it would resurrect a retired "
+                          "release (current %s)"
+                          % (bundle_name,
+                             "%d.%d.%d-rc%d"
+                             % MIN_SIGNABLE_VERSION),
+                          file=sys.stderr)
+                    return 2
+                if Path(args.bundle).name != \
+                        bundle_name + ".zip":
+                    print("REFUSED: bundle filename %r != "
+                          "manifest bundle %r"
+                          % (Path(args.bundle).name,
+                             bundle_name + ".zip"),
+                          file=sys.stderr)
+                    return 2
+                if not args.counter_state:
+                    print("REFUSED: signing a real bundle "
+                          "requires --counter-state (counter "
+                          "reuse/decrease must be impossible, "
+                          "not just discouraged)",
+                          file=sys.stderr)
+                    return 2
+            else:
+                print("NOTE: synthetic bundle %r -- rehearsal "
+                      "signature only, not a release"
+                      % bundle_name, file=sys.stderr)
+            if args.counter_state:
+                state = read_counter_state(args.counter_state)
+                if state and state["signing_key_id"] == \
+                        key_id(pub) and \
+                        args.release_counter <= state[
+                            "highest_release_counter"]:
+                    print("REFUSED: release_counter %d does "
+                          "not advance counter-state highest "
+                          "%d for key %s (never reuse/decrease)"
+                          % (args.release_counter,
+                             state["highest_release_counter"],
+                             key_id(pub)), file=sys.stderr)
+                    return 2
+            sig = make_signature(seed, args.bundle,
+                                 args.release_counter)
+            out = Path(args.out or (args.bundle + ".sig.json"))
+            _write_new_json(out, sig, "signature envelope")
+            if args.counter_state:
+                write_counter_state(args.counter_state, pub,
+                                    args.release_counter,
+                                    sig["bundle"])
+                print("counter-state updated: %s"
+                      % args.counter_state)
+            print("signed %s -> %s (key %s, release_counter %d)"
+                  % (sig["bundle"], out, sig["key_id"],
+                     sig["release_counter"]))
+            return 0
+        sig_path = Path(args.signature
+                        or (args.bundle + ".sig.json"))
+        if not os.path.lexists(sig_path):
+            print("UNSIGNED: no signature file %s; authenticity "
+                  "is the out-of-band sha256 only" % sig_path)
+            return 3
+        raw, _st = _read_capped_no_follow(
+            sig_path, 65536, "signature envelope")
+        sig = _parse_json_no_dup(raw, "signature envelope")
+        expected = _read_pub(args.pubkey) if args.pubkey else None
+        ok, reason = check_signature(
+            sig, args.bundle, expected,
+            expected_fingerprint=args.fingerprint)
+        print(("OK: " if ok else "REFUSED: ") + reason)
+        return 0 if ok else 2
+    except Exception as exc:
+        print("ERROR: %s: %s" % (exc.__class__.__name__, exc),
+              file=sys.stderr)
+        return 2
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

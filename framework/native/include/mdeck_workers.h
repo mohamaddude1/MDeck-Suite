@@ -1,0 +1,227 @@
+/* MDeck Phase 9 native workers: portable C99, no QNX/BMW headers, no I/O.
+ *
+ * Full write-capable logic for connectors 260-269 (+272 tune slot):
+ * gauges/twin-bank, shift, warm-up, launch, fault scan/clear, exhaust
+ * flap, MStrobe actuation, MTools accent/effects/restart, MService
+ * CBS/history, SaveDiag, Sport/xDrive, tune interlocks. Functions return
+ * action plans (ecu + UDS bytes) for the QNX worker to send under the
+ * diagnostic lease; state machines consume reply codes. Hand-back and
+ * restore plans are always available and never gated. Confirm + fresh
+ * Park/speed-0 witnesses interlock every actuation.
+ *
+ * Mirror of framework/mdeck/workers.py; shared vectors in
+ * tests/vectors_workers.txt must agree line for line (gcc + clang,
+ * ASan/UBSan). Only DID 4205/586F scalings are corroborated; other
+ * channels pass raw flagged unverified. DA2E Park encoding unresolved:
+ * uncalibrated decode fails closed. Twin DME 0x12/0x13 never merged;
+ * KAFAS 0x5D. AirPlay GPL receiver is separate and not in this code;
+ * NBT-AAD via NBTApps is foreign, detection-only: never
+ * installed/updated/removed/renumbered by MDeck, HSFZ-only
+ * diagnostics, no second Android Auto path, no HUD/cluster
+ * sender. Licence: MDeck code derived from MIT cores
+ * (CalgonDD v1.8.9, iDriveDeck 9c947a55, OwlDrive v2.34); upstream
+ * notices preserved in the release bundle. No BMW proprietary data.
+ */
+#ifndef MDECK_WORKERS_H
+#define MDECK_WORKERS_H
+
+#include <stddef.h>
+#include <stdint.h>
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+enum mdeck_w_status {
+    MW_OK = 0, MW_GATE = 1, MW_CONFIRM = 2, MW_INVALID = 3,
+    MW_PROBE = 4, MW_OWNER = 5, MW_UNRESOLVED = 6
+};
+enum mdeck_w_kind { MW_DIAG = 1, MW_FILE_OP = 2, MW_RESTART = 3,
+                    MW_EFFECT = 4, MW_PLACEHOLDER = 5 };
+/* MW_PLACEHOLDER actions are abstract plans, never wire bytes:
+ * a transport must refuse them (kind != MW_DIAG or ecu == 0). */
+#define MW_UNKNOWN (-2147483647 - 1)
+#define MW_MAX_ACTIONS 32
+/* 128: service-history add request is 4 + up to 123 record bytes
+ * (CalgonDD sh_request.h SH_MAX_REQUEST=127) at HU 0x63. */
+#define MW_MAX_DATA 128
+
+typedef struct {
+    int ecu;
+    int kind;
+    int len;
+    int handback;      /* ungated hand-back/restore step */
+    int unverified;    /* UNVERIFIED on this F90, labelled */
+    int conditional;   /* unsendable until named evidence exists */
+    unsigned char data[MW_MAX_DATA];
+} mdeck_action;
+
+typedef struct {
+    int status;
+    int n;
+    mdeck_action actions[MW_MAX_ACTIONS];
+} mdeck_plan;
+
+/* Fresh Park (1) + speed 0 (milli-km/h) within max_age_ms. Else closed. */
+int mw_gate_ok(int park, int64_t speed_mkph, int64_t age_ms, int64_t max_age_ms);
+/* DA2E decode: uncalibrated -> -1 unknown always (fail closed). */
+int mw_da2e_park(int b3, int b4, int calibrated, int park_b3, int park_b4,
+                 int witness, int need_witness);
+
+int mw_witness_read_plan(mdeck_plan *plan);
+/* samples: P,R,N,D each (b3,b4,selector); out[4] calibrated,
+ * park_b3, park_b4, need_witness; returns 1 calibrated 0 refused. */
+int mw_da2e_calibration(const int samples[12], int out[4]);
+
+/* 260 Gauges: corroborated scalings only. */
+int64_t mw_decode_4205_milli_kpa(int64_t raw);
+int64_t mw_decode_586f_milli_bar(int64_t raw);
+/* out[5]: status, headline, delta, weaker_ecu, alert (off by default) */
+void mw_twin_boost(int64_t right_mkpa, int64_t left_mkpa, int64_t right_age_ms,
+                   int64_t left_age_ms, int alert_enabled,
+                   int64_t alert_delta_mkpa, int64_t stale_ms, int64_t out[5]);
+
+/* 261 Shift: out[2] state, lights. Target 6000-8000. */
+void mw_shift_lamp(int64_t rpm, int64_t target, int prev_on, int64_t out[2]);
+
+/* 262 Warm-up */
+typedef struct { int64_t coolant_target_mc, oil_target_mc; int need, count,
+                 ready; } mw_warmup;
+void mw_warmup_init(mw_warmup *w, int64_t coolant_mc, int64_t oil_mc, int need);
+void mw_warmup_update(mw_warmup *w, int64_t coolant_mc, int64_t oil_mc,
+                      int64_t out[3]);
+
+/* 263 Launch: 8 upstream modes, interpolation, lift abort, best. */
+typedef struct {
+    int mode, state;
+    int64_t last_ms, last_mkph, start_ms, peak_mkph;
+    int64_t split_ms, result_ms, best_ms;  /* best_ms = current mode */
+    int64_t last_kph, last_zero_ms, first_ms, first_kph;
+    int64_t change_ms, change_kph, peak_kph;
+    int start_refined;
+    int64_t best_by_mode[8];
+} mw_launch;
+void mw_launch_init(mw_launch *t, int mode);
+int mw_launch_set_mode(mw_launch *t, int mode);
+int mw_launch_update(mw_launch *t, int64_t now_ms, int64_t mkph);
+
+/* 264 scan plan: mode 0 full36 1 quick17 2 group 3 single.
+ * Returns status; addresses into out (cap 36), count in *n. */
+int mw_scan_plan(int mode, int group, int address, int *out, int *n);
+
+/* 264 clear flow state machine (see workers.py ClearFlow). */
+typedef struct { int ecu, state, extended, reread_fails;
+                 int erase_ok, info_ok, session_ok,
+                     session_needed; } mw_clear;
+void mw_clear_init(mw_clear *c);
+/* DME-only (0x12/0x13 separately); snapshot_count and
+ * confirm_named_count must equal fault_count; ignition_on=1,
+ * engine_on=0, confirm=1 exactly. */
+int mw_clear_start(mw_clear *c, int ecu, int64_t fault_count, int park,
+                   int64_t speed_mkph, int64_t age_ms, int confirm,
+                   int64_t snapshot_count, int64_t confirm_named_count,
+                   int ignition_on, int engine_on,
+                   mdeck_plan *plan, int64_t *delay_ms);
+/* Reply codes: 0 positive (re-read: zero DTCs), 1 nrc21,
+ * 2 session-class, 3 other-NRC, 4 no-answer, 5 re-read faults
+ * remain, 6 malformed. State 7 verified requires positive
+ * erase + info erase + session (when needed) + zero-DTC
+ * re-read; otherwise terminal state 9 not-verified (Phase 11 H3). */
+int mw_clear_reply(mw_clear *c, int code, mdeck_plan *plan,
+                   int64_t *delay_ms);
+int mw_clear_retry_reread(mw_clear *c, mdeck_plan *plan, int64_t *delay_ms);
+
+/* 264 exhaust flap: mode 0 hand-back (always) 1 open 2 closed.
+ * Variant resolution is upstream force/NRC: mw_flap_variant(stage,
+ * reply) with stages 0 release60FD 1 release611E 2 forceV1
+ * 3 forceV2 4 forceV3 5 release60C1 6 forceV4; returns variant
+ * 1-4, 0 abort, or negative next step (-1 rel611E -2 forceV1
+ * -3 forceV2 -4 forceV3 -5 rel60C1 -6 forceV4). */
+int mw_flap_actions(int mode, int variant, int owner, int park,
+                    int64_t speed_mkph, int64_t age_ms, int confirm,
+                    mdeck_plan *plan);
+int mw_flap_variant(int stage, int reply);
+/* Parse 2F reply: 0 positive, 1 NRC13, 2 NRC22/31, 3 other NRC,
+ * 4 no-answer/malformed/wrong-echo/pending (second bank withheld). */
+int mw_flap_reply_class(const unsigned char *reply, int len,
+                        int hi, int lo);
+int mw_flap_probe_actions(int next_step, int mode, int owner, int park,
+                          int64_t speed_mkph, int64_t age_ms, int confirm,
+                          int *stage_sent, mdeck_plan *plan);
+
+/* 265 MStrobe: mask bits mirror/rear/FLM/timed (see workers.py). */
+/* confirm=1 exactly and session_mask covering mask (sessions
+ * opened via mw_strobe_sessions first) are required per step. */
+int mw_strobe_step(int mask, int pwm, int ticks, int park,
+                   int64_t speed_mkph, int64_t age_ms, int confirm,
+                   int session_mask, mdeck_plan *plan);
+/* always available; mask ignored, alias of stop-all (FIX2 D-M4) */
+int mw_strobe_stop(int mask, mdeck_plan *plan);
+int mw_strobe_stop_all(mdeck_plan *plan);  /* full hand-back, any mask */
+int mw_strobe_sessions(int mask, int park, int64_t speed_mkph, int64_t age_ms,
+                       int confirm, mdeck_plan *plan);
+int mw_lamp_allowed(int d542, unsigned code, unsigned on);
+/* Canonical strobe constructors: brake pair, timed caps/allowlist,
+ * held linearity label.  Status + plan like other mw_* plans. */
+int mw_strobe_timed_action(int fn, int ticks, mdeck_plan *plan);
+int mw_strobe_brake_actions(int ticks, mdeck_plan *plan);
+int mw_strobe_held_action(int output, int value, mdeck_plan *plan);
+
+/* 266 MTools */
+/* Restart gated (confirm=1 + Park/speed-0) for apply and restore;
+ * restore file-op always emitted, restart only when gated. */
+int mw_accent_plan(int64_t rgb, int backup_verified, int probation_armed,
+                   int park, int64_t speed_mkph, int64_t age_ms, int confirm,
+                   mdeck_plan *plan);
+int mw_effect_plan(int effect, mdeck_plan *plan);
+int mw_restart_plan(int park, int64_t speed_mkph, int64_t age_ms, int confirm,
+                    mdeck_plan *plan);
+
+/* 267 MService */
+int mw_cbs_owner(int item);
+/* out[8]: id value unit status count avail month year; 1 ok 0 bad */
+int mw_cbs_parse_item(const unsigned char *raw, int len, int64_t out[8]);
+int mw_cbs_reset_plan(int item, int version, int park, int64_t speed_mkph,
+                      int64_t age_ms, int confirm, int before_saved,
+                      mdeck_plan *plan);
+int mw_cbs_reset_took(const int64_t before[8], const int64_t after[8]);
+int mw_history_plan(int op, const unsigned char *record, int record_len,
+                    int park, int64_t speed_mkph, int64_t age_ms, int confirm,
+                    int backup_saved, const unsigned char *preview,
+                    int preview_len, mdeck_plan *plan);
+int mw_cbs_refusal_plan(int item, int cluster_version, mdeck_plan *plan);
+/* 22 F150 reply -> CBS version for this F90 family, or -1
+ * (unknown/foreign/wrong-ECU: fail closed).  Index via out. */
+int mw_cbs_family_version(int ecu, const unsigned char *reply, int len,
+                          int *index_out);
+int mw_history_record_valid(const unsigned char *record, int len,
+                            int new_entry);
+int mw_cbs_before_plan(int item, mdeck_plan *plan);
+
+/* 268 SaveDiag: out[4] delete_oldest budget used stopped_full */
+int mw_savediag_plan(int64_t free_bytes, int64_t existing,
+                     const int64_t *section_sizes, int n_sizes, int64_t out[4]);
+uint32_t mw_fnv1a(const unsigned char *data, size_t len);
+
+/* 269 Sport channel + xDrive switch */
+void mw_sport_channel(int64_t did, int64_t raw, int64_t out[2]);
+typedef struct { int state, target, tries, polls; } mw_xdrive;
+void mw_xdrive_init(mw_xdrive *x);
+int mw_xdrive_status_plan(mdeck_plan *plan);
+int mw_xdrive_start(mw_xdrive *x, int target, int capability, int park,
+                    int64_t speed_mkph, int64_t age_ms, int confirm,
+                    mdeck_plan *plan, int64_t *delay_ms);
+int mw_xdrive_reply(mw_xdrive *x, int code, int readback,
+                    mdeck_plan *plan, int64_t *delay_ms);
+int mw_xdrive_restore_plan(mw_xdrive *x, mdeck_plan *plan); /* stateful hand-back */
+
+/* 272 Tune slot interlocks/ownership: actions are MW_PLACEHOLDER,
+ * ecu 0, unsendable; vendor profile supplies real twin-DME bytes. */
+int mw_tune_plan(int vendor, int installed_vendor, int change, int value,
+                 int flap_owner, int park, int64_t speed_mkph, int64_t age_ms,
+                 int confirm, mdeck_plan *plan);
+
+#ifdef __cplusplus
+}
+#endif
+#endif /* MDECK_WORKERS_H */

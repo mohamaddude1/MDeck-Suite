@@ -1,0 +1,2845 @@
+# Shared C/Python parity vectors (phase 5). Format: native/README.md.
+# allow <hex|-> | gate t park speed now max_age | bal_reset alert
+# bal now rp ra rt rboost ramb rcool lp la lt lboost lamb lcool
+# alloc connector slot | reply ecu sid payloadhex | config ...
+allow 190200
+allow 190201
+allow 190202
+allow 190203
+allow 190204
+allow 190205
+allow 190206
+allow 190207
+allow 190208
+allow 190209
+allow 19020a
+allow 19020b
+allow 19020c
+allow 19020d
+allow 19020e
+allow 19020f
+allow 190210
+allow 190211
+allow 190212
+allow 190213
+allow 190214
+allow 190215
+allow 190216
+allow 190217
+allow 190218
+allow 190219
+allow 19021a
+allow 19021b
+allow 19021c
+allow 19021d
+allow 19021e
+allow 19021f
+allow 190220
+allow 190221
+allow 190222
+allow 190223
+allow 190224
+allow 190225
+allow 190226
+allow 190227
+allow 190228
+allow 190229
+allow 19022a
+allow 19022b
+allow 19022c
+allow 19022d
+allow 19022e
+allow 19022f
+allow 190230
+allow 190231
+allow 190232
+allow 190233
+allow 190234
+allow 190235
+allow 190236
+allow 190237
+allow 190238
+allow 190239
+allow 19023a
+allow 19023b
+allow 19023c
+allow 19023d
+allow 19023e
+allow 19023f
+allow 190240
+allow 190241
+allow 190242
+allow 190243
+allow 190244
+allow 190245
+allow 190246
+allow 190247
+allow 190248
+allow 190249
+allow 19024a
+allow 19024b
+allow 19024c
+allow 19024d
+allow 19024e
+allow 19024f
+allow 190250
+allow 190251
+allow 190252
+allow 190253
+allow 190254
+allow 190255
+allow 190256
+allow 190257
+allow 190258
+allow 190259
+allow 19025a
+allow 19025b
+allow 19025c
+allow 19025d
+allow 19025e
+allow 19025f
+allow 190260
+allow 190261
+allow 190262
+allow 190263
+allow 190264
+allow 190265
+allow 190266
+allow 190267
+allow 190268
+allow 190269
+allow 19026a
+allow 19026b
+allow 19026c
+allow 19026d
+allow 19026e
+allow 19026f
+allow 190270
+allow 190271
+allow 190272
+allow 190273
+allow 190274
+allow 190275
+allow 190276
+allow 190277
+allow 190278
+allow 190279
+allow 19027a
+allow 19027b
+allow 19027c
+allow 19027d
+allow 19027e
+allow 19027f
+allow 190280
+allow 190281
+allow 190282
+allow 190283
+allow 190284
+allow 190285
+allow 190286
+allow 190287
+allow 190288
+allow 190289
+allow 19028a
+allow 19028b
+allow 19028c
+allow 19028d
+allow 19028e
+allow 19028f
+allow 190290
+allow 190291
+allow 190292
+allow 190293
+allow 190294
+allow 190295
+allow 190296
+allow 190297
+allow 190298
+allow 190299
+allow 19029a
+allow 19029b
+allow 19029c
+allow 19029d
+allow 19029e
+allow 19029f
+allow 1902a0
+allow 1902a1
+allow 1902a2
+allow 1902a3
+allow 1902a4
+allow 1902a5
+allow 1902a6
+allow 1902a7
+allow 1902a8
+allow 1902a9
+allow 1902aa
+allow 1902ab
+allow 1902ac
+allow 1902ad
+allow 1902ae
+allow 1902af
+allow 1902b0
+allow 1902b1
+allow 1902b2
+allow 1902b3
+allow 1902b4
+allow 1902b5
+allow 1902b6
+allow 1902b7
+allow 1902b8
+allow 1902b9
+allow 1902ba
+allow 1902bb
+allow 1902bc
+allow 1902bd
+allow 1902be
+allow 1902bf
+allow 1902c0
+allow 1902c1
+allow 1902c2
+allow 1902c3
+allow 1902c4
+allow 1902c5
+allow 1902c6
+allow 1902c7
+allow 1902c8
+allow 1902c9
+allow 1902ca
+allow 1902cb
+allow 1902cc
+allow 1902cd
+allow 1902ce
+allow 1902cf
+allow 1902d0
+allow 1902d1
+allow 1902d2
+allow 1902d3
+allow 1902d4
+allow 1902d5
+allow 1902d6
+allow 1902d7
+allow 1902d8
+allow 1902d9
+allow 1902da
+allow 1902db
+allow 1902dc
+allow 1902dd
+allow 1902de
+allow 1902df
+allow 1902e0
+allow 1902e1
+allow 1902e2
+allow 1902e3
+allow 1902e4
+allow 1902e5
+allow 1902e6
+allow 1902e7
+allow 1902e8
+allow 1902e9
+allow 1902ea
+allow 1902eb
+allow 1902ec
+allow 1902ed
+allow 1902ee
+allow 1902ef
+allow 1902f0
+allow 1902f1
+allow 1902f2
+allow 1902f3
+allow 1902f4
+allow 1902f5
+allow 1902f6
+allow 1902f7
+allow 1902f8
+allow 1902f9
+allow 1902fa
+allow 1902fb
+allow 1902fc
+allow 1902fd
+allow 1902fe
+allow 1902ff
+allow 0000
+allow 00
+allow 0100
+allow 01
+allow 0200
+allow 02
+allow 0300
+allow 03
+allow 0400
+allow 04
+allow 0500
+allow 05
+allow 0600
+allow 06
+allow 0700
+allow 07
+allow 0800
+allow 08
+allow 0900
+allow 09
+allow 0a00
+allow 0a
+allow 0b00
+allow 0b
+allow 0c00
+allow 0c
+allow 0d00
+allow 0d
+allow 0e00
+allow 0e
+allow 0f00
+allow 0f
+allow 1000
+allow 10
+allow 1100
+allow 11
+allow 1200
+allow 12
+allow 1300
+allow 13
+allow 1400
+allow 14
+allow 1500
+allow 15
+allow 1600
+allow 16
+allow 1700
+allow 17
+allow 1800
+allow 18
+allow 1900
+allow 19
+allow 1a00
+allow 1a
+allow 1b00
+allow 1b
+allow 1c00
+allow 1c
+allow 1d00
+allow 1d
+allow 1e00
+allow 1e
+allow 1f00
+allow 1f
+allow 2000
+allow 20
+allow 2100
+allow 21
+allow 2200
+allow 22
+allow 2300
+allow 23
+allow 2400
+allow 24
+allow 2500
+allow 25
+allow 2600
+allow 26
+allow 2700
+allow 27
+allow 2800
+allow 28
+allow 2900
+allow 29
+allow 2a00
+allow 2a
+allow 2b00
+allow 2b
+allow 2c00
+allow 2c
+allow 2d00
+allow 2d
+allow 2e00
+allow 2e
+allow 2f00
+allow 2f
+allow 3000
+allow 30
+allow 3100
+allow 31
+allow 3200
+allow 32
+allow 3300
+allow 33
+allow 3400
+allow 34
+allow 3500
+allow 35
+allow 3600
+allow 36
+allow 3700
+allow 37
+allow 3800
+allow 38
+allow 3900
+allow 39
+allow 3a00
+allow 3a
+allow 3b00
+allow 3b
+allow 3c00
+allow 3c
+allow 3d00
+allow 3d
+allow 3e00
+allow 3e
+allow 3f00
+allow 3f
+allow 4000
+allow 40
+allow 4100
+allow 41
+allow 4200
+allow 42
+allow 4300
+allow 43
+allow 4400
+allow 44
+allow 4500
+allow 45
+allow 4600
+allow 46
+allow 4700
+allow 47
+allow 4800
+allow 48
+allow 4900
+allow 49
+allow 4a00
+allow 4a
+allow 4b00
+allow 4b
+allow 4c00
+allow 4c
+allow 4d00
+allow 4d
+allow 4e00
+allow 4e
+allow 4f00
+allow 4f
+allow 5000
+allow 50
+allow 5100
+allow 51
+allow 5200
+allow 52
+allow 5300
+allow 53
+allow 5400
+allow 54
+allow 5500
+allow 55
+allow 5600
+allow 56
+allow 5700
+allow 57
+allow 5800
+allow 58
+allow 5900
+allow 59
+allow 5a00
+allow 5a
+allow 5b00
+allow 5b
+allow 5c00
+allow 5c
+allow 5d00
+allow 5d
+allow 5e00
+allow 5e
+allow 5f00
+allow 5f
+allow 6000
+allow 60
+allow 6100
+allow 61
+allow 6200
+allow 62
+allow 6300
+allow 63
+allow 6400
+allow 64
+allow 6500
+allow 65
+allow 6600
+allow 66
+allow 6700
+allow 67
+allow 6800
+allow 68
+allow 6900
+allow 69
+allow 6a00
+allow 6a
+allow 6b00
+allow 6b
+allow 6c00
+allow 6c
+allow 6d00
+allow 6d
+allow 6e00
+allow 6e
+allow 6f00
+allow 6f
+allow 7000
+allow 70
+allow 7100
+allow 71
+allow 7200
+allow 72
+allow 7300
+allow 73
+allow 7400
+allow 74
+allow 7500
+allow 75
+allow 7600
+allow 76
+allow 7700
+allow 77
+allow 7800
+allow 78
+allow 7900
+allow 79
+allow 7a00
+allow 7a
+allow 7b00
+allow 7b
+allow 7c00
+allow 7c
+allow 7d00
+allow 7d
+allow 7e00
+allow 7e
+allow 7f00
+allow 7f
+allow 8000
+allow 80
+allow 8100
+allow 81
+allow 8200
+allow 82
+allow 8300
+allow 83
+allow 8400
+allow 84
+allow 8500
+allow 85
+allow 8600
+allow 86
+allow 8700
+allow 87
+allow 8800
+allow 88
+allow 8900
+allow 89
+allow 8a00
+allow 8a
+allow 8b00
+allow 8b
+allow 8c00
+allow 8c
+allow 8d00
+allow 8d
+allow 8e00
+allow 8e
+allow 8f00
+allow 8f
+allow 9000
+allow 90
+allow 9100
+allow 91
+allow 9200
+allow 92
+allow 9300
+allow 93
+allow 9400
+allow 94
+allow 9500
+allow 95
+allow 9600
+allow 96
+allow 9700
+allow 97
+allow 9800
+allow 98
+allow 9900
+allow 99
+allow 9a00
+allow 9a
+allow 9b00
+allow 9b
+allow 9c00
+allow 9c
+allow 9d00
+allow 9d
+allow 9e00
+allow 9e
+allow 9f00
+allow 9f
+allow a000
+allow a0
+allow a100
+allow a1
+allow a200
+allow a2
+allow a300
+allow a3
+allow a400
+allow a4
+allow a500
+allow a5
+allow a600
+allow a6
+allow a700
+allow a7
+allow a800
+allow a8
+allow a900
+allow a9
+allow aa00
+allow aa
+allow ab00
+allow ab
+allow ac00
+allow ac
+allow ad00
+allow ad
+allow ae00
+allow ae
+allow af00
+allow af
+allow b000
+allow b0
+allow b100
+allow b1
+allow b200
+allow b2
+allow b300
+allow b3
+allow b400
+allow b4
+allow b500
+allow b5
+allow b600
+allow b6
+allow b700
+allow b7
+allow b800
+allow b8
+allow b900
+allow b9
+allow ba00
+allow ba
+allow bb00
+allow bb
+allow bc00
+allow bc
+allow bd00
+allow bd
+allow be00
+allow be
+allow bf00
+allow bf
+allow c000
+allow c0
+allow c100
+allow c1
+allow c200
+allow c2
+allow c300
+allow c3
+allow c400
+allow c4
+allow c500
+allow c5
+allow c600
+allow c6
+allow c700
+allow c7
+allow c800
+allow c8
+allow c900
+allow c9
+allow ca00
+allow ca
+allow cb00
+allow cb
+allow cc00
+allow cc
+allow cd00
+allow cd
+allow ce00
+allow ce
+allow cf00
+allow cf
+allow d000
+allow d0
+allow d100
+allow d1
+allow d200
+allow d2
+allow d300
+allow d3
+allow d400
+allow d4
+allow d500
+allow d5
+allow d600
+allow d6
+allow d700
+allow d7
+allow d800
+allow d8
+allow d900
+allow d9
+allow da00
+allow da
+allow db00
+allow db
+allow dc00
+allow dc
+allow dd00
+allow dd
+allow de00
+allow de
+allow df00
+allow df
+allow e000
+allow e0
+allow e100
+allow e1
+allow e200
+allow e2
+allow e300
+allow e3
+allow e400
+allow e4
+allow e500
+allow e5
+allow e600
+allow e6
+allow e700
+allow e7
+allow e800
+allow e8
+allow e900
+allow e9
+allow ea00
+allow ea
+allow eb00
+allow eb
+allow ec00
+allow ec
+allow ed00
+allow ed
+allow ee00
+allow ee
+allow ef00
+allow ef
+allow f000
+allow f0
+allow f100
+allow f1
+allow f200
+allow f2
+allow f300
+allow f3
+allow f400
+allow f4
+allow f500
+allow f5
+allow f600
+allow f6
+allow f700
+allow f7
+allow f800
+allow f8
+allow f900
+allow f9
+allow fa00
+allow fa
+allow fb00
+allow fb
+allow fc00
+allow fc
+allow fd00
+allow fd
+allow fe00
+allow fe
+allow ff00
+allow ff
+allow 220000
+allow 220101
+allow 220202
+allow 220303
+allow 220404
+allow 220505
+allow 220606
+allow 220707
+allow 220808
+allow 220909
+allow 220a0a
+allow 220b0b
+allow 220c0c
+allow 220d0d
+allow 220e0e
+allow 220f0f
+allow 221010
+allow 221111
+allow 221212
+allow 221313
+allow 221414
+allow 221515
+allow 221616
+allow 221717
+allow 221818
+allow 221919
+allow 221a1a
+allow 221b1b
+allow 221c1c
+allow 221d1d
+allow 221e1e
+allow 221f1f
+allow 222020
+allow 222121
+allow 222222
+allow 222323
+allow 222424
+allow 222525
+allow 222626
+allow 222727
+allow 222828
+allow 222929
+allow 222a2a
+allow 222b2b
+allow 222c2c
+allow 222d2d
+allow 222e2e
+allow 222f2f
+allow 223030
+allow 223131
+allow 223232
+allow 223333
+allow 223434
+allow 223535
+allow 223636
+allow 223737
+allow 223838
+allow 223939
+allow 223a3a
+allow 223b3b
+allow 223c3c
+allow 223d3d
+allow 223e3e
+allow 223f3f
+allow 224040
+allow 224141
+allow 224242
+allow 224343
+allow 224444
+allow 224545
+allow 224646
+allow 224747
+allow 224848
+allow 224949
+allow 224a4a
+allow 224b4b
+allow 224c4c
+allow 224d4d
+allow 224e4e
+allow 224f4f
+allow 225050
+allow 225151
+allow 225252
+allow 225353
+allow 225454
+allow 225555
+allow 225656
+allow 225757
+allow 225858
+allow 225959
+allow 225a5a
+allow 225b5b
+allow 225c5c
+allow 225d5d
+allow 225e5e
+allow 225f5f
+allow 226060
+allow 226161
+allow 226262
+allow 226363
+allow 226464
+allow 226565
+allow 226666
+allow 226767
+allow 226868
+allow 226969
+allow 226a6a
+allow 226b6b
+allow 226c6c
+allow 226d6d
+allow 226e6e
+allow 226f6f
+allow 227070
+allow 227171
+allow 227272
+allow 227373
+allow 227474
+allow 227575
+allow 227676
+allow 227777
+allow 227878
+allow 227979
+allow 227a7a
+allow 227b7b
+allow 227c7c
+allow 227d7d
+allow 227e7e
+allow 227f7f
+allow 228080
+allow 228181
+allow 228282
+allow 228383
+allow 228484
+allow 228585
+allow 228686
+allow 228787
+allow 228888
+allow 228989
+allow 228a8a
+allow 228b8b
+allow 228c8c
+allow 228d8d
+allow 228e8e
+allow 228f8f
+allow 229090
+allow 229191
+allow 229292
+allow 229393
+allow 229494
+allow 229595
+allow 229696
+allow 229797
+allow 229898
+allow 229999
+allow 229a9a
+allow 229b9b
+allow 229c9c
+allow 229d9d
+allow 229e9e
+allow 229f9f
+allow 22a0a0
+allow 22a1a1
+allow 22a2a2
+allow 22a3a3
+allow 22a4a4
+allow 22a5a5
+allow 22a6a6
+allow 22a7a7
+allow 22a8a8
+allow 22a9a9
+allow 22aaaa
+allow 22abab
+allow 22acac
+allow 22adad
+allow 22aeae
+allow 22afaf
+allow 22b0b0
+allow 22b1b1
+allow 22b2b2
+allow 22b3b3
+allow 22b4b4
+allow 22b5b5
+allow 22b6b6
+allow 22b7b7
+allow 22b8b8
+allow 22b9b9
+allow 22baba
+allow 22bbbb
+allow 22bcbc
+allow 22bdbd
+allow 22bebe
+allow 22bfbf
+allow 22c0c0
+allow 22c1c1
+allow 22c2c2
+allow 22c3c3
+allow 22c4c4
+allow 22c5c5
+allow 22c6c6
+allow 22c7c7
+allow 22c8c8
+allow 22c9c9
+allow 22caca
+allow 22cbcb
+allow 22cccc
+allow 22cdcd
+allow 22cece
+allow 22cfcf
+allow 22d0d0
+allow 22d1d1
+allow 22d2d2
+allow 22d3d3
+allow 22d4d4
+allow 22d5d5
+allow 22d6d6
+allow 22d7d7
+allow 22d8d8
+allow 22d9d9
+allow 22dada
+allow 22dbdb
+allow 22dcdc
+allow 22dddd
+allow 22dede
+allow 22dfdf
+allow 22e0e0
+allow 22e1e1
+allow 22e2e2
+allow 22e3e3
+allow 22e4e4
+allow 22e5e5
+allow 22e6e6
+allow 22e7e7
+allow 22e8e8
+allow 22e9e9
+allow 22eaea
+allow 22ebeb
+allow 22ecec
+allow 22eded
+allow 22eeee
+allow 22efef
+allow 22f0f0
+allow 22f1f1
+allow 22f2f2
+allow 22f3f3
+allow 22f4f4
+allow 22f5f5
+allow 22f6f6
+allow 22f7f7
+allow 22f8f8
+allow 22f9f9
+allow 22fafa
+allow 22fbfb
+allow 22fcfc
+allow 22fdfd
+allow 22fefe
+allow 22ffff
+allow -
+allow 3e00
+allow 3e0000
+allow 3e80
+allow 19020c00
+allow 22f18700
+allow 22f190
+allow 14ffffff
+allow 1003
+allow 2701
+allow 2ed5420000
+allow 2f4501030d64
+allow 31013000
+allow 1902af
+allow 1902ff
+gate 100 1 0 100 2
+gate 100 1 0 102 2
+gate 100 1 0 102.001 2
+gate 100 1 0 99.999 2
+gate 100 0 0 100 2
+gate 100 -1 0 100 2
+gate 100 2 0 100 2
+gate 100 1 0.5 100 2
+gate 100 1 -0.0 100 2
+gate 100 1 nan 100 2
+gate 100 1 inf 100 2
+gate nan 1 0 100 2
+gate inf 1 0 100 2
+gate 100 1 0 nan 2
+gate 100 1 0 100 nan
+gate 100 1 0 100 -1
+gate 100 1 0 100 0
+gate 0 1 0 0 0
+config 3 70 10 7 20 14 20 3 3
+config 0 70 10 7 20 14 20 3 3
+config -1 70 10 7 20 14 20 3 3
+config 3 70 7 7 20 14 20 3 3
+config 3 70 10 -1 20 14 20 3 3
+config 3 70 10 7 14 14 20 3 3
+config 3 70 10 7 20 -1 20 3 3
+config 3 70 10 7 20 14 -1 3 3
+config 3 70 10 7 20 14 20 0 3
+config 3 70 10 7 20 14 20 3 0
+config nan 70 10 7 20 14 20 3 3
+config 3 70 inf 7 20 14 20 3 3
+config 3 -40 0.5 0 0.5 0 0 1 1
+bal_reset 0
+bal 100 1 18 100 200 100 90 1 19 100 160 100 90
+bal 100 1 18 100 200 100 60 1 19 100 160 100 90
+bal 100 1 18 100 200 nan 90 1 19 100 160 100 90
+bal 100 1 18 100 200 100 90 1 19 100 160 nan 90
+bal 100 1 18 100 200 nan 90 1 19 100 160 nan 90
+bal 100 1 18 96.999 200 100 90 1 19 100 160 100 90
+bal 100 1 18 97 200 100 90 1 19 100 160 100 90
+bal 100 1 18 100.001 200 100 90 1 19 100 160 100 90
+bal 100 1 18 100 nan 100 90 1 19 100 160 100 90
+bal 100 0 18 100 200 100 90 1 19 100 160 100 90
+bal 100 1 18 100 200 100 90 0 19 100 160 100 90
+bal 100 1 18 100 150 100 90 1 19 100 150 100 90
+bal 100 1 18 100 110 100 90 1 19 100 105 100 90
+bal 100 1 18 100 90 100 90 1 19 100 80 100 90
+bal 100 1 18 100 200 100 70 1 19 100 160 100 70
+bal 100 1 18 100 200 100 69.999 1 19 100 160 100 90
+bal 100 1 19 100 200 100 90 1 19 100 160 100 90
+bal 100 1 18 100 200 100 90 1 80 100 160 100 90
+bal_reset 1
+bal 200 1 18 200 200 100 90 1 19 200 160 100 90
+bal 201 1 18 201 200 100 90 1 19 201 160 100 90
+bal 202 1 18 202 200 100 90 1 19 202 160 100 90
+bal 203 1 18 203 200 100 90 1 19 203 160 100 90
+bal 204 1 18 203 200 100 90 1 19 203 160 100 90
+bal 204 1 18 204 190 100 90 1 19 204 175 100 90
+bal 205 1 18 205 190 100 90 1 19 205 175 100 90
+bal 206 1 18 206 190 100 90 1 19 206 175 100 90
+bal 207 1 18 207 190 100 90 1 19 207 175 100 90
+bal 208 1 18 208 200 100 90 1 19 208 195 100 90
+bal 209 1 18 209 200 100 90 1 19 209 195 100 90
+bal 210 1 18 210 200 100 90 1 19 210 195 100 90
+bal 211 1 18 211 200 100 90 1 19 211 160 100 90
+bal 212 1 18 212 200 100 90 1 19 212 160 100 90
+bal 213 1 18 213 200 100 90 1 19 213 195 100 90
+bal 214 1 18 214 200 100 90 1 19 214 160 100 90
+bal 215 1 18 215 200 100 90 1 19 215 160 100 90
+bal 216 1 18 216 200 100 90 1 19 216 160 100 90
+bal 217 1 18 207 200 100 90 1 19 217 160 100 90
+bal 218 1 18 218 200 100 90 1 19 218 160 100 90
+bal 219 1 18 219 200 100 60 1 19 219 160 100 90
+bal 220 1 18 220 200 100 90 1 19 220 160 100 90
+bal_reset 1
+bal 1000 1 18 1000 80 90 50 1 19 1000 80 100 90
+bal 1001 1 18 1001 80 90 90 1 19 1001 80 100 90
+bal 1002 1 18 1002 80 100 50 1 19 1002 80 100 90
+bal 1003 1 18 1003 80 100 90 1 19 1003 80 100 90
+bal 1004 1 18 1004 80 nan 50 1 19 1004 80 100 90
+bal 1005 1 18 1005 80 nan 90 1 19 1005 80 100 90
+bal 1006 1 18 1006 80 90 50 1 19 1006 110 100 90
+bal 1007 1 18 1007 80 90 90 1 19 1007 110 100 90
+bal 1008 1 18 1008 80 100 50 1 19 1008 110 100 90
+bal 1009 1 18 1009 80 100 90 1 19 1009 110 100 90
+bal 1010 1 18 1010 80 nan 50 1 19 1010 110 100 90
+bal 1011 1 18 1011 80 nan 90 1 19 1011 110 100 90
+bal 1012 1 18 1012 80 90 50 1 19 1012 140 100 90
+bal 1013 1 18 1013 80 90 90 1 19 1013 140 100 90
+bal 1014 1 18 1014 80 100 50 1 19 1014 140 100 90
+bal 1015 1 18 1015 80 100 90 1 19 1015 140 100 90
+bal 1016 1 18 1016 80 nan 50 1 19 1016 140 100 90
+bal 1017 1 18 1017 80 nan 90 1 19 1017 140 100 90
+bal 1018 1 18 1018 80 90 50 1 19 1018 190 100 90
+bal 1019 1 18 1019 80 90 90 1 19 1019 190 100 90
+bal 1020 1 18 1020 80 100 50 1 19 1020 190 100 90
+bal 1021 1 18 1021 80 100 90 1 19 1021 190 100 90
+bal 1022 1 18 1022 80 nan 50 1 19 1022 190 100 90
+bal 1023 1 18 1023 80 nan 90 1 19 1023 190 100 90
+bal 1024 1 18 1024 80 90 50 1 19 1024 240 100 90
+bal 1025 1 18 1025 80 90 90 1 19 1025 240 100 90
+bal 1026 1 18 1026 80 100 50 1 19 1026 240 100 90
+bal 1027 1 18 1027 80 100 90 1 19 1027 240 100 90
+bal 1028 1 18 1028 80 nan 50 1 19 1028 240 100 90
+bal 1029 1 18 1029 80 nan 90 1 19 1029 240 100 90
+bal 1030 1 18 1030 100 90 50 1 19 1030 80 100 90
+bal 1031 1 18 1031 100 90 90 1 19 1031 80 100 90
+bal 1032 1 18 1032 100 100 50 1 19 1032 80 100 90
+bal 1033 1 18 1033 100 100 90 1 19 1033 80 100 90
+bal 1034 1 18 1034 100 nan 50 1 19 1034 80 100 90
+bal 1035 1 18 1035 100 nan 90 1 19 1035 80 100 90
+bal 1036 1 18 1036 100 90 50 1 19 1036 110 100 90
+bal 1037 1 18 1037 100 90 90 1 19 1037 110 100 90
+bal 1038 1 18 1038 100 100 50 1 19 1038 110 100 90
+bal 1039 1 18 1039 100 100 90 1 19 1039 110 100 90
+bal 1040 1 18 1040 100 nan 50 1 19 1040 110 100 90
+bal 1041 1 18 1041 100 nan 90 1 19 1041 110 100 90
+bal 1042 1 18 1042 100 90 50 1 19 1042 140 100 90
+bal 1043 1 18 1043 100 90 90 1 19 1043 140 100 90
+bal 1044 1 18 1044 100 100 50 1 19 1044 140 100 90
+bal 1045 1 18 1045 100 100 90 1 19 1045 140 100 90
+bal 1046 1 18 1046 100 nan 50 1 19 1046 140 100 90
+bal 1047 1 18 1047 100 nan 90 1 19 1047 140 100 90
+bal 1048 1 18 1048 100 90 50 1 19 1048 190 100 90
+bal 1049 1 18 1049 100 90 90 1 19 1049 190 100 90
+bal 1050 1 18 1050 100 100 50 1 19 1050 190 100 90
+bal 1051 1 18 1051 100 100 90 1 19 1051 190 100 90
+bal 1052 1 18 1052 100 nan 50 1 19 1052 190 100 90
+bal 1053 1 18 1053 100 nan 90 1 19 1053 190 100 90
+bal 1054 1 18 1054 100 90 50 1 19 1054 240 100 90
+bal 1055 1 18 1055 100 90 90 1 19 1055 240 100 90
+bal 1056 1 18 1056 100 100 50 1 19 1056 240 100 90
+bal 1057 1 18 1057 100 100 90 1 19 1057 240 100 90
+bal 1058 1 18 1058 100 nan 50 1 19 1058 240 100 90
+bal 1059 1 18 1059 100 nan 90 1 19 1059 240 100 90
+bal 1060 1 18 1060 120 90 50 1 19 1060 80 100 90
+bal 1061 1 18 1061 120 90 90 1 19 1061 80 100 90
+bal 1062 1 18 1062 120 100 50 1 19 1062 80 100 90
+bal 1063 1 18 1063 120 100 90 1 19 1063 80 100 90
+bal 1064 1 18 1064 120 nan 50 1 19 1064 80 100 90
+bal 1065 1 18 1065 120 nan 90 1 19 1065 80 100 90
+bal 1066 1 18 1066 120 90 50 1 19 1066 110 100 90
+bal 1067 1 18 1067 120 90 90 1 19 1067 110 100 90
+bal 1068 1 18 1068 120 100 50 1 19 1068 110 100 90
+bal 1069 1 18 1069 120 100 90 1 19 1069 110 100 90
+bal 1070 1 18 1070 120 nan 50 1 19 1070 110 100 90
+bal 1071 1 18 1071 120 nan 90 1 19 1071 110 100 90
+bal 1072 1 18 1072 120 90 50 1 19 1072 140 100 90
+bal 1073 1 18 1073 120 90 90 1 19 1073 140 100 90
+bal 1074 1 18 1074 120 100 50 1 19 1074 140 100 90
+bal 1075 1 18 1075 120 100 90 1 19 1075 140 100 90
+bal 1076 1 18 1076 120 nan 50 1 19 1076 140 100 90
+bal 1077 1 18 1077 120 nan 90 1 19 1077 140 100 90
+bal 1078 1 18 1078 120 90 50 1 19 1078 190 100 90
+bal 1079 1 18 1079 120 90 90 1 19 1079 190 100 90
+bal 1080 1 18 1080 120 100 50 1 19 1080 190 100 90
+bal 1081 1 18 1081 120 100 90 1 19 1081 190 100 90
+bal 1082 1 18 1082 120 nan 50 1 19 1082 190 100 90
+bal 1083 1 18 1083 120 nan 90 1 19 1083 190 100 90
+bal 1084 1 18 1084 120 90 50 1 19 1084 240 100 90
+bal 1085 1 18 1085 120 90 90 1 19 1085 240 100 90
+bal 1086 1 18 1086 120 100 50 1 19 1086 240 100 90
+bal 1087 1 18 1087 120 100 90 1 19 1087 240 100 90
+bal 1088 1 18 1088 120 nan 50 1 19 1088 240 100 90
+bal 1089 1 18 1089 120 nan 90 1 19 1089 240 100 90
+bal 1090 1 18 1090 150 90 50 1 19 1090 80 100 90
+bal 1091 1 18 1091 150 90 90 1 19 1091 80 100 90
+bal 1092 1 18 1092 150 100 50 1 19 1092 80 100 90
+bal 1093 1 18 1093 150 100 90 1 19 1093 80 100 90
+bal 1094 1 18 1094 150 nan 50 1 19 1094 80 100 90
+bal 1095 1 18 1095 150 nan 90 1 19 1095 80 100 90
+bal 1096 1 18 1096 150 90 50 1 19 1096 110 100 90
+bal 1097 1 18 1097 150 90 90 1 19 1097 110 100 90
+bal 1098 1 18 1098 150 100 50 1 19 1098 110 100 90
+bal 1099 1 18 1099 150 100 90 1 19 1099 110 100 90
+bal 1100 1 18 1100 150 nan 50 1 19 1100 110 100 90
+bal 1101 1 18 1101 150 nan 90 1 19 1101 110 100 90
+bal 1102 1 18 1102 150 90 50 1 19 1102 140 100 90
+bal 1103 1 18 1103 150 90 90 1 19 1103 140 100 90
+bal 1104 1 18 1104 150 100 50 1 19 1104 140 100 90
+bal 1105 1 18 1105 150 100 90 1 19 1105 140 100 90
+bal 1106 1 18 1106 150 nan 50 1 19 1106 140 100 90
+bal 1107 1 18 1107 150 nan 90 1 19 1107 140 100 90
+bal 1108 1 18 1108 150 90 50 1 19 1108 190 100 90
+bal 1109 1 18 1109 150 90 90 1 19 1109 190 100 90
+bal 1110 1 18 1110 150 100 50 1 19 1110 190 100 90
+bal 1111 1 18 1111 150 100 90 1 19 1111 190 100 90
+bal 1112 1 18 1112 150 nan 50 1 19 1112 190 100 90
+bal 1113 1 18 1113 150 nan 90 1 19 1113 190 100 90
+bal 1114 1 18 1114 150 90 50 1 19 1114 240 100 90
+bal 1115 1 18 1115 150 90 90 1 19 1115 240 100 90
+bal 1116 1 18 1116 150 100 50 1 19 1116 240 100 90
+bal 1117 1 18 1117 150 100 90 1 19 1117 240 100 90
+bal 1118 1 18 1118 150 nan 50 1 19 1118 240 100 90
+bal 1119 1 18 1119 150 nan 90 1 19 1119 240 100 90
+bal 1120 1 18 1120 200 90 50 1 19 1120 80 100 90
+bal 1121 1 18 1121 200 90 90 1 19 1121 80 100 90
+bal 1122 1 18 1122 200 100 50 1 19 1122 80 100 90
+bal 1123 1 18 1123 200 100 90 1 19 1123 80 100 90
+bal 1124 1 18 1124 200 nan 50 1 19 1124 80 100 90
+bal 1125 1 18 1125 200 nan 90 1 19 1125 80 100 90
+bal 1126 1 18 1126 200 90 50 1 19 1126 110 100 90
+bal 1127 1 18 1127 200 90 90 1 19 1127 110 100 90
+bal 1128 1 18 1128 200 100 50 1 19 1128 110 100 90
+bal 1129 1 18 1129 200 100 90 1 19 1129 110 100 90
+bal 1130 1 18 1130 200 nan 50 1 19 1130 110 100 90
+bal 1131 1 18 1131 200 nan 90 1 19 1131 110 100 90
+bal 1132 1 18 1132 200 90 50 1 19 1132 140 100 90
+bal 1133 1 18 1133 200 90 90 1 19 1133 140 100 90
+bal 1134 1 18 1134 200 100 50 1 19 1134 140 100 90
+bal 1135 1 18 1135 200 100 90 1 19 1135 140 100 90
+bal 1136 1 18 1136 200 nan 50 1 19 1136 140 100 90
+bal 1137 1 18 1137 200 nan 90 1 19 1137 140 100 90
+bal 1138 1 18 1138 200 90 50 1 19 1138 190 100 90
+bal 1139 1 18 1139 200 90 90 1 19 1139 190 100 90
+bal 1140 1 18 1140 200 100 50 1 19 1140 190 100 90
+bal 1141 1 18 1141 200 100 90 1 19 1141 190 100 90
+bal 1142 1 18 1142 200 nan 50 1 19 1142 190 100 90
+bal 1143 1 18 1143 200 nan 90 1 19 1143 190 100 90
+bal 1144 1 18 1144 200 90 50 1 19 1144 240 100 90
+bal 1145 1 18 1145 200 90 90 1 19 1145 240 100 90
+bal 1146 1 18 1146 200 100 50 1 19 1146 240 100 90
+bal 1147 1 18 1147 200 100 90 1 19 1147 240 100 90
+bal 1148 1 18 1148 200 nan 50 1 19 1148 240 100 90
+bal 1149 1 18 1149 200 nan 90 1 19 1149 240 100 90
+bal 1150 1 18 1150 260 90 50 1 19 1150 80 100 90
+bal 1151 1 18 1151 260 90 90 1 19 1151 80 100 90
+bal 1152 1 18 1152 260 100 50 1 19 1152 80 100 90
+bal 1153 1 18 1153 260 100 90 1 19 1153 80 100 90
+bal 1154 1 18 1154 260 nan 50 1 19 1154 80 100 90
+bal 1155 1 18 1155 260 nan 90 1 19 1155 80 100 90
+bal 1156 1 18 1156 260 90 50 1 19 1156 110 100 90
+bal 1157 1 18 1157 260 90 90 1 19 1157 110 100 90
+bal 1158 1 18 1158 260 100 50 1 19 1158 110 100 90
+bal 1159 1 18 1159 260 100 90 1 19 1159 110 100 90
+bal 1160 1 18 1160 260 nan 50 1 19 1160 110 100 90
+bal 1161 1 18 1161 260 nan 90 1 19 1161 110 100 90
+bal 1162 1 18 1162 260 90 50 1 19 1162 140 100 90
+bal 1163 1 18 1163 260 90 90 1 19 1163 140 100 90
+bal 1164 1 18 1164 260 100 50 1 19 1164 140 100 90
+bal 1165 1 18 1165 260 100 90 1 19 1165 140 100 90
+bal 1166 1 18 1166 260 nan 50 1 19 1166 140 100 90
+bal 1167 1 18 1167 260 nan 90 1 19 1167 140 100 90
+bal 1168 1 18 1168 260 90 50 1 19 1168 190 100 90
+bal 1169 1 18 1169 260 90 90 1 19 1169 190 100 90
+bal 1170 1 18 1170 260 100 50 1 19 1170 190 100 90
+bal 1171 1 18 1171 260 100 90 1 19 1171 190 100 90
+bal 1172 1 18 1172 260 nan 50 1 19 1172 190 100 90
+bal 1173 1 18 1173 260 nan 90 1 19 1173 190 100 90
+bal 1174 1 18 1174 260 90 50 1 19 1174 240 100 90
+bal 1175 1 18 1175 260 90 90 1 19 1175 240 100 90
+bal 1176 1 18 1176 260 100 50 1 19 1176 240 100 90
+bal 1177 1 18 1177 260 100 90 1 19 1177 240 100 90
+bal 1178 1 18 1178 260 nan 50 1 19 1178 240 100 90
+bal 1179 1 18 1179 260 nan 90 1 19 1179 240 100 90
+bal_reset 0
+bal 2000 1 18 2000 0 100 90 1 19 2000 0 99.5 90
+bal 2001 1 18 2001 0 100 90 1 19 2001 49.5 99.5 90
+bal 2002 1 18 2002 0 100 90 1 19 2002 100 99.5 90
+bal 2003 1 18 2003 0 100 90 1 19 2003 300 99.5 90
+bal 2004 1 18 2004 50 100 90 1 19 2004 0 99.5 90
+bal 2005 1 18 2005 50 100 90 1 19 2005 49.5 99.5 90
+bal 2006 1 18 2006 50 100 90 1 19 2006 100 99.5 90
+bal 2007 1 18 2007 50 100 90 1 19 2007 300 99.5 90
+bal 2008 1 18 2008 101.5 100 90 1 19 2008 0 99.5 90
+bal 2009 1 18 2009 101.5 100 90 1 19 2009 49.5 99.5 90
+bal 2010 1 18 2010 101.5 100 90 1 19 2010 100 99.5 90
+bal 2011 1 18 2011 101.5 100 90 1 19 2011 300 99.5 90
+bal 2012 1 18 2012 333.25 100 90 1 19 2012 0 99.5 90
+bal 2013 1 18 2013 333.25 100 90 1 19 2013 49.5 99.5 90
+bal 2014 1 18 2014 333.25 100 90 1 19 2014 100 99.5 90
+bal 2015 1 18 2015 333.25 100 90 1 19 2015 300 99.5 90
+alloc 255 -1
+alloc 255 0
+alloc 255 1
+alloc 255 99
+alloc 255 100
+alloc 256 -1
+alloc 256 0
+alloc 256 1
+alloc 256 99
+alloc 256 100
+alloc 257 -1
+alloc 257 0
+alloc 257 1
+alloc 257 99
+alloc 257 100
+alloc 258 -1
+alloc 258 0
+alloc 258 1
+alloc 258 99
+alloc 258 100
+alloc 259 -1
+alloc 259 0
+alloc 259 1
+alloc 259 99
+alloc 259 100
+alloc 260 -1
+alloc 260 0
+alloc 260 1
+alloc 260 99
+alloc 260 100
+alloc 261 -1
+alloc 261 0
+alloc 261 1
+alloc 261 99
+alloc 261 100
+alloc 262 -1
+alloc 262 0
+alloc 262 1
+alloc 262 99
+alloc 262 100
+alloc 263 -1
+alloc 263 0
+alloc 263 1
+alloc 263 99
+alloc 263 100
+alloc 264 -1
+alloc 264 0
+alloc 264 1
+alloc 264 99
+alloc 264 100
+alloc 265 -1
+alloc 265 0
+alloc 265 1
+alloc 265 99
+alloc 265 100
+alloc 266 -1
+alloc 266 0
+alloc 266 1
+alloc 266 99
+alloc 266 100
+alloc 267 -1
+alloc 267 0
+alloc 267 1
+alloc 267 99
+alloc 267 100
+alloc 268 -1
+alloc 268 0
+alloc 268 1
+alloc 268 99
+alloc 268 100
+alloc 269 -1
+alloc 269 0
+alloc 269 1
+alloc 269 99
+alloc 269 100
+alloc 270 -1
+alloc 270 0
+alloc 270 1
+alloc 270 99
+alloc 270 100
+alloc 271 -1
+alloc 271 0
+alloc 271 1
+alloc 271 99
+alloc 271 100
+alloc 272 -1
+alloc 272 0
+alloc 272 1
+alloc 272 99
+alloc 272 100
+alloc 273 -1
+alloc 273 0
+alloc 273 1
+alloc 273 99
+alloc 273 100
+alloc 274 -1
+alloc 274 0
+alloc 274 1
+alloc 274 99
+alloc 274 100
+alloc 275 -1
+alloc 275 0
+alloc 275 1
+alloc 275 99
+alloc 275 100
+alloc 276 -1
+alloc 276 0
+alloc 276 1
+alloc 276 99
+alloc 276 100
+alloc 277 -1
+alloc 277 0
+alloc 277 1
+alloc 277 99
+alloc 277 100
+alloc 278 -1
+alloc 278 0
+alloc 278 1
+alloc 278 99
+alloc 278 100
+alloc 279 -1
+alloc 279 0
+alloc 279 1
+alloc 279 99
+alloc 279 100
+reply 12 3e 12f47e00
+reply 12 3e 12f459020c
+reply 12 3e 12f462f18700
+reply 12 3e 12f47f1978
+reply 12 3e 12f47f3e22
+reply 12 3e 12f47f2278
+reply 12 3e 13f459020c
+reply 12 3e 12123e00
+reply 12 3e 12f4
+reply 12 3e -
+reply 12 3e f4
+reply 12 3e 12f47f
+reply 12 3e 12f400
+reply 12 19 12f47e00
+reply 12 19 12f459020c
+reply 12 19 12f462f18700
+reply 12 19 12f47f1978
+reply 12 19 12f47f3e22
+reply 12 19 12f47f2278
+reply 12 19 13f459020c
+reply 12 19 12123e00
+reply 12 19 12f4
+reply 12 19 -
+reply 12 19 f4
+reply 12 19 12f47f
+reply 12 19 12f400
+reply 12 22 12f47e00
+reply 12 22 12f459020c
+reply 12 22 12f462f18700
+reply 12 22 12f47f1978
+reply 12 22 12f47f3e22
+reply 12 22 12f47f2278
+reply 12 22 13f459020c
+reply 12 22 12123e00
+reply 12 22 12f4
+reply 12 22 -
+reply 12 22 f4
+reply 12 22 12f47f
+reply 12 22 12f400
+reply 5d 3e 5df47e00
+reply 5d 3e 5df459020c
+reply 5d 3e 5df462f18700
+reply 5d 3e 5df47f1978
+reply 5d 3e 5df47f3e22
+reply 5d 3e 5df47f2278
+reply 5d 3e 13f459020c
+reply 5d 3e 5d123e00
+reply 5d 3e 5df4
+reply 5d 3e -
+reply 5d 3e f4
+reply 5d 3e 5df47f
+reply 5d 3e 5df400
+reply 5d 19 5df47e00
+reply 5d 19 5df459020c
+reply 5d 19 5df462f18700
+reply 5d 19 5df47f1978
+reply 5d 19 5df47f3e22
+reply 5d 19 5df47f2278
+reply 5d 19 13f459020c
+reply 5d 19 5d123e00
+reply 5d 19 5df4
+reply 5d 19 -
+reply 5d 19 f4
+reply 5d 19 5df47f
+reply 5d 19 5df400
+reply 5d 22 5df47e00
+reply 5d 22 5df459020c
+reply 5d 22 5df462f18700
+reply 5d 22 5df47f1978
+reply 5d 22 5df47f3e22
+reply 5d 22 5df47f2278
+reply 5d 22 13f459020c
+reply 5d 22 5d123e00
+reply 5d 22 5df4
+reply 5d 22 -
+reply 5d 22 f4
+reply 5d 22 5df47f
+reply 5d 22 5df400
+reply 40 3e 40f47e00
+reply 40 3e 40f459020c
+reply 40 3e 40f462f18700
+reply 40 3e 40f47f1978
+reply 40 3e 40f47f3e22
+reply 40 3e 40f47f2278
+reply 40 3e 13f459020c
+reply 40 3e 40123e00
+reply 40 3e 40f4
+reply 40 3e -
+reply 40 3e f4
+reply 40 3e 40f47f
+reply 40 3e 40f400
+reply 40 19 40f47e00
+reply 40 19 40f459020c
+reply 40 19 40f462f18700
+reply 40 19 40f47f1978
+reply 40 19 40f47f3e22
+reply 40 19 40f47f2278
+reply 40 19 13f459020c
+reply 40 19 40123e00
+reply 40 19 40f4
+reply 40 19 -
+reply 40 19 f4
+reply 40 19 40f47f
+reply 40 19 40f400
+reply 40 22 40f47e00
+reply 40 22 40f459020c
+reply 40 22 40f462f18700
+reply 40 22 40f47f1978
+reply 40 22 40f47f3e22
+reply 40 22 40f47f2278
+reply 40 22 13f459020c
+reply 40 22 40123e00
+reply 40 22 40f4
+reply 40 22 -
+reply 40 22 f4
+reply 40 22 40f47f
+reply 40 22 40f400
+# cycle2 guardrails: dad6/volt/vin/savediag/accent (hex text)
+dad6 0000
+dad6 0007
+dad6 000e
+dad6 0015
+dad6 001c
+dad6 0023
+dad6 002a
+dad6 0031
+dad6 0038
+dad6 003f
+dad6 0046
+dad6 004d
+dad6 0054
+dad6 005b
+dad6 0062
+dad6 0069
+dad6 0070
+dad6 0077
+dad6 007e
+dad6 0085
+dad6 008c
+dad6 0093
+dad6 009a
+dad6 00a1
+dad6 00a8
+dad6 00af
+dad6 00b6
+dad6 00bd
+dad6 00c4
+dad6 00cb
+dad6 00d2
+dad6 00d9
+dad6 00e0
+dad6 00e7
+dad6 00ee
+dad6 00f5
+dad6 00fc
+dad6 0103
+dad6 010a
+dad6 0111
+dad6 0118
+dad6 011f
+dad6 0126
+dad6 012d
+dad6 0134
+dad6 013b
+dad6 0142
+dad6 0149
+dad6 0150
+dad6 0157
+dad6 015e
+dad6 0165
+dad6 016c
+dad6 0173
+dad6 017a
+dad6 0181
+dad6 0188
+dad6 018f
+dad6 0196
+dad6 019d
+dad6 01a4
+dad6 01ab
+dad6 01b2
+dad6 01b9
+dad6 01c0
+dad6 01c7
+dad6 01ce
+dad6 01d5
+dad6 01dc
+dad6 01e3
+dad6 01ea
+dad6 01f1
+dad6 01f8
+dad6 01ff
+dad6 0206
+dad6 020d
+dad6 0214
+dad6 021b
+dad6 0222
+dad6 0229
+dad6 0230
+dad6 0237
+dad6 023e
+dad6 0245
+dad6 024c
+dad6 0253
+dad6 025a
+dad6 0261
+dad6 0268
+dad6 026f
+dad6 0276
+dad6 027d
+dad6 0284
+dad6 028b
+dad6 0292
+dad6 0299
+dad6 02a0
+dad6 02a7
+dad6 02ae
+dad6 02b5
+dad6 02bc
+dad6 02c3
+dad6 02ca
+dad6 02d1
+dad6 02d8
+dad6 02df
+dad6 02e6
+dad6 02ed
+dad6 02f4
+dad6 02fb
+dad6 0302
+dad6 0309
+dad6 0310
+dad6 0317
+dad6 031e
+dad6 0325
+dad6 032c
+dad6 0333
+dad6 033a
+dad6 0341
+dad6 0348
+dad6 034f
+dad6 0356
+dad6 035d
+dad6 0364
+dad6 036b
+dad6 0372
+dad6 0379
+dad6 0380
+dad6 0387
+dad6 038e
+dad6 0395
+dad6 039c
+dad6 03a3
+dad6 03aa
+dad6 03b1
+dad6 03b8
+dad6 03bf
+dad6 03c6
+dad6 03cd
+dad6 03d4
+dad6 03db
+dad6 03e2
+dad6 03e9
+dad6 03f0
+dad6 03f7
+dad6 03fe
+dad6 0405
+dad6 040c
+dad6 0413
+dad6 041a
+dad6 0421
+dad6 0428
+dad6 042f
+dad6 0436
+dad6 043d
+dad6 0444
+dad6 044b
+dad6 0452
+dad6 0459
+dad6 0460
+dad6 0467
+dad6 046e
+dad6 0475
+dad6 047c
+dad6 0483
+dad6 048a
+dad6 0491
+dad6 0498
+dad6 049f
+dad6 04a6
+dad6 04ad
+dad6 04b4
+dad6 04bb
+dad6 04c2
+dad6 04c9
+dad6 04d0
+dad6 04d7
+dad6 04de
+dad6 04e5
+dad6 04ec
+dad6 04f3
+dad6 04fa
+dad6 0501
+dad6 0508
+dad6 050f
+dad6 0516
+dad6 051d
+dad6 0524
+dad6 052b
+dad6 0532
+dad6 0539
+dad6 0540
+dad6 0547
+dad6 054e
+dad6 0555
+dad6 055c
+dad6 0563
+dad6 056a
+dad6 0571
+dad6 0578
+dad6 057f
+dad6 0586
+dad6 058d
+dad6 0594
+dad6 059b
+dad6 05a2
+dad6 05a9
+dad6 05b0
+dad6 05b7
+dad6 05be
+dad6 05c5
+dad6 05cc
+dad6 05d3
+dad6 05da
+dad6 05e1
+dad6 05e8
+dad6 05ef
+dad6 05f6
+dad6 05fd
+dad6 0604
+dad6 060b
+dad6 0612
+dad6 0619
+dad6 0620
+dad6 0627
+dad6 062e
+dad6 0635
+dad6 063c
+dad6 0643
+dad6 064a
+dad6 0651
+dad6 0658
+dad6 065f
+dad6 0666
+dad6 066d
+dad6 0674
+dad6 067b
+dad6 0682
+dad6 0689
+dad6 0690
+dad6 0697
+dad6 069e
+dad6 06a5
+dad6 06ac
+dad6 06b3
+dad6 06ba
+dad6 06c1
+dad6 06c8
+dad6 06cf
+dad6 06d6
+dad6 06dd
+dad6 06e4
+dad6 06eb
+dad6 06f2
+dad6 06f9
+dad6 0700
+dad6 0707
+dad6 070e
+dad6 0715
+dad6 071c
+dad6 0723
+dad6 072a
+dad6 0731
+dad6 0738
+dad6 073f
+dad6 0746
+dad6 074d
+dad6 0754
+dad6 075b
+dad6 0762
+dad6 0769
+dad6 0770
+dad6 0777
+dad6 077e
+dad6 0785
+dad6 078c
+dad6 0793
+dad6 079a
+dad6 07a1
+dad6 07a8
+dad6 07af
+dad6 07b6
+dad6 07bd
+dad6 07c4
+dad6 07cb
+dad6 004f
+dad6 0050
+dad6 0051
+dad6 007b
+dad6 007c
+dad6 007e
+dad6 007f
+dad6 00a9
+dad6 00aa
+dad6 00ab
+dad6 00ff
+dad6 0100
+dad6 0fff
+dad6 ffff
+dad6 -
+dad6 00
+dad6 000000
+dad6 00000000
+dad6 ff
+dad6 ffff
+volt_cfg 7.9 8.0 0
+volt_cfg 7.9 8.0 10.0
+volt_cfg 7.9 12.4 0
+volt_cfg 7.9 12.4 10.0
+volt_cfg 7.9 12.7 0
+volt_cfg 7.9 12.7 10.0
+volt_cfg 7.9 17.0 0
+volt_cfg 7.9 17.0 10.0
+volt_cfg 7.9 17.1 0
+volt_cfg 7.9 17.1 10.0
+volt_cfg 8.0 8.0 0
+volt_cfg 8.0 8.0 10.0
+volt_cfg 8.0 12.4 0
+volt_cfg 8.0 12.4 10.0
+volt_cfg 8.0 12.7 0
+volt_cfg 8.0 12.7 10.0
+volt_cfg 8.0 17.0 0
+volt_cfg 8.0 17.0 10.0
+volt_cfg 8.0 17.1 0
+volt_cfg 8.0 17.1 10.0
+volt_cfg 11.5 8.0 0
+volt_cfg 11.5 8.0 10.0
+volt_cfg 11.5 12.4 0
+volt_cfg 11.5 12.4 10.0
+volt_cfg 11.5 12.7 0
+volt_cfg 11.5 12.7 10.0
+volt_cfg 11.5 17.0 0
+volt_cfg 11.5 17.0 10.0
+volt_cfg 11.5 17.1 0
+volt_cfg 11.5 17.1 10.0
+volt_cfg 12.4 8.0 0
+volt_cfg 12.4 8.0 10.0
+volt_cfg 12.4 12.4 0
+volt_cfg 12.4 12.4 10.0
+volt_cfg 12.4 12.7 0
+volt_cfg 12.4 12.7 10.0
+volt_cfg 12.4 17.0 0
+volt_cfg 12.4 17.0 10.0
+volt_cfg 12.4 17.1 0
+volt_cfg 12.4 17.1 10.0
+volt_cfg 12.7 8.0 0
+volt_cfg 12.7 8.0 10.0
+volt_cfg 12.7 12.4 0
+volt_cfg 12.7 12.4 10.0
+volt_cfg 12.7 12.7 0
+volt_cfg 12.7 12.7 10.0
+volt_cfg 12.7 17.0 0
+volt_cfg 12.7 17.0 10.0
+volt_cfg 12.7 17.1 0
+volt_cfg 12.7 17.1 10.0
+volt_cfg 17.0 8.0 0
+volt_cfg 17.0 8.0 10.0
+volt_cfg 17.0 12.4 0
+volt_cfg 17.0 12.4 10.0
+volt_cfg 17.0 12.7 0
+volt_cfg 17.0 12.7 10.0
+volt_cfg 17.0 17.0 0
+volt_cfg 17.0 17.0 10.0
+volt_cfg 17.0 17.1 0
+volt_cfg 17.0 17.1 10.0
+volt_cfg 17.1 8.0 0
+volt_cfg 17.1 8.0 10.0
+volt_cfg 17.1 12.4 0
+volt_cfg 17.1 12.4 10.0
+volt_cfg 17.1 12.7 0
+volt_cfg 17.1 12.7 10.0
+volt_cfg 17.1 17.0 0
+volt_cfg 17.1 17.0 10.0
+volt_cfg 17.1 17.1 0
+volt_cfg 17.1 17.1 10.0
+volt_cfg nan 8.0 0
+volt_cfg nan 8.0 10.0
+volt_cfg nan 12.4 0
+volt_cfg nan 12.4 10.0
+volt_cfg nan 12.7 0
+volt_cfg nan 12.7 10.0
+volt_cfg nan 17.0 0
+volt_cfg nan 17.0 10.0
+volt_cfg nan 17.1 0
+volt_cfg nan 17.1 10.0
+volt_cfg inf 8.0 0
+volt_cfg inf 8.0 10.0
+volt_cfg inf 12.4 0
+volt_cfg inf 12.4 10.0
+volt_cfg inf 12.7 0
+volt_cfg inf 12.7 10.0
+volt_cfg inf 17.0 0
+volt_cfg inf 17.0 10.0
+volt_cfg inf 17.1 0
+volt_cfg inf 17.1 10.0
+volt_cfg 12.4 12.7 -1
+volt_cfg 12.4 12.7 0
+volt_cfg 12.4 12.7 0.001
+volt_cfg 12.4 12.7 10
+volt_cfg 12.4 12.7 1000000000.0
+volt_cfg 12.4 12.7 nan
+volt_cfg 12.4 12.7 inf
+volt_cfg 12.4 12.7 -inf
+volt_reset 12.4 12.7 10.0
+volt 7.9 100 100
+volt 7.9 200 210.0
+volt 7.9 300 310.001
+volt 7.9 400 399.999
+volt 8.0 500 500
+volt 8.0 600 610.0
+volt 8.0 700 710.001
+volt 8.0 800 799.999
+volt 9.9 900 900
+volt 9.9 1000 1010.0
+volt 9.9 1100 1110.001
+volt 9.9 1200 1199.999
+volt 10.0 1300 1300
+volt 10.0 1400 1410.0
+volt 10.0 1500 1510.001
+volt 10.0 1600 1599.999
+volt 12.39 1700 1700
+volt 12.39 1800 1810.0
+volt 12.39 1900 1910.001
+volt 12.39 2000 1999.999
+volt 12.4 2100 2100
+volt 12.4 2200 2210.0
+volt 12.4 2300 2310.001
+volt 12.4 2400 2399.999
+volt 12.69 2500 2500
+volt 12.69 2600 2610.0
+volt 12.69 2700 2710.001
+volt 12.69 2800 2799.999
+volt 12.7 2900 2900
+volt 12.7 3000 3010.0
+volt 12.7 3100 3110.001
+volt 12.7 3200 3199.999
+volt 14.99 3300 3300
+volt 14.99 3400 3410.0
+volt 14.99 3500 3510.001
+volt 14.99 3600 3599.999
+volt 15.0 3700 3700
+volt 15.0 3800 3810.0
+volt 15.0 3900 3910.001
+volt 15.0 4000 3999.999
+volt 17.0 4100 4100
+volt 17.0 4200 4210.0
+volt 17.0 4300 4310.001
+volt 17.0 4400 4399.999
+volt 17.1 4500 4500
+volt 17.1 4600 4610.0
+volt 17.1 4700 4710.001
+volt 17.1 4800 4799.999
+volt nan 4900 4900
+volt nan 5000 5010.0
+volt nan 5100 5110.001
+volt nan 5200 5199.999
+volt inf 5300 5300
+volt inf 5400 5410.0
+volt inf 5500 5510.001
+volt inf 5600 5599.999
+volt -inf 5700 5700
+volt -inf 5800 5810.0
+volt -inf 5900 5910.001
+volt -inf 6000 5999.999
+volt_reset 10.0 15.0 2.5
+volt 7.9 100 100
+volt 7.9 200 202.5
+volt 7.9 300 302.501
+volt 7.9 400 399.999
+volt 8.0 500 500
+volt 8.0 600 602.5
+volt 8.0 700 702.501
+volt 8.0 800 799.999
+volt 9.9 900 900
+volt 9.9 1000 1002.5
+volt 9.9 1100 1102.501
+volt 9.9 1200 1199.999
+volt 10.0 1300 1300
+volt 10.0 1400 1402.5
+volt 10.0 1500 1502.501
+volt 10.0 1600 1599.999
+volt 12.39 1700 1700
+volt 12.39 1800 1802.5
+volt 12.39 1900 1902.501
+volt 12.39 2000 1999.999
+volt 12.4 2100 2100
+volt 12.4 2200 2202.5
+volt 12.4 2300 2302.501
+volt 12.4 2400 2399.999
+volt 12.69 2500 2500
+volt 12.69 2600 2602.5
+volt 12.69 2700 2702.501
+volt 12.69 2800 2799.999
+volt 12.7 2900 2900
+volt 12.7 3000 3002.5
+volt 12.7 3100 3102.501
+volt 12.7 3200 3199.999
+volt 14.99 3300 3300
+volt 14.99 3400 3402.5
+volt 14.99 3500 3502.501
+volt 14.99 3600 3599.999
+volt 15.0 3700 3700
+volt 15.0 3800 3802.5
+volt 15.0 3900 3902.501
+volt 15.0 4000 3999.999
+volt 17.0 4100 4100
+volt 17.0 4200 4202.5
+volt 17.0 4300 4302.501
+volt 17.0 4400 4399.999
+volt 17.1 4500 4500
+volt 17.1 4600 4602.5
+volt 17.1 4700 4702.501
+volt 17.1 4800 4799.999
+volt nan 4900 4900
+volt nan 5000 5002.5
+volt nan 5100 5102.501
+volt nan 5200 5199.999
+volt inf 5300 5300
+volt inf 5400 5402.5
+volt inf 5500 5502.501
+volt inf 5600 5599.999
+volt -inf 5700 5700
+volt -inf 5800 5802.5
+volt -inf 5900 5902.501
+volt -inf 6000 5999.999
+volt_reset 12.4 12.7 10.0
+volt 12.4 0 0
+volt 12.39 0 0
+volt 12.69 1 1
+volt 12.7 2 2
+volt 12.0 3 3
+volt 13.0 4 20
+volt 13.0 5 5
+volt nan 6 6
+volt 12.6 7 7
+volt 12.7 8 8
+volt 17.0 9 9
+volt 17.1 10 10
+volt 12.7 11 11
+volt 7.9 12 12
+volt 8.0 13 13
+volt 12.7 14 13
+volt 12.7 14 24
+volt 12.7 14 24.001
+volt inf 15 15
+volt 12.7 nan 16
+volt 12.7 17 nan
+volt 12.7 17 inf
+volt_reset 11.5 12.0 5.0
+volt 11.49 0 0
+volt 11.99 1 1
+volt 12.0 2 2
+volt 11.5 3 3
+volt 11.49 4 4
+volt 11.5 5 5
+volt 12.0 6 6
+volt 8.0 7 7
+volt 11.9 8 8
+volt 12.0 9 9
+volt_reset 8.0 17.0 0.001
+volt 8.0 0 0
+volt 7.99 1 1
+volt 16.99 2 2
+volt 17.0 3 3
+volt 8.0 4 4.001
+volt 17.0 5 5
+vinmask 41424344454647484a4b4c4d4e50525354
+vinmask 61626364656667686a6b6c6d6e70727374
+vinmask 2041424344454647484a4b4c4d4e5052535420
+vinmask 0941424344454647484a4b4c4d4e505253540a
+vinmask 41424344454647484a4b4c4d4e505253
+vinmask 41424344454647484a4b4c4d4e5052535441
+vinmask -
+vinmask 4141414141414141414141414141414141
+vinmask 3131313131313131313131313131313131
+vinmask 49424344454647484a4b4c4d4e50525354
+vinmask 414f4344454647484a4b4c4d4e50525354
+vinmask 41425144454647484a4b4c4d4e50525354
+vinmask 4142432d454647484a4b4c4d4e50525354
+vinmask 4142432a2a2a2a2a2a2a2a2a2a2a525354
+vinmask 2061626364656667686a6b6c6d6e707273742020
+vinmask 49424344454647484a4b4c4d4e50525354
+vinmask 4f424344454647484a4b4c4d4e50525354
+vinmask 51424344454647484a4b4c4d4e50525354
+vinmask 69424344454647484a4b4c4d4e50525354
+vinmask 6f424344454647484a4b4c4d4e50525354
+vinmask 71424344454647484a4b4c4d4e50525354
+vinmask 2d424344454647484a4b4c4d4e50525354
+vinmask 5f424344454647484a4b4c4d4e50525354
+vinmask 2a424344454647484a4b4c4d4e50525354
+vinmask 20424344454647484a4b4c4d4e50525354
+vinmask 41494344454647484a4b4c4d4e50525354
+vinmask 414f4344454647484a4b4c4d4e50525354
+vinmask 41514344454647484a4b4c4d4e50525354
+vinmask 41694344454647484a4b4c4d4e50525354
+vinmask 416f4344454647484a4b4c4d4e50525354
+vinmask 41714344454647484a4b4c4d4e50525354
+vinmask 412d4344454647484a4b4c4d4e50525354
+vinmask 415f4344454647484a4b4c4d4e50525354
+vinmask 412a4344454647484a4b4c4d4e50525354
+vinmask 41204344454647484a4b4c4d4e50525354
+vinmask 41424944454647484a4b4c4d4e50525354
+vinmask 41424f44454647484a4b4c4d4e50525354
+vinmask 41425144454647484a4b4c4d4e50525354
+vinmask 41426944454647484a4b4c4d4e50525354
+vinmask 41426f44454647484a4b4c4d4e50525354
+vinmask 41427144454647484a4b4c4d4e50525354
+vinmask 41422d44454647484a4b4c4d4e50525354
+vinmask 41425f44454647484a4b4c4d4e50525354
+vinmask 41422a44454647484a4b4c4d4e50525354
+vinmask 41422044454647484a4b4c4d4e50525354
+vinmask 41424349454647484a4b4c4d4e50525354
+vinmask 4142434f454647484a4b4c4d4e50525354
+vinmask 41424351454647484a4b4c4d4e50525354
+vinmask 41424369454647484a4b4c4d4e50525354
+vinmask 4142436f454647484a4b4c4d4e50525354
+vinmask 41424371454647484a4b4c4d4e50525354
+vinmask 4142432d454647484a4b4c4d4e50525354
+vinmask 4142435f454647484a4b4c4d4e50525354
+vinmask 4142432a454647484a4b4c4d4e50525354
+vinmask 41424320454647484a4b4c4d4e50525354
+vinmask 41424344494647484a4b4c4d4e50525354
+vinmask 414243444f4647484a4b4c4d4e50525354
+vinmask 41424344514647484a4b4c4d4e50525354
+vinmask 41424344694647484a4b4c4d4e50525354
+vinmask 414243446f4647484a4b4c4d4e50525354
+vinmask 41424344714647484a4b4c4d4e50525354
+vinmask 414243442d4647484a4b4c4d4e50525354
+vinmask 414243445f4647484a4b4c4d4e50525354
+vinmask 414243442a4647484a4b4c4d4e50525354
+vinmask 41424344204647484a4b4c4d4e50525354
+vinmask 41424344454947484a4b4c4d4e50525354
+vinmask 41424344454f47484a4b4c4d4e50525354
+vinmask 41424344455147484a4b4c4d4e50525354
+vinmask 41424344456947484a4b4c4d4e50525354
+vinmask 41424344456f47484a4b4c4d4e50525354
+vinmask 41424344457147484a4b4c4d4e50525354
+vinmask 41424344452d47484a4b4c4d4e50525354
+vinmask 41424344455f47484a4b4c4d4e50525354
+vinmask 41424344452a47484a4b4c4d4e50525354
+vinmask 41424344452047484a4b4c4d4e50525354
+vinmask 41424344454649484a4b4c4d4e50525354
+vinmask 4142434445464f484a4b4c4d4e50525354
+vinmask 41424344454651484a4b4c4d4e50525354
+vinmask 41424344454669484a4b4c4d4e50525354
+vinmask 4142434445466f484a4b4c4d4e50525354
+vinmask 41424344454671484a4b4c4d4e50525354
+vinmask 4142434445462d484a4b4c4d4e50525354
+vinmask 4142434445465f484a4b4c4d4e50525354
+vinmask 4142434445462a484a4b4c4d4e50525354
+vinmask 41424344454620484a4b4c4d4e50525354
+vinmask 41424344454647494a4b4c4d4e50525354
+vinmask 414243444546474f4a4b4c4d4e50525354
+vinmask 41424344454647514a4b4c4d4e50525354
+vinmask 41424344454647694a4b4c4d4e50525354
+vinmask 414243444546476f4a4b4c4d4e50525354
+vinmask 41424344454647714a4b4c4d4e50525354
+vinmask 414243444546472d4a4b4c4d4e50525354
+vinmask 414243444546475f4a4b4c4d4e50525354
+vinmask 414243444546472a4a4b4c4d4e50525354
+vinmask 41424344454647204a4b4c4d4e50525354
+vinmask 4142434445464748494b4c4d4e50525354
+vinmask 41424344454647484f4b4c4d4e50525354
+vinmask 4142434445464748514b4c4d4e50525354
+vinmask 4142434445464748694b4c4d4e50525354
+vinmask 41424344454647486f4b4c4d4e50525354
+vinmask 4142434445464748714b4c4d4e50525354
+vinmask 41424344454647482d4b4c4d4e50525354
+vinmask 41424344454647485f4b4c4d4e50525354
+vinmask 41424344454647482a4b4c4d4e50525354
+vinmask 4142434445464748204b4c4d4e50525354
+vinmask 41424344454647484a494c4d4e50525354
+vinmask 41424344454647484a4f4c4d4e50525354
+vinmask 41424344454647484a514c4d4e50525354
+vinmask 41424344454647484a694c4d4e50525354
+vinmask 41424344454647484a6f4c4d4e50525354
+vinmask 41424344454647484a714c4d4e50525354
+vinmask 41424344454647484a2d4c4d4e50525354
+vinmask 41424344454647484a5f4c4d4e50525354
+vinmask 41424344454647484a2a4c4d4e50525354
+vinmask 41424344454647484a204c4d4e50525354
+vinmask 41424344454647484a4b494d4e50525354
+vinmask 41424344454647484a4b4f4d4e50525354
+vinmask 41424344454647484a4b514d4e50525354
+vinmask 41424344454647484a4b694d4e50525354
+vinmask 41424344454647484a4b6f4d4e50525354
+vinmask 41424344454647484a4b714d4e50525354
+vinmask 41424344454647484a4b2d4d4e50525354
+vinmask 41424344454647484a4b5f4d4e50525354
+vinmask 41424344454647484a4b2a4d4e50525354
+vinmask 41424344454647484a4b204d4e50525354
+vinmask 41424344454647484a4b4c494e50525354
+vinmask 41424344454647484a4b4c4f4e50525354
+vinmask 41424344454647484a4b4c514e50525354
+vinmask 41424344454647484a4b4c694e50525354
+vinmask 41424344454647484a4b4c6f4e50525354
+vinmask 41424344454647484a4b4c714e50525354
+vinmask 41424344454647484a4b4c2d4e50525354
+vinmask 41424344454647484a4b4c5f4e50525354
+vinmask 41424344454647484a4b4c2a4e50525354
+vinmask 41424344454647484a4b4c204e50525354
+vinmask 41424344454647484a4b4c4d4950525354
+vinmask 41424344454647484a4b4c4d4f50525354
+vinmask 41424344454647484a4b4c4d5150525354
+vinmask 41424344454647484a4b4c4d6950525354
+vinmask 41424344454647484a4b4c4d6f50525354
+vinmask 41424344454647484a4b4c4d7150525354
+vinmask 41424344454647484a4b4c4d2d50525354
+vinmask 41424344454647484a4b4c4d5f50525354
+vinmask 41424344454647484a4b4c4d2a50525354
+vinmask 41424344454647484a4b4c4d2050525354
+vinmask 41424344454647484a4b4c4d4e49525354
+vinmask 41424344454647484a4b4c4d4e4f525354
+vinmask 41424344454647484a4b4c4d4e51525354
+vinmask 41424344454647484a4b4c4d4e69525354
+vinmask 41424344454647484a4b4c4d4e6f525354
+vinmask 41424344454647484a4b4c4d4e71525354
+vinmask 41424344454647484a4b4c4d4e2d525354
+vinmask 41424344454647484a4b4c4d4e5f525354
+vinmask 41424344454647484a4b4c4d4e2a525354
+vinmask 41424344454647484a4b4c4d4e20525354
+vinmask 41424344454647484a4b4c4d4e50495354
+vinmask 41424344454647484a4b4c4d4e504f5354
+vinmask 41424344454647484a4b4c4d4e50515354
+vinmask 41424344454647484a4b4c4d4e50695354
+vinmask 41424344454647484a4b4c4d4e506f5354
+vinmask 41424344454647484a4b4c4d4e50715354
+vinmask 41424344454647484a4b4c4d4e502d5354
+vinmask 41424344454647484a4b4c4d4e505f5354
+vinmask 41424344454647484a4b4c4d4e502a5354
+vinmask 41424344454647484a4b4c4d4e50205354
+vinmask 41424344454647484a4b4c4d4e50524954
+vinmask 41424344454647484a4b4c4d4e50524f54
+vinmask 41424344454647484a4b4c4d4e50525154
+vinmask 41424344454647484a4b4c4d4e50526954
+vinmask 41424344454647484a4b4c4d4e50526f54
+vinmask 41424344454647484a4b4c4d4e50527154
+vinmask 41424344454647484a4b4c4d4e50522d54
+vinmask 41424344454647484a4b4c4d4e50525f54
+vinmask 41424344454647484a4b4c4d4e50522a54
+vinmask 41424344454647484a4b4c4d4e50522054
+vinmask 41424344454647484a4b4c4d4e50525349
+vinmask 41424344454647484a4b4c4d4e5052534f
+vinmask 41424344454647484a4b4c4d4e50525351
+vinmask 41424344454647484a4b4c4d4e50525369
+vinmask 41424344454647484a4b4c4d4e5052536f
+vinmask 41424344454647484a4b4c4d4e50525371
+vinmask 41424344454647484a4b4c4d4e5052532d
+vinmask 41424344454647484a4b4c4d4e5052535f
+vinmask 41424344454647484a4b4c4d4e5052532a
+vinmask 41424344454647484a4b4c4d4e50525320
+vinmask 4142434445464748204b4c4d4e50525354
+vinmask 4142434445464748214b4c4d4e50525354
+vinmask 4142434445464748224b4c4d4e50525354
+vinmask 4142434445464748234b4c4d4e50525354
+vinmask 4142434445464748244b4c4d4e50525354
+vinmask 4142434445464748254b4c4d4e50525354
+vinmask 4142434445464748264b4c4d4e50525354
+vinmask 4142434445464748274b4c4d4e50525354
+vinmask 4142434445464748284b4c4d4e50525354
+vinmask 4142434445464748294b4c4d4e50525354
+vinmask 41424344454647482a4b4c4d4e50525354
+vinmask 41424344454647482b4b4c4d4e50525354
+vinmask 41424344454647482c4b4c4d4e50525354
+vinmask 41424344454647482d4b4c4d4e50525354
+vinmask 41424344454647482e4b4c4d4e50525354
+vinmask 41424344454647482f4b4c4d4e50525354
+vinmask 4142434445464748304b4c4d4e50525354
+vinmask 4142434445464748314b4c4d4e50525354
+vinmask 4142434445464748324b4c4d4e50525354
+vinmask 4142434445464748334b4c4d4e50525354
+vinmask 4142434445464748344b4c4d4e50525354
+vinmask 4142434445464748354b4c4d4e50525354
+vinmask 4142434445464748364b4c4d4e50525354
+vinmask 4142434445464748374b4c4d4e50525354
+vinmask 4142434445464748384b4c4d4e50525354
+vinmask 4142434445464748394b4c4d4e50525354
+vinmask 41424344454647483a4b4c4d4e50525354
+vinmask 41424344454647483b4b4c4d4e50525354
+vinmask 41424344454647483c4b4c4d4e50525354
+vinmask 41424344454647483d4b4c4d4e50525354
+vinmask 41424344454647483e4b4c4d4e50525354
+vinmask 41424344454647483f4b4c4d4e50525354
+vinmask 4142434445464748404b4c4d4e50525354
+vinmask 4142434445464748414b4c4d4e50525354
+vinmask 4142434445464748424b4c4d4e50525354
+vinmask 4142434445464748434b4c4d4e50525354
+vinmask 4142434445464748444b4c4d4e50525354
+vinmask 4142434445464748454b4c4d4e50525354
+vinmask 4142434445464748464b4c4d4e50525354
+vinmask 4142434445464748474b4c4d4e50525354
+vinmask 4142434445464748484b4c4d4e50525354
+vinmask 4142434445464748494b4c4d4e50525354
+vinmask 41424344454647484a4b4c4d4e50525354
+vinmask 41424344454647484b4b4c4d4e50525354
+vinmask 41424344454647484c4b4c4d4e50525354
+vinmask 41424344454647484d4b4c4d4e50525354
+vinmask 41424344454647484e4b4c4d4e50525354
+vinmask 41424344454647484f4b4c4d4e50525354
+vinmask 4142434445464748504b4c4d4e50525354
+vinmask 4142434445464748514b4c4d4e50525354
+vinmask 4142434445464748524b4c4d4e50525354
+vinmask 4142434445464748534b4c4d4e50525354
+vinmask 4142434445464748544b4c4d4e50525354
+vinmask 4142434445464748554b4c4d4e50525354
+vinmask 4142434445464748564b4c4d4e50525354
+vinmask 4142434445464748574b4c4d4e50525354
+vinmask 4142434445464748584b4c4d4e50525354
+vinmask 4142434445464748594b4c4d4e50525354
+vinmask 41424344454647485a4b4c4d4e50525354
+vinmask 41424344454647485b4b4c4d4e50525354
+vinmask 41424344454647485c4b4c4d4e50525354
+vinmask 41424344454647485d4b4c4d4e50525354
+vinmask 41424344454647485e4b4c4d4e50525354
+vinmask 41424344454647485f4b4c4d4e50525354
+vinmask 4142434445464748604b4c4d4e50525354
+vinmask 4142434445464748614b4c4d4e50525354
+vinmask 4142434445464748624b4c4d4e50525354
+vinmask 4142434445464748634b4c4d4e50525354
+vinmask 4142434445464748644b4c4d4e50525354
+vinmask 4142434445464748654b4c4d4e50525354
+vinmask 4142434445464748664b4c4d4e50525354
+vinmask 4142434445464748674b4c4d4e50525354
+vinmask 4142434445464748684b4c4d4e50525354
+vinmask 4142434445464748694b4c4d4e50525354
+vinmask 41424344454647486a4b4c4d4e50525354
+vinmask 41424344454647486b4b4c4d4e50525354
+vinmask 41424344454647486c4b4c4d4e50525354
+vinmask 41424344454647486d4b4c4d4e50525354
+vinmask 41424344454647486e4b4c4d4e50525354
+vinmask 41424344454647486f4b4c4d4e50525354
+vinmask 4142434445464748704b4c4d4e50525354
+vinmask 4142434445464748714b4c4d4e50525354
+vinmask 4142434445464748724b4c4d4e50525354
+vinmask 4142434445464748734b4c4d4e50525354
+vinmask 4142434445464748744b4c4d4e50525354
+vinmask 4142434445464748754b4c4d4e50525354
+vinmask 4142434445464748764b4c4d4e50525354
+vinmask 4142434445464748774b4c4d4e50525354
+vinmask 4142434445464748784b4c4d4e50525354
+vinmask 4142434445464748794b4c4d4e50525354
+vinmask 41424344454647487a4b4c4d4e50525354
+vinmask 41424344454647487b4b4c4d4e50525354
+vinmask 41424344454647487c4b4c4d4e50525354
+vinmask 41424344454647487d4b4c4d4e50525354
+vinmask 41424344454647487e4b4c4d4e50525354
+vinmask ff424344454647484a4b4c4d4e50525354
+vinmask 41424344454647484a4b4c4d4e50525380
+vinscrub -
+vinscrub 41424344454647484a4b4c4d4e50525354
+vinscrub 61626364656667686a6b6c6d6e70727374
+vinscrub 76696e2041424344454647484a4b4c4d4e5052535420656e64
+vinscrub 76696e5f41424344454647484a4b4c4d4e505253545f656e64
+vinscrub 7841424344454647484a4b4c4d4e50525354
+vinscrub 41424344454647484a4b4c4d4e5052535478
+vinscrub 41424344454647484a4b4c4d4e505253542041424344454647484a4b4c4d4e50525354
+vinscrub 2841424344454647484a4b4c4d4e50525354292e
+vinscrub 41424344454647484a4b4c4d4e5052532041424344454647484a4b4c4d4e50525354
+vinscrub 41424344454647484a4b4c4d4e5052535449
+vinscrub 4941424344454647484a4b4c4d4e50525354
+vinscrub 4142434445464748494b4c4d4e50525354
+vinscrub 612061626364656667686a6b6c6d6e7072737420622041424344454647484a4b4c4d4e505253542063
+vinscrub 41424344454647484a4b4c4d4e5052535441424344454647484a4b4c4d4e50525354
+vinscrub 5f41424344454647484a4b4c4d4e505253545f
+vinscrub 2d41424344454647484a4b4c4d4e505253542d
+vinscrub 41424344454647484a4b4c4d4e505253540a61626364656667686a6b6c6d6e70727374
+vinscrub 31323334353637383930313233343536372041424344454647484a4b4c4d4e50525354
+vinscrub 414141414141414141414141414141414141
+vinscrub 414141414141414141414141414141412041424344454647484a4b4c4d4e50525354
+vinscrub 70726566697841424344454647484a4b4c4d4e50525354737566666978
+vinscrub 41424344454647484a4b4c4d4e5052535432
+vinscrub 3241424344454647484a4b4c4d4e50525354
+vinscrub 5b49424344454647484a4b4c4d4e505253545d2041424344454647484a4b4c4d4e50525354
+vinscrub 5b41494344454647484a4b4c4d4e505253545d2041424344454647484a4b4c4d4e50525354
+vinscrub 5b41424944454647484a4b4c4d4e505253545d2041424344454647484a4b4c4d4e50525354
+vinscrub 5b41424349454647484a4b4c4d4e505253545d2041424344454647484a4b4c4d4e50525354
+vinscrub 5b41424344494647484a4b4c4d4e505253545d2041424344454647484a4b4c4d4e50525354
+vinscrub 5b41424344454947484a4b4c4d4e505253545d2041424344454647484a4b4c4d4e50525354
+vinscrub 5b41424344454649484a4b4c4d4e505253545d2041424344454647484a4b4c4d4e50525354
+vinscrub 5b41424344454647494a4b4c4d4e505253545d2041424344454647484a4b4c4d4e50525354
+vinscrub 5b4142434445464748494b4c4d4e505253545d2041424344454647484a4b4c4d4e50525354
+vinscrub 5b41424344454647484a494c4d4e505253545d2041424344454647484a4b4c4d4e50525354
+vinscrub 5b41424344454647484a4b494d4e505253545d2041424344454647484a4b4c4d4e50525354
+vinscrub 5b41424344454647484a4b4c494e505253545d2041424344454647484a4b4c4d4e50525354
+vinscrub 5b41424344454647484a4b4c4d49505253545d2041424344454647484a4b4c4d4e50525354
+vinscrub 5b41424344454647484a4b4c4d4e495253545d2041424344454647484a4b4c4d4e50525354
+vinscrub 5b41424344454647484a4b4c4d4e504953545d2041424344454647484a4b4c4d4e50525354
+vinscrub 5b41424344454647484a4b4c4d4e505249545d2041424344454647484a4b4c4d4e50525354
+vinscrub 5b41424344454647484a4b4c4d4e505253495d2041424344454647484a4b4c4d4e50525354
+vinscrub 612041424344454647484a4b4c4d4e505253542062
+vinscrub 615f41424344454647484a4b4c4d4e505253545f62
+vinscrub 612d41424344454647484a4b4c4d4e505253542d62
+vinscrub 612e41424344454647484a4b4c4d4e505253542e62
+vinscrub 612c41424344454647484a4b4c4d4e505253542c62
+vinscrub 613a41424344454647484a4b4c4d4e505253543a62
+vinscrub 613b41424344454647484a4b4c4d4e505253543b62
+vinscrub 617c41424344454647484a4b4c4d4e505253547c62
+vinscrub 612f41424344454647484a4b4c4d4e505253542f62
+vinscrub 615c41424344454647484a4b4c4d4e505253545c62
+vinscrub 612841424344454647484a4b4c4d4e505253542862
+vinscrub 612941424344454647484a4b4c4d4e505253542962
+vinscrub 615b41424344454647484a4b4c4d4e505253545b62
+vinscrub 615d41424344454647484a4b4c4d4e505253545d62
+vinscrub 617b41424344454647484a4b4c4d4e505253547b62
+vinscrub 617d41424344454647484a4b4c4d4e505253547d62
+vinscrub 613c41424344454647484a4b4c4d4e505253543c62
+vinscrub 613e41424344454647484a4b4c4d4e505253543e62
+vinscrub 612241424344454647484a4b4c4d4e505253542262
+vinscrub 612741424344454647484a4b4c4d4e505253542762
+vinscrub 61626364656667686a6b6c6d6e70727374
+vinscrub 61626364656667686a6b6c6d6e7072737478
+vinscrub 61626364656667686a6b6c6d6e7072737431
+vinscrub 61626364656667686a6b6c6d6e707273745f
+vinscrub 61626364656667686a6b6c6d6e707273742d
+vinscrub 61626364656667686a6b6c6d6e7072737420
+vinscrub 7861626364656667686a6b6c6d6e70727374
+vinscrub 7861626364656667686a6b6c6d6e7072737478
+vinscrub 7861626364656667686a6b6c6d6e7072737431
+vinscrub 7861626364656667686a6b6c6d6e707273745f
+vinscrub 7861626364656667686a6b6c6d6e707273742d
+vinscrub 7861626364656667686a6b6c6d6e7072737420
+vinscrub 3161626364656667686a6b6c6d6e70727374
+vinscrub 3161626364656667686a6b6c6d6e7072737478
+vinscrub 3161626364656667686a6b6c6d6e7072737431
+vinscrub 3161626364656667686a6b6c6d6e707273745f
+vinscrub 3161626364656667686a6b6c6d6e707273742d
+vinscrub 3161626364656667686a6b6c6d6e7072737420
+vinscrub 5f61626364656667686a6b6c6d6e70727374
+vinscrub 5f61626364656667686a6b6c6d6e7072737478
+vinscrub 5f61626364656667686a6b6c6d6e7072737431
+vinscrub 5f61626364656667686a6b6c6d6e707273745f
+vinscrub 5f61626364656667686a6b6c6d6e707273742d
+vinscrub 5f61626364656667686a6b6c6d6e7072737420
+vinscrub 2d61626364656667686a6b6c6d6e70727374
+vinscrub 2d61626364656667686a6b6c6d6e7072737478
+vinscrub 2d61626364656667686a6b6c6d6e7072737431
+vinscrub 2d61626364656667686a6b6c6d6e707273745f
+vinscrub 2d61626364656667686a6b6c6d6e707273742d
+vinscrub 2d61626364656667686a6b6c6d6e7072737420
+vinscrub 2061626364656667686a6b6c6d6e70727374
+vinscrub 2061626364656667686a6b6c6d6e7072737478
+vinscrub 2061626364656667686a6b6c6d6e7072737431
+vinscrub 2061626364656667686a6b6c6d6e707273745f
+vinscrub 2061626364656667686a6b6c6d6e707273742d
+vinscrub 2061626364656667686a6b6c6d6e7072737420
+vinmatch 41424344454647484a4b4c4d4e50525354 41424344454647484a4b4c4d4e50525354
+vinmatch 41424344454647484a4b4c4d4e50525354 61626364656667686a6b6c6d6e70727374
+vinmatch 2041424344454647484a4b4c4d4e50525354 41424344454647484a4b4c4d4e5052535420
+vinmatch 41424344454647484a4b4c4d4e50525354 41424344454647484a4b4c4d4e50525341
+vinmatch 41424344454647484a4b4c4d4e505253 41424344454647484a4b4c4d4e50525354
+vinmatch 4949494949494949494949494949494949 6969696969696969696969696969696969
+vinmatch - -
+vinmatch 41424344454647484a4b4c4d4e50525354 -
+vinmatch 41424344454647484a4b4c4d4e50525354 41424344454647484a4b4c4d4e5052535420
+vinmatch 61626364656667686a6b6c6d6e70727374 41424344454647484a4b4c4d4e50525354
+vinmatch 4142432a2a2a2a2a2a2a2a2a2a2a525354 41424344454647484a4b4c4d4e50525354
+vinmatch 41424344454647484a4b4c4d4e50525354 42424344454647484a4b4c4d4e50525354
+vinmatch 41424344454647484a4b4c4d4e50525354 41414344454647484a4b4c4d4e50525354
+vinmatch 41424344454647484a4b4c4d4e50525354 41424144454647484a4b4c4d4e50525354
+vinmatch 41424344454647484a4b4c4d4e50525354 41424341454647484a4b4c4d4e50525354
+vinmatch 41424344454647484a4b4c4d4e50525354 41424344414647484a4b4c4d4e50525354
+vinmatch 41424344454647484a4b4c4d4e50525354 41424344454147484a4b4c4d4e50525354
+vinmatch 41424344454647484a4b4c4d4e50525354 41424344454641484a4b4c4d4e50525354
+vinmatch 41424344454647484a4b4c4d4e50525354 41424344454647414a4b4c4d4e50525354
+vinmatch 41424344454647484a4b4c4d4e50525354 4142434445464748414b4c4d4e50525354
+vinmatch 41424344454647484a4b4c4d4e50525354 41424344454647484a414c4d4e50525354
+vinmatch 41424344454647484a4b4c4d4e50525354 41424344454647484a4b414d4e50525354
+vinmatch 41424344454647484a4b4c4d4e50525354 41424344454647484a4b4c414e50525354
+vinmatch 41424344454647484a4b4c4d4e50525354 41424344454647484a4b4c4d4150525354
+vinmatch 41424344454647484a4b4c4d4e50525354 41424344454647484a4b4c4d4e41525354
+vinmatch 41424344454647484a4b4c4d4e50525354 41424344454647484a4b4c4d4e50415354
+vinmatch 41424344454647484a4b4c4d4e50525354 41424344454647484a4b4c4d4e50524154
+vinmatch 41424344454647484a4b4c4d4e50525354 41424344454647484a4b4c4d4e50525341
+savediag 0 -1 100,200
+savediag 0 0 100,200
+savediag 0 4 100,200
+savediag 0 5 100,200
+savediag 0 6 100,200
+savediag 0 100 100,200
+savediag 104857599 -1 100,200
+savediag 104857599 0 100,200
+savediag 104857599 4 100,200
+savediag 104857599 5 100,200
+savediag 104857599 6 100,200
+savediag 104857599 100 100,200
+savediag 104857600 -1 100,200
+savediag 104857600 0 100,200
+savediag 104857600 4 100,200
+savediag 104857600 5 100,200
+savediag 104857600 6 100,200
+savediag 104857600 100 100,200
+savediag 104857601 -1 100,200
+savediag 104857601 0 100,200
+savediag 104857601 4 100,200
+savediag 104857601 5 100,200
+savediag 104857601 6 100,200
+savediag 104857601 100 100,200
+savediag 1000000000000 -1 100,200
+savediag 1000000000000 0 100,200
+savediag 1000000000000 4 100,200
+savediag 1000000000000 5 100,200
+savediag 1000000000000 6 100,200
+savediag 1000000000000 100 100,200
+savediag nan -1 100,200
+savediag nan 0 100,200
+savediag nan 4 100,200
+savediag nan 5 100,200
+savediag nan 6 100,200
+savediag nan 100 100,200
+savediag inf -1 100,200
+savediag inf 0 100,200
+savediag inf 4 100,200
+savediag inf 5 100,200
+savediag inf 6 100,200
+savediag inf 100 100,200
+savediag -inf -1 100,200
+savediag -inf 0 100,200
+savediag -inf 4 100,200
+savediag -inf 5 100,200
+savediag -inf 6 100,200
+savediag -inf 100 100,200
+savediag -1 -1 100,200
+savediag -1 0 100,200
+savediag -1 4 100,200
+savediag -1 5 100,200
+savediag -1 6 100,200
+savediag -1 100 100,200
+savediag 104857600 0 -
+savediag 104857600 5 -
+savediag 104857600 9 -
+savediag 104857600 0 0
+savediag 104857600 5 0
+savediag 104857600 9 0
+savediag 104857600 0 1
+savediag 104857600 5 1
+savediag 104857600 9 1
+savediag 104857600 0 3144704
+savediag 104857600 5 3144704
+savediag 104857600 9 3144704
+savediag 104857600 0 3144705
+savediag 104857600 5 3144705
+savediag 104857600 9 3144705
+savediag 104857600 0 1572352,1572352
+savediag 104857600 5 1572352,1572352
+savediag 104857600 9 1572352,1572352
+savediag 104857600 0 1572352,1572353
+savediag 104857600 5 1572352,1572353
+savediag 104857600 9 1572352,1572353
+savediag 104857600 0 -1
+savediag 104857600 5 -1
+savediag 104857600 9 -1
+savediag 104857600 0 0,-5
+savediag 104857600 5 0,-5
+savediag 104857600 9 0,-5
+savediag 104857600 0 3144704,1
+savediag 104857600 5 3144704,1
+savediag 104857600 9 3144704,1
+savediag 104857600 0 1,3144704
+savediag 104857600 5 1,3144704
+savediag 104857600 9 1,3144704
+savediag 104857600 0 9223372036854775807
+savediag 104857600 5 9223372036854775807
+savediag 104857600 9 9223372036854775807
+savediag 104857600 0 1,9223372036854775807
+savediag 104857600 5 1,9223372036854775807
+savediag 104857600 9 1,9223372036854775807
+savediag 104857600 0 100,200,300
+savediag 104857600 5 100,200,300
+savediag 104857600 9 100,200,300
+savediag 104857600 0 1000000,1000000,1000000,1000000,1000000,1000000,1000000,1000000,1000000,1000000
+savediag 104857600 5 1000000,1000000,1000000,1000000,1000000,1000000,1000000,1000000,1000000,1000000
+savediag 104857600 9 1000000,1000000,1000000,1000000,1000000,1000000,1000000,1000000,1000000,1000000
+savediag 104857599.5 0 -
+savediag 104857600.5 0 -
+accent_reset 0 0 0
+accent_serialize
+accent_start
+accent_serialize
+accent_reset 0 0 1
+accent_serialize
+accent_start
+accent_serialize
+accent_reset 2 0 1
+accent_serialize
+accent_start
+accent_serialize
+accent_reset 3 0 1
+accent_serialize
+accent_start
+accent_serialize
+accent_reset 0 2 1
+accent_serialize
+accent_start
+accent_serialize
+accent_reset 1000 1000 1
+accent_serialize
+accent_start
+accent_serialize
+accent_reset -1 0 1
+accent_serialize
+accent_start
+accent_serialize
+accent_reset 0 1001 1
+accent_serialize
+accent_start
+accent_serialize
+accent_reset 1001 0 0
+accent_serialize
+accent_start
+accent_serialize
+accent_reset 0 0 0
+accent_apply 0
+accent_serialize
+accent_reset 0 0 0
+accent_apply 1
+accent_serialize
+accent_reset 0 0 0
+accent_apply 2
+accent_serialize
+accent_reset 0 0 0
+accent_apply -1
+accent_serialize
+accent_reset 0 0 0
+accent_apply 1
+accent_start
+accent_start
+accent_healthy 59999
+accent_start
+accent_start
+accent_serialize
+accent_restore
+accent_start
+accent_apply 1
+accent_start
+accent_healthy 60000
+accent_start
+accent_healthy 60000.001
+accent_start
+accent_healthy 1e9
+accent_serialize
+accent_start
+accent_healthy nan
+accent_healthy inf
+accent_healthy -1
+accent_parse -
+accent_serialize
+accent_start
+accent_parse 70656e64696e673d30206865616c7468793d300a
+accent_serialize
+accent_start
+accent_parse 70656e64696e673d33206865616c7468793d30
+accent_serialize
+accent_start
+accent_parse 2070656e64696e673d32206865616c7468793d3120
+accent_serialize
+accent_start
+accent_parse 0970656e64696e673d31096865616c7468793d320a
+accent_serialize
+accent_start
+accent_parse 70656e64696e673d2b33206865616c7468793d2b30
+accent_serialize
+accent_start
+accent_parse 70656e64696e673d2d31206865616c7468793d30
+accent_serialize
+accent_start
+accent_parse 70656e64696e673d30206865616c7468793d2d31
+accent_serialize
+accent_start
+accent_parse 70656e64696e673d31303030206865616c7468793d31303030
+accent_serialize
+accent_start
+accent_parse 70656e64696e673d31303031206865616c7468793d30
+accent_serialize
+accent_start
+accent_parse 70656e64696e673d3939393939206865616c7468793d30
+accent_serialize
+accent_start
+accent_parse 70656e64696e673d30303033206865616c7468793d30303031
+accent_serialize
+accent_start
+accent_parse 70656e64696e673d30303030303033206865616c7468793d30
+accent_serialize
+accent_start
+accent_parse 70656e64696e673d39393939393939393939393939393939393939393939393939393939393939393939393939393939393939393939393939393939393939393939393939393939393939393939393939393939393939393939393939393939393939393939393939393939206865616c7468793d30
+accent_serialize
+accent_start
+accent_parse 70656e64696e673d336865616c7468793d31
+accent_serialize
+accent_start
+accent_parse 70656e64696e673d33206865616c7468793d3120747261696c696e67206a756e6b
+accent_serialize
+accent_start
+accent_parse 70656e64696e673d33
+accent_serialize
+accent_start
+accent_parse 6865616c7468793d312070656e64696e673d33
+accent_serialize
+accent_start
+accent_parse 70656e64696e67203d33206865616c7468793d31
+accent_serialize
+accent_start
+accent_parse 70656e64696e673d2033206865616c7468793d31
+accent_serialize
+accent_start
+accent_parse 70656e64696e673d332e30206865616c7468793d31
+accent_serialize
+accent_start
+accent_parse 67617262616765
+accent_serialize
+accent_start
+accent_parse 70656e64696e673d33206865616c7468793d
+accent_serialize
+accent_start
+accent_parse 70656e64696e673d206865616c7468793d31
+accent_serialize
+accent_start
+accent_parse 50454e44494e473d33204845414c5448593d31
+accent_serialize
+accent_start
+accent_parse 70656e64696e673d330a6865616c7468793d32
+accent_serialize
+accent_start
+accent_parse 70656e64696e673d330d0a6865616c7468793d32
+accent_serialize
+accent_start
+accent_parse 70656e64696e673d2b30206865616c7468793d2d30
+accent_serialize
+accent_start
+accent_parse 70656e64696e673d303037206865616c7468793d303033
+accent_serialize
+accent_start
+# phase 6 edge vectors: extremes, overflow, boundary, invalid
+gate 1e308 1 0 1e308 0
+gate -1e308 1 0 1e308 1e308
+gate 0 1 -0.0 0 0
+gate 0 1 5e-324 0 10
+gate 0 1 0 0 inf
+gate 0 2 0 0 10
+gate 0 -2 0 0 10
+gate 0 1 0 nan 10
+gate 0 1 nan 0 10
+bal_reset 1
+bal 0 1 18 0 1e308 -1e308 90 1 19 0 -1e308 1e308 90
+bal 1 1 18 1 1.7976931348623157e308 0 90 1 19 1 1.7976931348623157e308 0 90
+bal 2 1 18 2 -50 -100 90 1 19 2 -60 -100 90
+bal_reset 0
+alloc -2147483648 0
+alloc 2147483647 99
+alloc 260 -2147483648
+alloc 274 2147483647
+reply 112 19 40f459020c
+reply 40 1c0 40f400
+reply 40 19 40f47f1978
+config 1e308 -1e308 10 7 20 14 20 2147483647 1
+config 3 70 10 7 20 14 20 0 3
+dad6 0050
+dad6 00aa
+dad6 004f
+dad6 00ab
+volt_cfg 8 17 1e308
+volt_reset 12.4 12.7 10
+volt 12.4 0 0
+volt 12.399 0 0
+volt 12.699 0 0
+volt 12.7 0 0
+volt nan 0 0
+volt 13 0 10.0001
+volt 13 5 4
+volt inf 0 0
+savediag 104857600 9223372036854775807 9223372036854775807
+savediag inf 0 100
+savediag nan 0 100
+savediag 104857600 0 3000000,3000000
+savediag 104857599 5 -
+accent_reset 1000 1000 1
+accent_start
+accent_healthy 60000
+accent_reset 0 0 1
+accent_healthy inf
+accent_healthy nan
+accent_healthy 59999.999
+accent_parse 70656e64696e673d3030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303033206865616c7468793d30
+accent_parse 70656e64696e673dd9a3206865616c7468793d30
+vinmask 2020776273313233343536373839303132333420
+vinmatch 205742533132333435363738393031323334 776273313233343536373839303132333420
+vinscrub 57425331323334353637383930313233345f5742533132333435363738393031323334
+vinscrub 41574253313233343536373839303132333435

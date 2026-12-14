@@ -1,0 +1,69 @@
+{
+ "plugins": [
+  {
+   "folder": "MBoost",
+   "name": "MBoost",
+   "connector": 224
+  },
+  {
+   "folder": "MShift",
+   "name": "MShift",
+   "connector": 226
+  },
+  {
+   "folder": "MTemps",
+   "name": "MTemps",
+   "connector": 227
+  },
+  {
+   "folder": "MLaunch",
+   "name": "MLaunch",
+   "connector": 228
+  },
+  {
+   "folder": "MStrobe",
+   "name": "MStrobe",
+   "connector": 243
+  },
+  {
+   "folder": "SaveDiag",
+   "name": "SaveDiag",
+   "connector": 246
+  },
+  {
+   "folder": "MTools",
+   "name": "MTools",
+   "connector": 247
+  },
+  {
+   "folder": "Airplay",
+   "name": "Airplay",
+   "connector": 248
+  },
+  {
+   "folder": "MService",
+   "name": "MService",
+   "connector": 250
+  },
+  {
+   "folder": "MCodes",
+   "name": "MCodes",
+   "connector": 105
+  },
+  {
+   "folder": "NBT-AAD",
+   "name": "NBT-AAD",
+   "connector": null
+  },
+  {
+   "folder": "NBTApps",
+   "name": "NBTApps",
+   "connector": null
+  },
+  {
+   "folder": "SomeUnknownPlugin",
+   "name": "SomeUnknownPlugin",
+   "connector": 261
+  }
+ ]
+}

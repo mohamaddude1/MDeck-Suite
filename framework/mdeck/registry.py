@@ -1,0 +1,100 @@
+"""F90 pre-LCI 36-ECU registry.
+
+Source: ~/workspace/f90-nbt-ecu-reader/f90_pre_lci_ecus.json (ProTool scan
+2026-12-12, all modules responding), with ONE correction applied here:
+KAFAS 0x50 -> 0x5D (phase-1 docs/audit + owldrive-addendum; OwlDrive's
+candidate list and the car's later 36/36 scan agree on 0x5D).
+SGBD names are identifiers from that scan, not bundled BMW data files.
+"""
+from dataclasses import dataclass
+
+@dataclass(frozen=True)
+class Ecu:
+    address: int
+    name: str
+    sgdb: str
+    group: str
+    primary: bool  # quick-scan member (17)
+
+ECUS = (
+    Ecu(0x12, 'Engine DME right', 'DME8FF_R', 'powertrain', True),
+    Ecu(0x13, 'Engine DME left', 'DME8FF_L', 'powertrain', True),
+    Ecu(0x18, 'Transmission (EGS)', 'GSZFB1', 'powertrain', True),
+    Ecu(0x19, 'Transfer case', 'LMV_G11', 'powertrain', True),
+    Ecu(0x0F, 'Rear differential', 'GSD_F90', 'powertrain', True),
+    Ecu(0x5E, 'Gear selector', 'GWS_G11B', 'powertrain', False),
+    Ecu(0x29, 'Stability control (DSC)', 'DSC_G11', 'chassis', True),
+    Ecu(0x30, 'Electric steering (EPS)', 'EPS_G11', 'chassis', True),
+    Ecu(0x76, 'Virtual dynamics (VDP)', 'VDP_G11', 'chassis', True),
+    Ecu(0x10, 'Central gateway (ZGW)', 'ZGW_01', 'body', True),
+    Ecu(0x40, 'Body domain controller (BDC)', 'BDC_G11', 'body', True),
+    Ecu(0x01, 'Airbag (ACSM)', 'ACSM5', 'body', True),
+    Ecu(0x60, 'Instrument cluster (KOMBI)', 'KOMB_G11', 'infotainment', True),
+    Ecu(0x63, 'Head unit NBT EVO (HU_NBT2)', 'NBTEVO', 'infotainment', True),
+    Ecu(0x61, 'Telematics / emergency caller (ATM)', 'ATM', 'infotainment', True),
+    Ecu(0x67, 'iDrive controller', 'ZBE6', 'infotainment', False),
+    Ecu(0x37, 'Amplifier', 'AMPTHB10', 'infotainment', False),
+    Ecu(0x3F, 'Active Sound Design', 'ASD_10', 'infotainment', False),
+    Ecu(0x5D, 'KAFAS camera', 'KAFASG11', 'driver_assist', True),  # CORRECTED: registry JSON says 0x50; car/Team-C/OwlDrive say 0x5D
+    Ecu(0x22, 'Driver assistance (SAS)', 'SAS_G11', 'driver_assist', True),
+    Ecu(0x21, 'Active cruise radar (FRR)', 'FRR_G11', 'driver_assist', True),
+    Ecu(0x06, 'Surround camera (ICAM)', 'ICAM2', 'driver_assist', False),
+    Ecu(0x20, 'Radar front right', 'SRR01_VR', 'driver_assist', False),
+    Ecu(0x28, 'Radar front left', 'SRR01_VL', 'driver_assist', False),
+    Ecu(0x08, 'Radar rear right', 'SRR01_HR', 'driver_assist', False),
+    Ecu(0x2A, 'Radar rear left', 'SRR01_HL', 'driver_assist', False),
+    Ecu(0x2C, 'Ultrasonic / PDC (USS)', 'USS_G11', 'driver_assist', False),
+    Ecu(0x43, 'Light electronics left', 'FLM01_L', 'body', False),
+    Ecu(0x44, 'Light electronics right', 'FLM01_R', 'body', False),
+    Ecu(0x78, 'Climate control (IHKA)', 'IHKA_G11', 'comfort', False),
+    Ecu(0x6D, 'Seat driver', 'FAS_G11', 'comfort', False),
+    Ecu(0x6E, 'Seat passenger', 'BFS_G11', 'comfort', False),
+    Ecu(0x53, 'Seat pneumatic front left', 'SPNM_VL', 'comfort', False),
+    Ecu(0x59, 'Seat pneumatic front right', 'SPNM_VR', 'comfort', False),
+    Ecu(0x56, 'Sunroof (FZD)', 'FZD_G11', 'comfort', False),
+    Ecu(0x0D, 'Tailgate / trunk (HKFM)', 'HKFM_G11', 'comfort', False),
+)
+BY_ADDR = {e.address: e for e in ECUS}
+GROUPS = tuple(sorted({e.group for e in ECUS}))
+assert len(ECUS) == 36 and len(BY_ADDR) == 36
+assert BY_ADDR[0x5D].sgdb == "KAFASG11" and 0x50 not in BY_ADDR
+assert BY_ADDR[0x12].sgdb == "DME8FF_R" and BY_ADDR[0x13].sgdb == "DME8FF_L"
+
+def select(mode="full", group=None, address=None, previous=None):
+    """Selective scan sets (DreckSoft issue-#34 point, adopted phase 1)."""
+    if mode == "full":
+        return list(ECUS)
+    if mode == "quick":
+        return [e for e in ECUS if e.primary]
+    if mode == "group":
+        if group not in GROUPS:
+            raise ValueError(f"unknown group {group!r}; known: {GROUPS}")
+        return [e for e in ECUS if e.group == group]
+    if mode == "single":
+        if isinstance(address, bool) or not isinstance(address, int) \
+                or address not in BY_ADDR:
+            raise ValueError(f"address {address!r} not in F90 registry")
+        return [BY_ADDR[address]]
+    if mode == "faulty":
+        if not previous:
+            raise ValueError("faulty-only re-scan needs previous results")
+        if isinstance(previous, (str, bytes, dict)):
+            raise ValueError("previous results must be EcuResult-like")
+        out, seen = [], set()
+        for r in previous:
+            if not hasattr(r, "status") or not hasattr(r, "address"):
+                raise ValueError(f"previous result {r!r} malformed")
+            if r.status in ("faults", "no-answer", "refused"):
+                # Phase 6: validate BEFORE the seen-set lookup -- an
+                # unhashable address (list) crashed with TypeError.
+                if isinstance(r.address, bool) \
+                        or not isinstance(r.address, int) \
+                        or r.address not in BY_ADDR:
+                    raise ValueError(
+                        f"previous result address {r.address!r} not in "
+                        "F90 registry")
+                if r.address not in seen:
+                    seen.add(r.address)
+                    out.append(BY_ADDR[r.address])
+        return out
+    raise ValueError(f"unknown scan mode {mode!r}")

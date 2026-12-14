@@ -1,0 +1,2 @@
+<?xml version="1.0"?>
+<plugin><name>UnknownPlugin</name><type>App</type><config><dependencies><pluginAppConnector><type>Etch</type><id>299</id></pluginAppConnector></dependencies></config></plugin>

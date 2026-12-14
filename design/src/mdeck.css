@@ -1,0 +1,7 @@
+/* MDeck Suite mirror of render2.py palette/layout (Pillow PNGs authoritative) */
+:root{--bg:#070a0f;--panel:#111721;--panel2:#17202d;--line:#263242;--text:#f4f7fb;--muted:#a7b4c6;--accent:#3fa9f5;--ok:#35d99a;--fault:#ff5468}
+body{background:var(--bg);color:var(--text);font-family:"Noto Sans Display",sans-serif;width:1440px;height:540px;margin:0}
+.tile{background:var(--panel);border:1px solid var(--line);border-radius:20px;min-height:202px;padding:26px}
+.tile:focus,.tile.focus{background:var(--panel2);outline:3px solid var(--accent)}
+/* touch: min target 76x76, primary >=88 tall, gaps >=10 */
+button,.cell{min-width:76px;min-height:76px}

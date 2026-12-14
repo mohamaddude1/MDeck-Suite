@@ -1,0 +1,605 @@
+"""Phase 12 (Team 1): native-payload readiness, mechanically checked.
+
+PC-only host logic. Nothing here connects to a car, stages a bundle,
+edits installer code, contacts an author, or buys anything. It answers
+three questions with evidence instead of prose:
+
+1. Native workers readiness -- parse the portable C99 headers, sources,
+   parity harnesses and shared vectors in ``framework/native/`` and
+   report, per function, declared / defined / harness-exercised, plus
+   the Makefile flag and refusal gates. A declared function with no
+   harness kind is a parity gap (Phase 12 found and closed six in the
+   workers header; see docs/phase12-team1-improvement.md).
+2. SDP acquisition routes -- the route table from
+   ``docs/qnx-host-options.md``, each claim tied to a citation
+   (repo-relative path + exact needle) that ``verify_sdp_evidence``
+   re-checks against the clones in ``repos/``. Docs in repos only:
+   no web, no purchase, no author contact. Costs that no clone states
+   stay UNVERIFIED; no dollar figure is invented here.
+3. Twin-bank / 36-registry payload gaps -- what config/resource routes
+   already close, what is bounded or label-only in the shipped
+   payload, and what remains SDP-only, car-capture, or a the maintainer decision.
+   Built from ``mdeck.payload_config`` + ``mdeck.registry`` so the
+   counts are computed, not re-typed.
+
+Plus ``measure_logic`` / ``measure_startup``: host performance and
+startup measurements of the scan/logic paths, with checksums so a
+fast-but-wrong run cannot pass unnoticed. Host timings say nothing
+about QNX head-unit timing (upstream BUILD.md says the same).
+
+Honest tiers are inputs, not outputs of this module: installable
+candidate 11/11 default connectors, car-proven 0/11, MDeck-native
+QNX payload 0/15. Nothing measured here raises those numbers; only a
+licensed SDP 6.5 build plus a parked-car restart can.
+"""
+import re
+import shutil
+import statistics
+import subprocess
+import sys
+import time
+from pathlib import Path
+
+from . import payload_config, registry, workers
+
+FRAMEWORK_ROOT = Path(__file__).resolve().parents[1]
+PROJECT_ROOT = FRAMEWORK_ROOT.parent
+
+# ----------------------------------------------------------------------
+# 1. Native workers readiness (mechanical audit)
+# ----------------------------------------------------------------------
+
+# Declared in mdeck_logic.h, exercised by the Phase 6 sanitizer edge
+# snippet (tests/test_phase6_native.py) and called internally by
+# mdeck_voltage_guard_init, but with no shared parity vector kind:
+# it fills a config struct with float defaults, so a canonical
+# integer vector line would not prove parity. Classified, not hidden.
+LOGIC_EDGE_ONLY = ("mdeck_voltage_config_default",)
+
+
+def _read(path):
+    try:
+        return Path(path).read_text(errors="replace")
+    except OSError:
+        return ""
+
+
+def _declared(header_text):
+    return set(re.findall(r"\b(mw_\w+|mdeck_\w+)\s*\(", header_text))
+
+
+def _defined(source_text):
+    return set(re.findall(
+        r"^(?:static\s+)?[\w\*\s]+?\b(mw_\w+|mdeck_\w+)\s*"
+        r"\([^;]*\)\s*\{", source_text, re.M))
+
+
+def _harness_used(harness_text):
+    return set(re.findall(r"\b(mw_\w+|mdeck_\w+)\s*\(", harness_text))
+
+
+def _vector_kinds(vector_text):
+    kinds = {}
+    for line in vector_text.splitlines():
+        line = line.strip()
+        if not line or line.startswith("#"):
+            continue
+        kind = line.split()[0]
+        kinds[kind] = kinds.get(kind, 0) + 1
+    return kinds
+
+
+def _harness_kinds(harness_text):
+    return set(re.findall(r'strcmp\(kind, "([a-z_0-9]+)"\)',
+                          harness_text))
+
+
+def _audit_unit(root, header, source, harness, vectors):
+    decl = _declared(_read(root / header))
+    defs = _defined(_read(root / source))
+    used = _harness_used(_read(root / harness))
+    kinds = _vector_kinds(_read(root / vectors))
+    hkinds = _harness_kinds(_read(root / harness))
+    return {
+        "header": header, "source": source, "harness": harness,
+        "vectors_file": vectors,
+        "declared": sorted(decl),
+        "declared_count": len(decl),
+        "defined_count": len(decl & defs),
+        "declared_not_defined": sorted(decl - defs),
+        "harness_exercised": sorted(decl & used),
+        "harness_exercised_count": len(decl & used),
+        "declared_not_exercised": sorted(decl - used),
+        "vector_total": sum(kinds.values()),
+        "vector_kinds": dict(sorted(kinds.items())),
+        "harness_kinds": sorted(hkinds),
+        "kinds_without_vectors": sorted(hkinds - set(kinds)),
+        "vector_kinds_without_harness": sorted(set(kinds) - hkinds),
+    }
+
+
+# Makefile gates a porter relies on, as exact needles. Each was cited
+# from an upstream build script (framework/QNX-PORT.md s2); if one
+# disappears the QNX build silently changes shape, so it is a gap.
+MAKEFILE_GATES = (
+    ("qcc C variant 4.4.2 gcc_ntoarmv7le",
+     "-V4.4.2,gcc_ntoarmv7le"),
+    ("C99 strict warnings", "-Wc,-std=c99"),
+    ("-Wall -Wextra -Werror", "-Wall -Wextra -Werror"),
+    ("ARM unaligned-access guard (QNX mode)", "-mno-unaligned-access"),
+    ("visibility-hidden plugin", "-fvisibility=hidden"),
+    ("exclude-libs plugin link", "--exclude-libs,ALL"),
+    ("allow-shlib-undefined plugin link", "--allow-shlib-undefined"),
+    ("soname plugin link", "-soname,libMDeckCodes.so"),
+    ("MStrobe gates compiled in", "MSTROBE_GATES = 1"),
+    ("qcc licence refusal", "REFUSED: qcc not found"),
+    ("unlicensed qcc refusal", "REFUSED: qcc present but unlicensed"),
+    ("framework-pair refusal", "REFUSED: missing private framework"),
+    ("nm undefined-project-symbol gate", "imports an unlinked mdeck_"),
+    ("sole-export nm gate", "want exactly [pluginAppInfo]"),
+    ("ASan+UBSan workers target", "-fsanitize=address,undefined"),
+)
+
+
+def audit_native(framework_root=None):
+    """Mechanical readiness audit of framework/native/.
+
+    Returns counts and a checklist. Checklist status is one of
+    'pass' (mechanically verified here), 'gap' (host-fixable, not
+    done), or 'blocked' (needs SDP / framework pair / car / the maintainer --
+    effort on this box cannot close it). Missing files report as
+    gaps, never as exceptions, so the audit is safe on a partial
+    tree (e.g. a host bundle without repos/).
+    """
+    root = Path(framework_root) if framework_root else FRAMEWORK_ROOT
+    native = root / "native"
+    workers_unit = _audit_unit(
+        native, "include/mdeck_workers.h", "src/mdeck_workers.c",
+        "tests/test_workers.c", "tests/vectors_workers.txt")
+    logic_unit = _audit_unit(
+        native, "include/mdeck_logic.h", "src/mdeck_logic.c",
+        "tests/test_native.c", "tests/vectors.txt")
+    makefile = _read(native / "Makefile")
+    gates = [{"gate": name, "present": needle in makefile}
+             for name, needle in MAKEFILE_GATES]
+    qcc = shutil.which("qcc")
+    go = shutil.which("go")
+    pair = [native / "frameworks" / "libAppFramework.A.so",
+            native / "frameworks" / "libCoreFramework.A.so"]
+    pair_present = all(p.is_file() for p in pair)
+
+    def unit_status(unit, edge_only=()):
+        unexplained = [f for f in unit["declared_not_exercised"]
+                       if f not in edge_only]
+        ok = (not unit["declared_not_defined"] and not unexplained
+              and not unit["kinds_without_vectors"]
+              and not unit["vector_kinds_without_harness"]
+              and unit["declared_count"] > 0)
+        return "pass" if ok else "gap"
+
+    checklist = [
+        {"item": "workers header: every declared mw_* defined in C",
+         "status": "pass" if not workers_unit["declared_not_defined"]
+         else "gap",
+         "evidence": f"{workers_unit['defined_count']}/"
+                     f"{workers_unit['declared_count']} defined"},
+        {"item": "workers parity: every declared mw_* exercised by "
+                 "the shared-vector harness",
+         "status": unit_status(workers_unit),
+         "evidence": f"{workers_unit['harness_exercised_count']}/"
+                     f"{workers_unit['declared_count']} exercised, "
+                     f"{workers_unit['vector_total']} vectors, "
+                     f"{len(workers_unit['vector_kinds'])} kinds; "
+                     f"unexercised="
+                     f"{workers_unit['declared_not_exercised']}"},
+        {"item": "logic parity: every declared mdeck_* exercised or "
+                 "classified edge-only",
+         "status": unit_status(logic_unit, LOGIC_EDGE_ONLY),
+         "evidence": f"{logic_unit['harness_exercised_count']}/"
+                     f"{logic_unit['declared_count']} exercised, "
+                     f"{logic_unit['vector_total']} vectors, "
+                     f"edge-only={list(LOGIC_EDGE_ONLY)}"},
+        {"item": "Makefile QNX flag/refusal/nm gates present",
+         "status": "pass" if all(g["present"] for g in gates)
+         else "gap",
+         "evidence": f"{sum(g['present'] for g in gates)}/"
+                     f"{len(gates)} gates; missing="
+                     f"{[g['gate'] for g in gates if not g['present']]}"},
+        {"item": "licensed QNX SDP 6.5 qcc on this box",
+         "status": "blocked" if not qcc else "gap",
+         "evidence": "qcc not found (correct refusal state; SDP "
+                     "route evidence in sdp_routes())" if not qcc
+         else f"qcc at {qcc}: licence/version still unverified, "
+              f"run qcc -V and the Makefile qnx-check gate"},
+        {"item": "porter-supplied HU framework pair (link input, "
+                 "never bundled)",
+         "status": "blocked" if not pair_present else "gap",
+         "evidence": "native/frameworks pair absent (never "
+                     "committed/bundled by design)"
+         if not pair_present else
+         "pair present: hash must match the pinned W20204I pair "
+         "before any link (installer gate, other team)"},
+        {"item": "Go toolchain for desktop-installer port",
+         "status": "blocked" if not go else "gap",
+         "evidence": "go not found on this box" if not go
+         else f"go at {go}: version vs upstream go.mod unverified"},
+        {"item": "RHMI C++ plugin (real, not plugin_stub.c)",
+         "status": "blocked",
+         "evidence": f"native/src C++ sources="
+                     f"{len(list((native / 'src').glob('*.cpp')))}"
+                     f", plugin_stub.c present="
+                     f"{(native / 'src' / 'plugin_stub.c').is_file()}"
+                     f"; real plugin needs SDP + framework pair + "
+                     f"DescFile schema from upstream XML"},
+        {"item": "parked-car proof (load, gateway, touch, captures)",
+         "status": "blocked",
+         "evidence": "car-proven 0/11, MDeck-native QNX 0/15; "
+                     "needs the maintainer-approved parked session"},
+    ]
+    return {
+        "framework_root": str(root),
+        "workers": workers_unit,
+        "logic": logic_unit,
+        "makefile_gates": gates,
+        "qcc_present": bool(qcc),
+        "go_present": bool(go),
+        "framework_pair_present": pair_present,
+        "checklist": checklist,
+        "checklist_counts": {
+            s: sum(1 for c in checklist if c["status"] == s)
+            for s in ("pass", "gap", "blocked")},
+    }
+
+
+# ----------------------------------------------------------------------
+# 2. SDP acquisition route evidence (repos only)
+# ----------------------------------------------------------------------
+
+# (citation id, project-relative path, exact needle). Needles are
+# copied from the pinned clones; verify_sdp_evidence re-finds each
+# one and reports its line, so a clone update that removes the
+# evidence fails loudly instead of leaving a stale claim.
+SDP_CITATIONS = (
+    ("cal-licensed-sdp", "repos/Custom-ID6-Apps/source/docs/BUILD.md",
+     "licensed QNX SDP 6.5 toolchain targeting ARM GCC 4.4.2"),
+    ("cal-qcc-refusal",
+     "repos/Custom-ID6-Apps/source/tools/build_native.py",
+     "QNX qcc not found; set QNX_HOST to the licensed SDP 6.5"),
+    ("cal-licence-flake",
+     "repos/Custom-ID6-Apps/source/native/mtools/build_mtools.sh",
+     "the QNX licence check sometimes fails once"),
+    ("cal-pair-no-redistribute",
+     "repos/Custom-ID6-Apps/source/docs/BUILD.md",
+     "Do not redistribute them"),
+    ("idd-obtain", "repos/iDriveDeck/source/docs/BUILD.md",
+     "through QNX or another source authorized to provide"),
+    ("idd-myqnx", "repos/iDriveDeck/source/docs/BUILD.md",
+     "Check your existing entitlement through myQNX"),
+    ("idd-legacy-confirm", "repos/iDriveDeck/source/docs/BUILD.md",
+     "Availability and permission for this legacy toolchain must "
+     "be confirmed"),
+    ("idd-eval-not-65", "repos/iDriveDeck/source/docs/BUILD.md",
+     "does not establish entitlement to"),
+    ("idd-keep-private", "repos/iDriveDeck/source/docs/BUILD.md",
+     "Keep SDK files, license material, and private BMW link inputs "
+     "outside public"),
+    ("idd-pair-from-hu", "repos/iDriveDeck/source/docs/BUILD.md",
+     "cat /opt/hmi/ID5/lib/libAppFramework.A.so"),
+    ("idd-legitimately-licensed", "repos/iDriveDeck/AgentReadMe.md",
+     "legitimately licensed QNX SDP 6.5"),
+    ("owl-real-qcc", "repos/dds-owldrive-mg1/tools/build.sh",
+     "REAL QNX SDP 6.5 toolchain (qcc)"),
+    ("owl-no-shim", "repos/dds-owldrive-mg1/tools/build.sh",
+     "not a clang approximation"),
+    ("owl-licence-exit", "repos/dds-owldrive-mg1/tools/build.sh",
+     "qcc not found/licensed"),
+    ("owl-drvfs-trap", "repos/dds-owldrive-mg1/tools/build.sh",
+     "CANNOT read files on the drvfs"),
+)
+
+SDP_ROUTES = (
+    {"route": "A. Licensed SDP 6.5 via QNX / authorized source",
+     "status": "documented, unconfirmed for the maintainer",
+     "cost": "UNVERIFIED (no price in any clone)",
+     "next": "the maintainer decision, then myQNX entitlement check and a "
+             "written QNX licensing answer on SDP 6.5 + ARM GCC "
+             "4.4.2 supply, terms, host support and price before "
+             "any purchase",
+     "forbidden": "buying/assuming SDP 8.0 evaluation compatibility",
+     "citations": ("idd-obtain", "idd-myqnx", "idd-legacy-confirm",
+                   "idd-eval-not-65", "cal-licensed-sdp")},
+    {"route": "B. Existing entitlement (myQNX / Download Center)",
+     "status": "documented first check, free",
+     "cost": "$0 to check; entitlement itself UNVERIFIED",
+     "next": "the maintainer checks myQNX / Download Center legacy listing; "
+             "workplace licences stay out of this personal build; "
+             "second-hand transferability is UNVERIFIED and "
+             "undocumented in the clones",
+     "forbidden": "mixing employer/work assets into the personal build",
+     "citations": ("idd-myqnx", "idd-legacy-confirm")},
+    {"route": "C. No SDP: host-side only (current state)",
+     "status": "active holding state",
+     "cost": "$0",
+     "next": "keep every host feature built + parity-tested so an "
+             "SDP host, if it arrives, is compile + parked proof, "
+             "not a redesign; installable route needs no SDP",
+     "forbidden": "claiming any native .so exists (0/15)",
+     "citations": ("cal-qcc-refusal", "owl-licence-exit")},
+    {"route": "D. Prebuilt upstream binaries as-is (not MDeck)",
+     "status": "not an MDeck route",
+     "cost": "$0, but renumbering/F90 gaps remain",
+     "next": "only as the maintainer's separate decision to install an "
+             "upstream suite unchanged, parked gate still applies",
+     "forbidden": "renaming/repackaging prebuilts as MDeck; "
+                  "redistributing iDriveDeck packages or the "
+                  "framework pair",
+     "citations": ("cal-pair-no-redistribute", "idd-keep-private",
+                   "idd-pair-from-hu")},
+    {"route": "E. Cross-compile approximation (clang/gcc ARM shims)",
+     "status": "closed: upstream-discouraged, UNVERIFIED",
+     "cost": "$0 and worth it",
+     "next": "none; listed so it is consciously closed, not "
+             "rediscovered",
+     "forbidden": "header shims / soname stubs / soft-FP workarounds "
+                  "on a head unit that must not boot-loop",
+     "citations": ("owl-real-qcc", "owl-no-shim", "owl-drvfs-trap")},
+    {"route": "F. Someone else builds it (author/community/contractor)",
+     "status": "not pursued (no contacting authors)",
+     "cost": "UNVERIFIED",
+     "next": "only with the maintainer's explicit go-ahead, licence hygiene, "
+             "and the builder's own SDP/framework inputs",
+     "forbidden": "contacting authors without the maintainer's go-ahead; "
+                  "AirPlay GPL or NBT-AAD entanglement",
+     "citations": ("idd-legitimately-licensed", "cal-licence-flake")},
+)
+
+
+def sdp_routes():
+    """Route table (copies; mutating them changes nothing)."""
+    return [dict(r, citations=list(r["citations"]))
+            for r in SDP_ROUTES]
+
+
+def verify_sdp_evidence(project_root=None):
+    """Re-check every SDP citation against the clones on disk.
+
+    Returns one row per citation with found/missing and the 1-based
+    line of the first match. A missing repos/ tree reports every
+    citation missing (evidence absent), never an exception and
+    never a silent pass.
+    """
+    root = Path(project_root) if project_root else PROJECT_ROOT
+    rows = []
+    for cid, rel, needle in SDP_CITATIONS:
+        text = _read(root / rel)
+        line = None
+        for n, raw in enumerate(text.splitlines(), 1):
+            if needle in raw:
+                line = n
+                break
+        rows.append({"id": cid, "path": rel, "needle": needle,
+                     "found": line is not None, "line": line})
+    return {
+        "project_root": str(root),
+        "citations": rows,
+        "found": sum(1 for r in rows if r["found"]),
+        "total": len(rows),
+        "missing": [r["id"] for r in rows if not r["found"]],
+        "routes": sdp_routes(),
+    }
+
+
+# ----------------------------------------------------------------------
+# 3. Twin-bank / 36-registry payload gap matrix (config routes)
+# ----------------------------------------------------------------------
+
+def payload_gap_matrix():
+    """Computed gap matrix: route_class per gap.
+
+    closed-by-config = shipped payload + config already does it;
+    bounded-in-payload = upstream behaviour exists with a stated
+    bound; label-only = presentation must not overclaim;
+    sdp-only = needs the native build; car-capture = needs the maintainer's
+    car evidence; moe-decision = parked on the maintainer, not on code.
+    """
+    pres = payload_config.exact36_presentation()
+    twin = {r["channel"]: r for r in payload_config.twin_bank_routes()}
+    strobe = payload_config.strobe_gate_limits()
+    rows = [
+        {"gap": "36-ECU asked set (both DMEs, KAFAS 0x5D)",
+         "route_class": "closed-by-config",
+         "evidence": f"units.prefs exact seed: tiles="
+                     f"{pres['tile_count']}/cap {pres['tile_cap']}, "
+                     f"registry={len(registry.ECUS)} ECUs, "
+                     f"KAFAS 0x5D in registry, 0x50 absent"},
+        {"gap": "primary scan set",
+         "route_class": "bounded-in-payload",
+         "evidence": f"upstream primary asks "
+                     f"{len(pres['primary_asked'])} of the seed "
+                     f"(compiled-in 12, 0x07 excluded); MDeck "
+                     f"quick-17 differs by "
+                     f"{len(pres['quick17_not_in_primary'])} ECUs "
+                     f"full-only + primary-not-quick "
+                     f"{[hex(a) for a in pres['primary_not_in_quick17']]}"},
+        {"gap": "tile names/order, registry/SGBD labels",
+         "route_class": "sdp-only",
+         "evidence": "HU_SHORT/HU_LONG compiled in (0x13='DME 2', "
+                     "0x08='LCW'); no config renames a tile"},
+        {"gap": "group/single/faulty-only selective modes, scan-age UI",
+         "route_class": "sdp-only",
+         "evidence": "host scan_plan modes exist + parity vectors; "
+                     "shipped payload has primary/full only"},
+        {"gap": "fault description texts per ECU",
+         "route_class": "bounded-in-payload",
+         "evidence": "dtc_<AA>.txt from the maintainer's own ISTA export only "
+                     "(validate/build helpers); none shipped, BMW "
+                     "texts never bundled"},
+        {"gap": "VIN/readiness info page",
+         "route_class": "sdp-only",
+         "evidence": "no config hide switch upstream; awareness "
+                     "only until native Codes"},
+        {"gap": "twin-bank boost headline/delta/alert",
+         "route_class": "sdp-only",
+         "evidence": f"claim={twin['bank-balance-headline']['claim']}: "
+                     f"{twin['bank-balance-headline']['caveat']}; "
+                     f"boost claim={twin['boost']['claim']} "
+                     f"addresses={[hex(a) for a in twin['boost']['addresses']]}"},
+        {"gap": "knock per-bank", "route_class": "bounded-in-payload",
+         "evidence": f"claim={twin['knock']['claim']} via "
+                     f"{twin['knock']['source']}; "
+                     f"{twin['knock']['caveat']}"},
+        {"gap": "misfire / fuel-trim bank labels",
+         "route_class": "label-only",
+         "evidence": f"misfire claim={twin['misfire']['claim']}, "
+                     f"fuel-trim claim={twin['fuel-trim']['claim']}; "
+                     f"single-bank labels must not overclaim"},
+        {"gap": "exhaust flap both banks",
+         "route_class": "bounded-in-payload",
+         "evidence": f"claim={twin['exhaust-flap']['claim']}; "
+                     f"{twin['exhaust-flap']['caveat']}; variant "
+                     f"still resolved by force/NRC probe"},
+        {"gap": "CBS oil twin (0x13 mirroring)",
+         "route_class": "car-capture",
+         "evidence": f"claim={twin['cbs-oil']['claim']}; "
+                     f"{twin['cbs-oil']['caveat']}"},
+        {"gap": "DA2E Park encoding + engine-state witness",
+         "route_class": "car-capture",
+         "evidence": "capture plan/validator host-ready; encoding "
+                     "unresolved, decode fails closed uncalibrated"},
+        {"gap": "MStrobe Park/speed gates compiled in",
+         "route_class": "sdp-only",
+         "evidence": "shipped gates OFF; alternatives that can "
+                     "block actuation: "
+                     + ", ".join(r["route"] for r in strobe
+                                 if r["can_block_actuation"] is True)
+                     + " only"},
+        {"gap": "HealthOwlFS load on W20204I",
+         "route_class": "car-capture",
+         "evidence": "early-beta framework pair; staged 264-alone "
+                     "first-open is the proof, load unproven"},
+        {"gap": "273 Updates + signing ceremony",
+         "route_class": "sdp-only",
+         "evidence": "host Ed25519 verify exists; no release key, "
+                     "bundles UNSIGNED, 273 absent 0/1"},
+        {"gap": "tune vendor / AirPlay in-out / extras / hero",
+         "route_class": "moe-decision",
+         "evidence": "unchanged the maintainer decisions; tune bytes never "
+                     "invented, AirPlay GPL separate/personal-only"},
+    ]
+    counts = {}
+    for r in rows:
+        counts[r["route_class"]] = counts.get(r["route_class"], 0) + 1
+    return {"rows": rows, "counts": counts, "total": len(rows)}
+
+
+# ----------------------------------------------------------------------
+# 4. Performance / startup measurements (host only)
+# ----------------------------------------------------------------------
+
+def _bench(name, fn, ops):
+    """Median/min microseconds per op over 7 batches, with checksum.
+
+    fn() returns an int checksum contribution per call; the total is
+    reported so tests can pin correctness, not just speed.
+    """
+    per_op = []
+    checksum = 0
+    for _ in range(7):
+        t0 = time.perf_counter()
+        for _ in range(ops):
+            checksum += fn()
+        per_op.append((time.perf_counter() - t0) / ops * 1e6)
+    return {"name": name, "ops_per_batch": ops, "batches": 7,
+            "median_us_per_op": round(statistics.median(per_op), 3),
+            "min_us_per_op": round(min(per_op), 3),
+            "checksum": checksum}
+
+
+def _clear_cycle():
+    flow = workers.ClearFlow()
+    st, state, acts, _ = flow.start(
+        0x12, 1, 1, 0, 0, 1, snapshot_count=1,
+        confirm_named_count=1, ignition_on=1, engine_on=0)
+    total = st + state + len(acts)
+    for code in (0, 0, 0):  # erase ok -> info ok -> zero-DTC re-read
+        st, state, acts, _ = flow.reply(code)
+        total += st + state + len(acts)
+    return total + (100 if flow.verified else 0)
+
+
+def measure_logic(scale=1):
+    """Host scan/logic timings. scale multiplies ops per batch.
+
+    Checksums are exact functions of scale, so a caller can verify
+    the measured work was the intended work. Timings are this-box
+    host numbers only -- not QNX, not car, not a gate.
+    """
+    if type(scale) is not int or scale < 1:
+        raise ValueError("scale must be a positive int")
+    seed = payload_config.units_prefs_seed("exact")
+    rows = [
+        _bench("workers.scan_plan full-36",
+               lambda: sum(workers.scan_plan(0)[1]), 2000 * scale),
+        _bench("workers.scan_plan quick-17",
+               lambda: sum(workers.scan_plan(1)[1]), 2000 * scale),
+        _bench("registry.select full-36",
+               lambda: sum(e.address
+                           for e in registry.select("full")),
+               2000 * scale),
+        _bench("payload_config exact36_presentation",
+               lambda: payload_config.exact36_presentation()
+               ["tile_count"], 200 * scale),
+        _bench("units.prefs seed parse",
+               lambda: sum(1 for v in
+                           payload_config.parse_units_prefs(seed)[0]
+                           if v == 1), 2000 * scale),
+        _bench("workers.twin_boost",
+               lambda: workers.twin_boost(200000, 195000, 0, 0)[2],
+               5000 * scale),
+        _bench("workers gate+da2e fail-closed",
+               lambda: (10 if workers.gate_ok(1, 0, 0) else 0)
+               + workers.da2e_park(0, 6, 0, 0, 6, -1, 0) + 1,
+               5000 * scale),
+        _bench("workers ClearFlow verified cycle", _clear_cycle,
+               1000 * scale),
+        _bench("workers strobe_stop_all hand-back",
+               lambda: len(workers.strobe_stop_all()[1]),
+               2000 * scale),
+    ]
+    return {"rows": rows, "scale": scale,
+            "note": "host timings only; QNX/car timing unproven"}
+
+
+def measure_startup(repeats=5, framework_root=None):
+    """Cold-ish interpreter startup + logic import, median ms.
+
+    Each repeat is a fresh ``sys.executable -c`` importing the
+    Team 1 logic modules from the framework tree. This bounds the
+    host tooling startup a porter script pays; the HU worker
+    startup is a parked-car measurement, not this.
+    """
+    if type(repeats) is not int or not 1 <= repeats <= 25:
+        raise ValueError("repeats must be an int in 1..25")
+    root = Path(framework_root) if framework_root else FRAMEWORK_ROOT
+    code = ("import sys; sys.path.insert(0, %r); "
+            "from mdeck import workers, registry, payload_config, "
+            "capture, native_readiness; "
+            "print(len(registry.ECUS))" % str(root))
+    samples, outputs = [], []
+    for _ in range(repeats):
+        t0 = time.perf_counter()
+        proc = subprocess.run([sys.executable, "-c", code],
+                              capture_output=True, text=True,
+                              timeout=30)
+        samples.append((time.perf_counter() - t0) * 1000)
+        outputs.append(proc.stdout.strip())
+        if proc.returncode != 0:
+            raise RuntimeError(
+                f"startup probe failed: {proc.stderr.strip()}")
+    return {"repeats": repeats,
+            "median_ms": round(statistics.median(samples), 3),
+            "min_ms": round(min(samples), 3),
+            "max_ms": round(max(samples), 3),
+            "outputs": outputs,
+            "note": "host interpreter+import only; HU startup "
+                    "unproven"}

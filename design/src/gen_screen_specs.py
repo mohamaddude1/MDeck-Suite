@@ -1,0 +1,859 @@
+#!/usr/bin/env python3
+"""Generate design/SCREEN-SPECS.md (Phase 5 emulator-ready specs).
+
+Focus orders/defaults/disabled/BACK are read from layout.FOCUS (the same
+data check_ui.py validates), so the spec cannot drift from the checker.
+Bindings name exact framework modules/classes/fields; where framework
+logic does not exist yet the binding says GAP instead of inventing one.
+"""
+import os, sys
+sys.path.insert(0, os.path.dirname(__file__))
+from layout import FOCUS, STATE_FOCUS, STATES
+
+# screen -> (title, png, size, bindings, actions{element: tap/press},
+#            refresh, states{loading,stale,error,busy,gate})
+# State value: text = spec'd behaviour; 'N/A: ...' = truly impossible.
+S = {}
+
+S['01-launcher'] = (
+ 'Launcher (phase-2 shell concept; connector 274 is the optional M Apps alternative, never with 260-263/265; '
+ 'fault counts always carry scan age, oil-ready is not claimed until '
+ 'its threshold is verified)',
+ '01-launcher.png', '1440x540',
+ ['Tile stats: `f90logic.BankBalanceMonitor.evaluate(right,left,now)` -> '
+  '`BalanceReading.headline_kpa/gauge_right_kpa/gauge_left_kpa` (Gauges tile); '
+  '`f90logic.ScanPlan.summary()` `counts/asked/selected` (Fault codes tile + '
+  'hero counts); oil-ready + foreign NBT-AAD detection are display-only status '
+  'fields (no framework class yet: GAP, feed from collector status)',
+  '`input.KeyRow` focus model; `collector.SharedCollector.foreground` / '
+  '`nbt_aad_active` for the status rail'],
+ {'Gauges':'open 02-boost','Fault codes':'open 03-fullscan (or 09 if lease busy)',
+  'Live Data':'open 04-livedata','Launch':'open 10-launch',
+  'Service':'open 12-service','Tools':'open 05-settings (Tools 266 face)'},
+ 'Stats on 100 ms tick, budget 3 writes; unchanged stats never re-sent. '
+ 'No polling while backgrounded.',
+ {'loading':'tile stats `--` until first sample/scan summary; tiles still open',
+  'stale':'stat older than its limit (boost 3 s) -> `--`; fault count keeps '
+          'last-scan value only with age label',
+  'error':'car link down: header chip fault state, stats `--`, tiles open '
+          'to their own error states',
+  'busy':'diagnostics-busy chip; Fault codes tile opens 09, other tiles unaffected',
+  'gate':'N/A: launcher arms nothing; gates live in 10/11/12/13'})
+
+S['02-boost'] = (
+ 'Gauges, twin bank (native concept; shipped 260 right bank 0x12 only)', '02-boost.png (+ states/02-boost-loading|stale|day)',
+ '1440x540',
+ ['`f90logic.BankSample(address=0x13/0x12,t,boost_abs_kpa,ambient_kpa,'
+  'coolant_c)` per bank, never merged',
+  '`f90logic.BankBalanceMonitor(BalanceConfig(stale_s=3.0,'
+  'alert_enabled=False)).evaluate(right,left,now)` -> `BalanceReading.'
+  'status/headline_kpa` (lower bank)`/gauge_right_kpa/gauge_left_kpa/'
+  'delta_abs_kpa/delta_pct/weaker_bank/ambient_source/detail`',
+  'centre card fixed layout: delta + lower-bank headline, rpm/gear, '
+  'oil/coolant (08 keeps the same layout, tap-to-log in the low line); '
+  'rpm/gear/oil/coolant centre fields: GAP (no collector channel class yet; '
+  'DID scalings unverified, manifest s5.2)'],
+ {'centre card':'hold peak (tap = Press = long-press, same action)'},
+ 'Tick 100 ms, budget 3: left value, right value, delta rotate round-robin; '
+ 'arc + number are one model write each. Peak held locally, reset on page exit.',
+ {'loading':'states/02-boost-loading: both `--`, delta `--`, no headline invented',
+  'stale':'states/02-boost-stale: bank past `stale_s` -> `--` + NO ANSWER, '
+          'headline/delta unknown, never single-bank fallback',
+  'error':'both banks silent = stale layout both sides + detail text; '
+          'ambient missing both banks -> gauge unknown, abs delta still shown',
+  'busy':'lease busy -> values go stale on schedule, then `--`; no queueing',
+  'gate':'N/A: read-only gauge, nothing to arm'})
+
+S['03-fullscan'] = (
+ 'Full scan result, all 36 ECUs', '03-fullscan.png (+ states/03-fullscan-partial)',
+ '1440x540',
+ ['`registry.ECUS` order = grid order (ECU1..ECU36 in layout.py; KAFAS '
+  '0x5D is cell 19), `registry.BY_ADDR`, `registry.select(mode,group,'
+  'address,previous)`',
+  '`f90logic.ScanPlan.state/results/progress/summary()` -> `counts{ok,'
+  'faults,no-answer,refused}/not_asked/partial/incomplete/dme_no_answer/'
+  'lease_held`; `scan.ScanEngine.scan()`, `scan.ScanReport.by_status()`',
+  '`collector.SharedCollector.full_scan()` raises `collector.DiagnosticsBusy`'],
+ {'Rescan':'start new ScanPlan (read-only); refused -> 09'},
+ 'Static result screen: writes only on tick after scan state change. '
+ 'Cell tap opens 07 for that ECU (faulty cells first-class, clear cells '
+ 'show ident/status only).',
+ {'loading':'is 06-scan-progress while `ScanPlan.state==running`',
+  'stale':'previous result shown only with scan age; ECU1 is default focus (spatial), Rescan last/tap-direct',
+  'error':'states/03-fullscan-partial: partial labelled, no-answer amber, '
+          'not-asked dim, faults red; never presented complete',
+  'busy':'Rescan while lease held -> 09-diagnostics-busy, no queue',
+  'gate':'N/A park gate: read-only; foreground + lease are the only refusals '
+         '(shown as busy)'})
+for i in range(36):
+    S['03-fullscan'][4][f'ECU{i+1}'] = 'open 07-fault-detail for this ECU'
+
+S['04-livedata'] = (
+ 'Live Data, 6 values (native concept, no connector)', '04-livedata.png (+ states/04-livedata-stale)',
+ '1440x540',
+ ['`f90logic.BankSample.channels` + `BankSample.channel(name)` per bank; '
+  '`f90logic.channel_imbalance(right,left,name,now,stale_s=3.0)` for any '
+  'per-bank value (missing/stale either bank -> `(None,None)`)',
+  'Value scalings UNVERIFIED on S63 (manifest s5.2): emulator shows mock '
+  'values; car build shows raw + unverified label or blank until accepted'],
+ {'Oil':'open graph (parked detail)','Coolant':'open graph',
+  'Boost':'open graph','Oil pressure':'open graph',
+  'Intake air':'open graph','Gearbox':'open graph'},
+ 'Tick 100 ms budget 3, round-robin over 6 cards (each card value+bar = '
+ '1 write); bar full-scales labelled (oil/coolant/gearbox 150 C, boost 30 psi, '
+ 'oil pressure 8 bar, intake 80 C); mock values labelled mock.',
+ {'loading':'cards `--`, bars empty, until first sample per value',
+  'stale':'states/04-livedata-stale: past limit -> `--`, empty bar, '
+          '"no answer — not live"; other cards stay live',
+  'error':'all values stale = link-down header + all `--`',
+  'busy':'lease busy: values stale on schedule; no blanking burst',
+  'gate':'N/A: read-only; graph detail is parked-only interaction'})
+
+S['05-settings'] = (
+ 'Tools / accent (266 MTools face; native Settings face)', '05-settings.png', '1440x540',
+ ['Accent owner is MTools connector 266 (`installer.APPS`, manifest s5.6): '
+  'this screen is its face; no second accent writer may exist',
+  'AirPlay (271, personal-only GPL, full bundle only, explicit opt-in, never '
+  'shown Ready) + foreign NBT-AAD (via NBTApps) row is STATUS-ONLY, '
+  'detection-only, never installed/updated/removed/renumbered by MDeck, '
+  'no second AA path, no HUD/cluster sender: '
+  'not in layout targets, not in focus order, never toggles (checker asserts)',
+  'Cluster map value is Unknown until its source is proven, and is not '
+  'an AA sender (never G30 '
+  'by assertion); day/night palette has NO row in current geometry '
+  '(future manual row, see night/day spec)'],
+ {'Accent':'focus accent panel','M Dark':'preview swatch (white outline = selected, accent ring = focus)',
+  'Graphite':'preview swatch','Copper':'preview swatch',
+  'Apply':'apply accent everywhere via MTools (parked)',
+  'Cluster map':'open cluster-map setting','Diagnostics':'open 12-service'},
+ 'Static screen; preview is local only. Apply writes factory files from '
+ 'the tick, never from the tap handler; auto-revert rules in manifest s5.6.',
+ {'loading':'current accent read first; swatches disabled until read returns',
+  'stale':'accent changed elsewhere -> re-read on entry, preview resets',
+  'error':'apply/verify fail -> previous accent restored, plain-words error',
+  'busy':'MTools busy -> Apply inert with reason, no queue',
+  'gate':'Apply + any restart parked-only; while moving Apply disabled '
+         'with "park to enable", preview still works'})
+
+S['06-scan-progress'] = (
+ 'Scan in progress', '06-scan-progress.png', '1440x540',
+ ['`f90logic.ScanPlan.state==running`, `.progress` (asked,selected), '
+  '`.results`, `.lease_held`, `.dropped_late/dropped_duplicate/'
+  'dropped_unknown`; `ScanPlan.cancel()/step_aside()` -> partial',
+  '`scan.ScanEngine` per-ECU `scan_one()`; late replies dropped via '
+  '`ScanPlan.accept_reply(expected,reply,generation)`'],
+ {'Cancel':'cancel scan: partial labelled, lease released, back to 03'},
+ 'Progress writes on tick only, budget 3: count, current cell, fault cell. '
+ 'Faults appear in place while running (OwlDrive v2.29). BACK = Cancel.',
+ {'loading':'this screen is the loading state of 03',
+  'stale':'an ECU past its reply deadline is recorded no-answer and the '
+          'scan moves on; progress never freezes on one cell',
+  'error':'step-aside/cancel -> states/03-fullscan-partial',
+  'busy':'holds the 42861 lease whole scan, labelled; other apps get 09',
+  'gate':'N/A: Cancel/BACK always allowed, never gated'})
+
+S['07-fault-detail'] = (
+ 'Fault detail, one ECU', '07-fault-detail.png', '1440x540',
+ ['`f90logic.fault_details(address,dtcs)` -> `FaultDetail(address,code,'
+  'status_byte,description=None)`; `.status_names` via `decode_status()`, '
+  '`.render()`; descriptions user-import only, never bundled',
+  'Module list from `ScanPlan.results` faulty-first; ident '
+  'F187/F18C/F101/F197 on detail (manifest s5.4), VIN masked/local only'],
+ {'BDC':'show BDC faults','Head Unit':'show HU faults',
+  '34 others':'show remaining ECUs','Save snapshot':'save snapshot (268)'},
+ 'Static snapshot screen; re-read only on explicit row open, tick-written. '
+ 'Snapshot age always visible (rendered example: 2 min). Save snapshot '
+ 'disabled whenever snapshot is not current (state variants).',
+ {'loading':'detail read in progress: code area `--`, rows still focusable',
+  'stale':'snapshot older than session -> age label + re-read offered; '
+          'stale snapshot cannot feed ClearFlow',
+  'error':'ECU no-answer on detail re-read: named, previous codes kept '
+          'labelled old, never shown as current',
+  'busy':'lease busy: save/re-read wait state, no queue-jumping',
+  'gate':'clear lives in 12 Service via ClearFlow + confirm/Park witness '
+         '(Phase 9 w01/w02 mock-tested, not car-proven)'})
+
+S['08-boost-warning'] = (
+ 'Boost imbalance warning', '08-boost-warning.png', '1440x540',
+ ['Same bindings as 02; warning only when `BalanceReading.status=='
+  '"warning"`, which requires `BalanceConfig.alert_enabled=True` with a '
+  'the maintainer-approved threshold from baseline logs (manifest s5.1). Shipped '
+  'default `alert_enabled=False` -> status `alert-disabled`, delta is '
+  'information only. This mock is the future enabled state.',
+  'Hysteresis/debounce: `BalanceConfig.warn_on/off_pct`, `warn_on/off_'
+  'abs_kpa`, `debounce_on/off`; re-evaluating same samples never advances '
+  'counters (`BankBalanceMonitor._last_key`)'],
+ {'centre card':'log event (tap = Press = long-press)'},
+ 'Same tick/budget as 02. Amber = caution only; red stays fault-only. '
+ 'Warning entry/exit is one tick write, never a flash.',
+ {'loading':'as 02 loading; no warning can exist without both banks',
+  'stale':'as 02 stale; status unknown outranks warning, warning not '
+          'silently cleared by data loss',
+  'error':'as 02 error',
+  'busy':'as 02 busy',
+  'gate':'N/A: read-only; alert enable is a parked settings decision'})
+
+S['09-diagnostics-busy'] = (
+ 'Diagnostics busy', '09-diagnostics-busy.png', '1440x540',
+ ['`collector.DiagnosticsBusy` from `SharedCollector.full_scan()` '
+  '(lease held / NBT-AAD active / not foreground / nested scan); '
+  '`lease.GatewayLease.acquire()` False = busy, waiter nudged once; '
+  'constants `lease.LEASE_MS=500, MIN_LEASE_MS=140, YIELD_MS=165, '
+  'RETRY_MS=300`, port 42861'],
+ {'Retry later':'re-check lease on tick; start when free','Back':'return home'},
+ 'Retry later re-checks on tick (no handler writes, no queue). No progress '
+ 'spinner: plain words + who holds the link if known.',
+ {'loading':'N/A: this is the waiting state itself',
+  'stale':'N/A: no values shown',
+  'error':'lease never frees -> stays here with Back; never fights holder',
+  'busy':'this screen is the busy state',
+  'gate':'N/A: nothing armed'})
+
+S['10-launch'] = (
+ 'Launch timer setup', '10-launch.png (+ states/10-launch-gate-moving)',
+ '1440x540',
+ ['Gate: `f90logic.VehicleGate(t,park,speed_kmh,ignition_on,engine_on).'
+  'parked_speed0(now,max_age_s)`; unknown/stale witness = fail closed',
+  'Timer/records logic: GAP (no LaunchTimer class in framework yet; '
+  'MLaunch/LaunchDeck behaviour is the port source, manifest s3/263)'],
+ {'0-100 km/h':'select mode (km/h sets, manifest s3/263 + user guide)',
+  '100-200 km/h':'select mode',
+  'Arm timer':'arm (parked only)','Reset':'clear session only; clearing best is a separate confirm naming the best (no element yet: GAP)','Back':'return home'},
+ 'Setup screen static; armed run updates on tick budget 3. Mode chips '
+ 'selectable parked or moving; Arm is the only gated element. Default focus is the selected mode chip, never Arm (C11-02).',
+ {'loading':'gate witnesses unknown -> Arm disabled "checking…"',
+  'stale':'witness past max age -> Arm disabled, reason shown',
+  'error':'speed source lost -> timer unavailable, best kept',
+  'busy':'lease busy -> Arm disabled with busy reason, no queue',
+  'gate':'states/10-launch-gate-moving: Arm visible-disabled "park to '
+         'enable", focus default moves to Back; tap on Arm explains, '
+         'never arms'})
+
+S['11-strobe'] = (
+ 'MStrobe, gate blocked (rendered state; entry is 265 My Vehicle app, '
+ 'not a launcher tile; ready/running layouts Phase 9 emulator w03/w04: '
+ 'pattern chips + Start, big STOP, mock-tested not car-proven)', '11-strobe.png', '1440x540',
+ ['`f90logic.StrobeGate(gate_max_age_s=2.0,step_timeout_s=5.0,'
+  'max_run_s=120.0).state` idle|running|handing-back|stopped; `.held/'
+  'timed/flm_active/pending_handback/awaiting_handback/zero_held/log`; '
+  '`start(gate,now)/stop(now)/tick(now)/step_aside(now)`; STOP always '
+  'hands back, never gated, never auto-resume',
+  'FLM01 whole-side only (`flm_whole_side`); per-channel refused until '
+  'mapping session; BDC virtual outputs 0x0D/0x0E never emitted'],
+ {'Back':'return home (STOP first if running)','Start':'disabled in rendered gate state: park to enable; ready state states/11-strobe-ready'},
+ 'Gate witnesses re-checked before start and every step; screen writes '
+ 'on tick. Pattern preview is visual only, screen itself never flashes.',
+ {'loading':'gate witnesses unknown -> Start disabled "checking…"',
+  'stale':'witness older than 2 s -> blocked, reason shown',
+  'error':'refusal (NRC) reported honestly, output never shown ON; '
+          'hand-back pending -> start refused until zero_held',
+  'busy':'session/lease busy -> Start disabled with reason',
+  'gate':'rendered: Gear D -> Start visible-disabled, focus on Back; '
+         'tap on Start explains "park to enable"'})
+S['11-strobe'][4]['Start'] = 'disabled in rendered gate state: explains, never starts'
+
+S['12-service'] = (
+ 'Service (file 12-service-tools.png)', '12-service-tools.png (+ states/12-service-busy)', '1440x540',
+ ['Clear: `f90logic.ClearFlow(allowed_ecus=(0x12,0x13),snapshot_max_age'
+  '_s=120,confirm_max_age_s=60,gate_max_age_s=5).state` idle|snapshot|'
+  'awaiting-confirm|awaiting-reread|verified|still-present|reread-'
+  'unknown|refused; `.audit` log; per-ECU only, single-send, mandatory '
+  're-read (`record_snapshot/request_clear/confirm/clear_reply/'
+  'record_reread`)',
+  'Save/pull: connector 268; service reset is a real write flow '
+  '(Phase 9 w09/w10: confirm + Park/speed witness, mock-tested)'],
+ {'Save diagnostics':'save snapshot','Pull logs':'pull diagnostics',
+  'Service reset':'confirm prompt + Park witness, then write (w09/w10)',
+  'Clear faults':'confirm prompt + Park witness, then clear + rescan (w01/w02), never default'},
+ 'One job at a time; progress on tick. Destructive rows never default '
+ 'focus, never one tap: snapshot -> request -> confirm naming codes.',
+ {'loading':'job/status read on entry; rows inert until known',
+  'stale':'fault snapshot past 120 s -> clear refused "snapshot stale; '
+          're-read" (ClearFlow), shown plainly',
+  'error':'job fail / clear refused / re-read unknown: outcome named, '
+          'never claimed cleared without re-read',
+  'busy':'states/12-service-busy: active row progress, other rows inert, '
+         'BACK waits for the job then leaves',
+  'gate':'reset/clear parked + speed-0 + ignition-on + engine-off '
+         '(ClearFlow._clear_gate); moving -> disabled with reason'})
+
+S['13-updates'] = (
+ 'Updates (273 reserved, not installed in v1: no entry point, '
+ 'future-state mock; Check now refuses honestly until signed design)', '13-updates.png', '1440x540',
+ ['Connector 273 reserved, ships only with signed design (manifest s2); '
+  '`installer.ACCEPTED_TRAINS` for train display; foreign NBT-AAD row '
+  'detection/status-only via NBTApps, never a toggle, never updated by MDeck',
+  'Update check/install logic: GAP (no unsigned USB update path in v1)'],
+ {'Check now':'check for update (parked)','Back':'return home'},
+ 'Static; check progress on tick if ever enabled. Nothing installs '
+ 'while driving, ever.',
+ {'loading':'bundle version read on entry (packaging version, '
+          'current bundle 7.0.0-rc1; never an invented 1.0/Stable)',
+  'stale':'no check in v1: last check renders never; a future check '
+          'must carry its age, never shown as current when old',
+  'error':'check fail -> rollback kept, current version named',
+  'busy':'check running -> Check now inert, Back allowed',
+  'gate':'check/install parked-only; moving -> disabled "park to enable"'})
+
+INST_BIND = ['`installer.inventory_from_dir()/inventory_from_json()`, '
+             '`installer.parse_manifest()/classify()`, '
+             '`installer.build_plan(inventory,train,selection='
+             'DEFAULT_SELECTION)` -> `installer.Plan(train,add,retire,'
+             'keep,not_touch,warnings,backup_dir,rollback)` or '
+             '`installer.Refusal`; `installer.APPS/DEFAULT_SELECTION/'
+             'COLLISIONS/ACCEPTED_TRAINS/FOREIGN_HINTS`']
+S['14-installer-inventory'] = (
+ 'Installer: check the car first (concept wizard)', '14-installer-inventory.png '
+ '(+ states/14-installer-nocar)', '1280x800', INST_BIND,
+ {'Close':'close, nothing changed','Check again':'re-inventory',
+  'Review changes':'go to dry run 15'},
+ 'Desktop: no freeze rule; still one job at a time, progress labelled. '
+ 'Inventory is read-only.',
+ {'loading':'checking state: rows `--`, Review disabled until inventory done',
+  'stale':'inventory older than this session -> Check again required',
+  'error':'states/14-installer-nocar: no head unit, checks listed, '
+          'retry primary, nothing changed',
+  'busy':'install lock held (`installer._acquire_lock` Refusal) -> named, '
+         'manual clear only',
+  'gate':'unknown train -> 20-installer-gate, fail closed'})
+S['15-installer-dryrun'] = (
+ 'Installer: dry run', '15-installer-dryrun.png', '1280x800',
+ INST_BIND + ['Table = `Plan.add` (11 apps 260-270 default) + 271 '
+              '271 AirPlay personal-only GPL / 272 Tune personal-only pick 1 of 3 / '
+              '273 Updates absent / 274 M Apps optional alternative (never '
+              'with 260-263/265), extras 105 personal-only + 112/118 writes; '
+              '`Plan.not_touch` = NBT-AAD/foreign (264 HealthOwlFS is in the default set)'],
+ {'Back':'back to 14','Print plan':'concept: CLI prints diff, no printer (Plan.render() text)',
+  'Make backup':'go to 16'},
+ 'Dry run writes nothing. Plan rebuilt if inventory changes.',
+ {'loading':'plan building: table placeholder, Make backup disabled',
+  'stale':'inventory changed since 14 -> plan invalid, recheck forced',
+  'error':'connector clash / unknown app -> Refusal named, no plan',
+  'busy':'lock held -> named refusal',
+  'gate':'272 Tune personal-only pick exactly 1; 271/105 personal-only '
+         'need --allow-personal-only; selection is via CLI flags, not '
+         'checkbox targets in this mock (rows are display only)'})
+S['16-installer-backup'] = (
+ 'Installer: backup first', '16-installer-backup.png', '1280x800',
+ INST_BIND + ['`installer.snapshot_tree()`, backup outside Plugins/, '
+              'size measured on copy (never invented)'],
+ {'Back':'back to 15','Change folder':'concept: PC folder you pick manually',
+  'Start install':'concept: manual SSH copy, no start button; CLI has no backup check'},
+ 'Copy progress determinate; verify before Start install enables.',
+ {'loading':'measuring/copying progress',
+  'stale':'backup from earlier session -> re-verify before install',
+  'error':'copy/verify fail -> Start disabled, reason + retry',
+  'busy':'copying: Back/Change folder inert',
+  'gate':'park/head-unit/do-not-unplug shown as text, not checkbox '
+         'targets; rendered base state is pre-verification: Start '
+         'visible-disabled (locked until backup verified), Back default; '
+         'Start enables only in the backup-verified state, still not default'})
+S['17-installer-progress'] = (
+ 'Installer: installing', '17-installer-progress.png '
+ '(+ states/17-installer-error)', '1280x800',
+ INST_BIND + ['`installer.build_staging_tree()/verify_staging_tree()/'
+              'publish_staging_local()`, journal `.mdeck-transaction.json`, '
+              'lock `.mdeck-install.lock`, `recover_transaction()`'],
+ {'Cancel safely':'finish current file, then stop safely',
+  'Back (locked)':'disabled while writing: explains, never leaves'},
+ 'Step list + percent from journal state; Back locked while writing '
+ '(declared focus exception: Cancel safely is the escape).',
+ {'loading':'current step named; percent is example state in mock',
+  'stale':'no journal progress past watchdog -> stopped-safely error, '
+          'never a frozen percent',
+  'error':'states/17-installer-error: verify fail -> rolled back, backup '
+          'kept, Close focused, Restore/Try again offered',
+  'busy':'this screen is the busy state; one transaction only',
+  'gate':'Cancel safely only; no force-quit path offered'})
+S['18-installer-verify'] = (
+ 'Installer: copy verified, not car-proven', '18-installer-verify.png', '1280x800',
+ INST_BIND + ['`installer.verify_staging_tree()` + per-app answer check; '
+              'backup kept for `rollback_published()`'],
+ {'Restore backup':'go to 19 (manual SSH restore)','Copy summary':'concept: no GUI, note hashes yourself',
+  'Done':'close installer'},
+ 'Static result; verify age shown if revisited.',
+ {'loading':'verifying state before pass/fail is claimed',
+  'stale':'old verify result labelled with time',
+  'error':'verify fail -> error state (17 error layout), restore offered',
+  'busy':'verifying: Done inert',
+  'gate':'restore is confirm-first via 19'})
+S['19-installer-rollback'] = (
+ 'Installer: put it back?', '19-installer-rollback.png', '1280x800',
+ INST_BIND + ['`installer.rollback_local()/rollback_published()`; '
+              'foreign/NBT-AAD never in backup, never touched'],
+ {'Keep MDeck':'close, no restore (default focus)',
+  'Restore backup':'manual SSH restore, no confirm screen'},
+ 'Confirm-first: this screen changes nothing. Destructive path is '
+ 'never default focus.',
+ {'loading':'backup contents read before Restore enables',
+  'stale':'backup age shown; old backup still restorable, labelled',
+  'error':'restore fail -> journal recovery state named, backup kept',
+  'busy':'restoring progress (17 layout), Cancel safely rules',
+  'gate':'explicit confirm naming what returns; park/head-unit-on shown'})
+S['20-installer-gate'] = (
+ 'Installer: fail-closed train gate', '20-installer-gate.png', '1280x800',
+ INST_BIND + ['`installer.ACCEPTED_TRAINS` = W20204I / V20153I pair; '
+              'found string in mock is labelled EXAMPLE'],
+ {'Copy details':'concept: no GUI, note it yourself','Close':'close installer'},
+ 'Static refusal; nothing changed, current apps keep working.',
+ {'loading':'version read in progress (14 checking state)',
+  'stale':'N/A: found train is a static read; Check again re-reads it',
+  'error':'copy-details fail -> plain error, gate result unchanged',
+  'busy':'N/A: no job running, nothing was started',
+  'gate':'this screen is the gate-blocked state; no rename-to-force path'})
+
+OB_BIND = ['First-run guide state is local UI state (GAP: no framework '
+           'onboarding class); car facts from installer inventory + '
+           '`registry.ECUS` (36, KAFAS 0x5D)']
+S['21-onboard-welcome'] = (
+ 'First run: welcome', '21-onboard-welcome.png', '1440x540', OB_BIND,
+ {'Skip guide':'exit guide to Gauges (260)','Start':'go to 22'},
+ 'Static; hero car is display-only. BACK exits guide (never a trap).',
+ {'loading':'car identity `--` until inventory known; Start still works',
+  'stale':'install-time facts labelled; guide never blocks on freshness',
+  'error':'car not identified -> generic guide, scan step explains',
+  'busy':'N/A: no job running',
+  'gate':'N/A here; scan step (23) carries the park/lease gate'})
+S['22-onboard-touch'] = (
+ 'First run: tap or turn', '22-onboard-touch.png', '1440x540', OB_BIND +
+ ['`input.KeyRow.tap/rotate/press` one shared focus; '
+  '`input.classify_swipe` thresholds SWIPE_MIN_PX=80, axis ratio 2.0'],
+ {'Tap demo':'demo: ring follows finger','Back':'back to 21',
+  'Next':'go to 23'},
+ 'Demo tile reacts on tick; both inputs named in footer.',
+ {'loading':'N/A: static demo, no car data',
+  'stale':'N/A: nothing to go stale',
+  'error':'tap demo unresponsive -> controller path still completes guide; '
+          'touch failure is a finding, not a dead end',
+  'busy':'N/A: no job running',
+  'gate':'N/A: nothing armed'})
+S['23-onboard-scan'] = (
+ 'First run: first scan', '23-onboard-scan.png', '1440x540', OB_BIND +
+ ['`collector.SharedCollector.full_scan()` / `DiagnosticsBusy`; '
+  '`ScanPlan` full-36 read-only'],
+ {'Later':'skip scan, go to 24','Run first scan':'run scan -> 06 -> 03'},
+ 'Gateway state checked on entry, tick-written. No scan-duration claim.',
+ {'loading':'gateway check on entry: Run disabled until known free/busy',
+  'stale':'gateway state re-checked on entry, never cached across steps',
+  'error':'scan partial/no-answer -> 03 partial layout, guide continues',
+  'busy':'gateway busy -> states/23-onboard-scan-busy, Run disabled, Later default',
+  'gate':'parked + foreground + lease; moving/busy -> Run disabled '
+         'with reason, Later focused'})
+S['24-onboard-accent'] = (
+ 'First run: accent', '24-onboard-accent.png', '1440x540', OB_BIND +
+ ['MTools 266 sole accent owner (as 05)'],
+ {'M Dark':'preview','Graphite':'preview','Copper':'preview',
+  'Back':'back to 23','Use accent':'apply + go to 25'},
+ 'Preview local; apply from tick. White inner outline + SELECTED tag = selected, blue ring = focus, blue spine = primary, no HU fill (starts on M Dark, selected and focused; Use accent is primary but not default focus).',
+ {'loading':'current accent read first',
+  'stale':'accent changed elsewhere -> re-read, preview resets, Use '
+          'accent disabled until re-read lands',
+  'error':'apply fail -> previous accent kept, plain error',
+  'busy':'MTools busy -> Use accent inert with reason',
+  'gate':'apply parked-only; preview always allowed'})
+S['25-onboard-done'] = (
+ 'First run: done', '25-onboard-done.png', '1440x540', OB_BIND,
+ {'Accent again':'back to 24','Open Gauges':'open Gauges (260)'},
+ 'Static summary (example). No Updates app promised (273 absent); rollback kept.',
+ {'loading':'summary facts `--` until known',
+  'stale':'N/A: static summary of install-time facts, labelled as such',
+  'error':'Gauges entry missing -> installer verify guidance, not a '
+          'dead button',
+  'busy':'N/A: no job running',
+  'gate':'N/A: nothing armed'})
+
+ORDER = [f'{i:02d}' for i in range(1, 26)]
+KEYS = sorted(S, key=lambda k: int(k[:2]))
+assert len(KEYS) == 25, KEYS
+assert set(KEYS) == set(FOCUS), (set(KEYS) ^ set(FOCUS))
+for _k in KEYS:  # Phase 11: element names must match layout exactly
+    assert set(S[_k][4]) == set(FOCUS[_k]['order']) | set(
+        FOCUS[_k]['disabled']), (_k, sorted(set(S[_k][4]) ^
+        (set(FOCUS[_k]['order']) | set(FOCUS[_k]['disabled']))))
+# State matrix cannot drift from checker data: N/A cells in the spec
+# text must be exactly layout.STATE_FOCUS N/A cells (125 = 99 focus
+# + 6 redirect + 20 N/A, census enforced by check_ui.py).
+for k in KEYS:
+    for x in STATES:
+        assert S[k][6][x].startswith('N/A') == \
+            (STATE_FOCUS[k][x]['kind'] == 'na'), (k, x)
+
+def focus_line(k):
+    f = FOCUS[k]
+    order = ' → '.join(f['order']) if len(f['order']) <= 8 else \
+        ' → '.join(f['order'][:4]) + f" → … ({len(f['order'])} total, " \
+        'registry order) → ' + f['order'][-1]
+    dis = '; '.join(f"{n} disabled ({r})" for n, r in f['disabled'].items())
+    return (f"Focus order (rotate, clamped, no wrap): {order}. "
+            f"Default: **{f['default']}**. BACK → {f['back']}."
+            + (f" {dis}." if dis else ''))
+
+out = []
+out.append('''# MDeck Suite — emulator-ready screen specs (Phase 5, Team 2 UI)
+
+25 screens: 13 HU (1440x540) + 7 installer (1280x800) + 5 first-run
+(1440x540). Renders in `design/*.png`, extra states in `design/states/`.
+Geometry/targets: `src/layout.py`; mechanical checks: `src/check_ui.py`
+(HU touch 18/18, installer 7/7, dims 26/26 incl. hero-car, night contrast 36/36,
+focus 25/25, state focus 99/99 (+6 redirect, 20 N/A = 125 cells),
+day contrast 36/36, state dims 38/38, hero band PASS, grid PASS, focus-pixel 50/50, font-floor PASS, terminology/gallery PASS, self-test PASS).
+Framework GAP contracts: `BINDING-CONTRACTS.md`; emulator script:
+`EMULATOR-WALKTHROUGH.md` (generated from `layout.FOCUS`, 106 taps).
+Focus orders below are generated from `layout.FOCUS`, the same data the
+checker validates — spec and checker cannot drift.
+
+Car: 1440x540 touch + controller, both first-class, one shared focus.
+AirPlay is status-only; NBT-AAD foreign (Android Auto via NBTApps)
+is **detection-only/status-only everywhere, never installed/updated/
+removed/renumbered by MDeck, no second AA path, no HUD/cluster
+sender**, never a toggle, never focusable, never tappable.
+No BMW logos/photos/data;
+hero car is an original stylized drawing (see `hero-judgement/`).
+
+## Global rules (every screen)
+
+- **Freeze rule (upstream, adopted verbatim):** only a timer tick writes
+  to the screen, a few writes per tick, never from a button/page/focus
+  handler. Handlers set pending flags/state only. Tick 100 ms, budget
+  **3 writes/tick whole app**, unchanged values never re-sent (cache),
+  round-robin so no value starves, next tick scheduled **after** this
+  tick's writes. Settle 1500 ms after a page change before first write;
+  quiet 400 ms after a press. No writes while unfocused/backgrounded;
+  foreground app only polls. (CalgonDD `MBOOST_REDESIGN_GUIDE.md`:9-11,
+  206-236, 310-316, 343-376; settle/quiet constants in CalgonDD
+  `docs/superpowers/plans/2026-12-09-bm3-mgflasher.md`:21.)
+- **Stale rule:** past a value's stale limit show `--`, never freeze the
+  last number as live (CalgonDD guide:376). Limits: boost/bank 3 s
+  (`BalanceConfig.stale_s`), strobe gate witness 2 s
+  (`StrobeGate.gate_max_age_s`), clear gate 5 s / snapshot 120 s /
+  confirm 60 s (`ClearFlow`). Peak marks dim when not live (OwlDrive
+  v2.18). Keep last values only where labelled with age (scan results).
+- **Input model (`framework/mdeck/input.py`):** one focus index, one
+  dispatch. Tap = focus + activate (ring follows finger); rotate moves
+  focus, **clamped at both ends, no wrap** (`KeyRow.rotate`); Press =
+  tap equivalent; BACK = one level / cancel, never destructive, never a
+  dead end. Long-press is never the only path. Swipe is unverified
+  through invisible buttons: every swipe action has a tap equivalent
+  (Prev/Next keys or tap the row); swipe classification thresholds
+  `SWIPE_MIN_PX=80`, `SWIPE_AXIS_RATIO=2.0`, dead zones x<180 / x>1140.
+  Design zone x180..1140 (inferred from frame occlusion x<180 and
+  dead emulator taps >~x1140; NOT proven touch), targets ≥76x76,
+  primaries ≥88 tall (HU); installer ≥64, primary ≥72. Proven key
+  row x316..1124 only (one fixed 36px row); 49/92 HU targets extend
+  outside it, distributed over the whole screen, not key-row slots.
+  Key-row height conflict (36 px proven vs ≥76 px mock targets) and
+  touch beyond the key row remain car/emulator-verify UNVERIFIED.
+- **Focus/primary/selected (C11-03, Phase 12 R-CD-1):** blue outer
+  ring = focus on every target. HU primary (01-13/21-25) = dark tile
+  + blue left spine, NO blue fill: upstream DescFile buttons carry no
+  fill/colour/primary attribute (blank image 58261 over dark pak
+  tiles; 1,034 buttons audited) and MTools accent recolours knob-ring
+  / Active-frame outlines only, so a filled HU primary would claim a
+  render the shipped route does not produce. Installer blue fill =
+  primary is PC-wizard-only language (14-20; exceptions: 16 Start
+  locked, 17 Stop escape, 19 Restore destructive -- all dark).
+  White inner outline (dark in day) + SELECTED tag = selected value.
+  A focused installer filled primary also carries a white inner
+  outline; focused HU primary carries the blue ring like any target.
+  Consequential actions (Arm, Run first scan, Start install, Make
+  backup, writes) are never default focus (`layout.NEVER_DEFAULT`).
+  Rotate order is spatial reading order on every screen (row bands,
+  then x; checker-enforced). Default-last only primary-right
+  dialogs 21 Start / 22 Next / 25 Open Gauges (reverse detent
+  reaches the secondary) and installer desktop screens (Tab wraps;
+  clamped HU rotate does not apply to a PC wizard).
+- **Semantic colour:** green = clear only inside a headline-labelled
+  example result (mock rails/headlines/buttons are amber/example,
+  never live-green), red = fault, amber =
+  caution/gate/example, blue = accent/focus/primary only (OwlDrive v2.34: meaning
+  colours withdrawn from decoration; tri-stripe/M Dark red is the one
+  declared signature exception). One boost definition everywhere
+  (OwlDrive v2.31): per-bank gauge = abs − ambient, headline = lower bank.
+- **Gates fail closed:** unknown/stale witness = blocked, reason shown,
+  element visible-disabled (never hidden), tap explains. Destructive/
+  clear never default focus, never one tap, confirm names the exact
+  target/codes. Busy = plain words + try again, **no queueing**
+  (gateway lease 127.0.0.1:42861).
+- **Step-aside:** reverse/PDC/call/other screen stops scan (partial
+  labelled, lease released) and STOPs strobe (hand-back, never
+  auto-resume).
+
+## Motion / transition spec
+
+Simple and modern means almost no motion — the freeze rule forbids
+per-frame screen writes, so animation is budgeted like data:
+
+- Page change: instant swap after the 1500 ms settle; no slide/fade
+  (a fade is a burst of writes). First draw is staged over ticks within
+  budget, never a refresh-all burst (CalgonDD guide:353-354; MShift
+  guide:130,221 first-draw freeze).
+- Focus move: ring moves in one tick write. No focus animation.
+- Value change: number + arc/bar in one write; hysteresis on step
+  boundaries so a wobbling value does not write every tick (CalgonDD
+  guide:286-287). No needle sweep animation.
+- Progress: determinate bar/count stepping on tick; no spinner (a
+  spinner is writes with no information). Busy screens say who/what.
+- Warning entry/exit: one write, amber centre; **no full-screen flash**
+  (shift-flash is an unproven freeze trigger, CalgonDD MSHIFT guide:199).
+  Strobe patterns flash car lamps, never the screen.
+- **Reduced motion:** the above already is the reduced-motion design.
+  A reduced-motion setting additionally disables: peak-hold pulse (if
+  any), preview transitions in Tools/onboarding, and any future
+  decorative transition — with zero loss of information. Emulator
+  toggle must produce identical state outcomes, only fewer writes.
+- Motion budget proof for emulator: count writes/tick in every
+  transition; any tick >3 writes or any handler-originated write fails.
+
+## Night / day brightness spec
+
+- **Night (default, shipped palette):** bg `#070A0F`, panel `#111721`,
+  panel-focus `#17202D`, text `#F4F7FB`, muted `#A7B4C6`, dim
+  `#8C9BAF`, accent `#3FA9F5`, ok `#35D99A`, fault `#FF7887`, warn
+  `#FFB224`. Contrast 36/36 pairings pass (min 5.79:1 dim on
+  panel-focus) -- palette-pair arithmetic, NOT rendered-legibility
+  proof (C12-05): font floor 14px, decision points >=15px (footers,
+  rails, button subs, status-only lines, cell sublabels, installer
+  optional/risk + bundle rail), disabled labels muted with amber
+  reason; glare/arm-length legibility UNVERIFIED, day switch TBD.
+  No full-white fields; largest bright area is a gauge
+  number. MDeck sets **no brightness of its own**: it follows iDrive
+  display brightness, so night dimming stays the car's decision.
+- **Day (glare palette, spec-ready):** bg `#E9EEF4`, panel `#FFFFFF`,
+  panel-focus `#DBE8F6`, text `#0D1624`, muted `#344458`, dim
+  `#46566A`, accent `#005EB8`, ok `#007448`, fault `#B21034`, warn
+  `#8A3E00`, fault-fill `#FCE4E9`, warn-fill `#FCF0D6`. Same semantic
+  roles, darker meaning colours for light backgrounds. Contrast
+  re-checked mechanically: **day 36/36 pass, min 5.10:1** (day primary sub on accent); (ok on
+  panel-focus); installer primary button inverts to white label on
+  accent (6.38:1) — white-on-accent is day-installer-only, night
+  installer primary keeps dark label (7.75:1); HU primary label is
+  text-on-panel2 in both palettes (no fill to invert). Renders: all 25 screens in day palette,
+  `states/*-day.png` (01/02 hand-built, 03-25 palette-swap with
+  identical geometry/text/focus), footer/tag "Day concept · switch
+  trigger TBD" appended to the night truth footer, clock 10:43 ex. Hero asset is opaque inside its
+  silhouette on both palettes: overlay details are alpha-composited
+  over the paint in `src/hero.py` (cycle-1 direct draws punched the
+  body alpha down and the white day panel showed through as a
+  two-tone band; fixed cycle 2, checker samples the day door band
+  against night as a regression).
+- **Switch source UNVERIFIED:** no proven day/night signal on W20204I
+  in upstream sources checked. Until verified: night palette always
+  (safe default), day palette behind a manual Tools choice (future
+  row, not in current geometry). If a signal is proven, switching is a
+  whole-palette swap on a tick after settle, never per-element, and
+  never mid-write/mid-scan. Accent (MTools) and palette (day/night)
+  are separate axes: MTools owns accent colour in both modes.
+- Installer day renders exist for palette parity (same tag, example
+  values); the shipped installer is the PC CLI, not this wizard.
+
+## State matrix (all 25 screens x 5 states)
+
+● = behaviour spec'd below (rendered where a states/ PNG exists);
+N/A = truly impossible, reason in per-screen section.
+''')
+
+hdr = '| Screen | Loading | Stale | Error | Busy | Gate-blocked |'
+out.append(hdr)
+out.append('|---|---|---|---|---|---|')
+for k in KEYS:
+    st = S[k][6]
+    cells = ['N/A' if st[x].startswith('N/A') else '●'
+             for x in ('loading', 'stale', 'error', 'busy', 'gate')]
+    out.append(f"| {k} | " + ' | '.join(cells) + ' |')
+
+out.append('''
+## Per-screen specs
+
+Element actions: Tap and Press are always the same action (tap also
+moves the ring). Rotate moves focus in the stated order. Swipe, where
+listed in DESIGN.md, is an alias for the tap equivalent, never required.
+''')
+
+for k in KEYS:
+    title, png, size, bindings, actions, refresh, states = S[k]
+    out.append(f"### {k} — {title}\n")
+    out.append(f"Render: `{png}` · {size}. {focus_line(k)}\n")
+    out.append('Bindings:')
+    for b in bindings:
+        out.append(f'- {b}')
+    out.append('\nElements (tap = Press):')
+    f = FOCUS[k]
+    for el in f['order'] + list(f['disabled']):
+        out.append(f"- **{el}**: {actions.get(el, 'activate')}")
+    out.append(f"\nRefresh/tick: {refresh}\n")
+    out.append('States:')
+    for name in ('loading', 'stale', 'error', 'busy', 'gate'):
+        out.append(f"- {name}: {states[name]}")
+    out.append('')
+
+out.append('''## Focus-order maps (summary, mechanically checked)
+
+`check_ui.py` validates for all 25 screens: spatial reading order
+(row bands, then x), focus order = spatial minus disabled, touch
+targets exactly once (completeness + touch parity),
+default focusable, rotate ±1 reaches every element (no traps), BACK
+destination declared and not self-looping, status-only rows never
+targets. Negative self-tests cover missing/duplicate/default-disabled/
+no-BACK/disabled-without-reason/status-only-target. Result: **focus
+25/25 PASS**. Per-screen orders are in each section above (generated
+from `layout.FOCUS`). Declared exceptions: 11-strobe Start disabled in
+gate state (focus = Back); 17-installer-progress Back locked while
+writing (Cancel safely is the escape, sole focusable; its error layout
+escapes via Close).
+
+State-variant focus is mechanically checked for all 25 x 5 = 125
+cells (`layout.STATE_FOCUS`): **99 focus variants** (order = spatial
+minus variant-disabled, default focusable, rotate reachability, BACK,
+disabled reasons, destructive rows never default), **6 redirects**
+(03 loading -> 06, 06 error -> 03 partial, 14 gate -> 20, 17 stale ->
+17 error, 18 error -> 17 error, 19 busy -> 17 busy), **20 N/A** with
+reasons. Two state renders relabel buttons (14-nocar, 17-error); their
+element sets are whitelisted in the checker so an element cannot
+silently vanish. Defaults: 10-launch base -> selected mode chip, any non-ready state ->
+Back; 15-installer-dryrun -> Print plan; 16-installer-backup -> Back
+(Start locked until backup verified); 23-onboard-scan -> Later;
+13-updates -> Back; 24-onboard-accent -> M Dark (loading -> Back);
+03-fullscan -> ECU1 (spatial, Rescan last); 07-fault-detail -> BDC
+(Save snapshot last; disabled when snapshot not current). Full per-cell
+table is checker output; emulator sequence is
+`EMULATOR-WALKTHROUGH.md`.
+
+## Triple-check vs upstream (changelogs/screens, citations)
+
+1. **Self:** checker exact counts above; 38 state renders (25 day + 13 state), changed screens viewed full-size
+   (contact sheets), day icons + installer-error rail footer fixed and
+   re-viewed; focus/day/state checks added with negative self-tests.
+2. **Upstream:** freeze/tick/budget/settle/stale-`--` from CalgonDD
+   MBOOST/MSHIFT redesign guides (cited inline; CalgonDD has no
+   CHANGELOG, guides are its record). Touch key row fixed place/width +
+   tap=key from OwlDrive CHANGELOG v2.23; faults listed while scanning
+   v2.29; late-reply dropping v2.28; peak dim when not live v2.18;
+   foreground-only reading v2.17; one boost definition v2.31; semantic
+   colour withdrawal v2.34; action-ID collisions v2.32 (focus/action
+   registry). iDriveDeck: caption shortening v0.7.5-rc8, five panel
+   sizes v0.7.18 (these specs are the 1440x540 stage only), appearance
+   palettes v0.7.20 (rejected as second accent owner; MTools sole
+   owner), W20204I profile v0.7.5-rc1. Screens cross-checked against
+   DESIGN.md upstream section (MLaunch/MBoost, BoostDeck, Sport/Health
+   Owl screenshots).
+3. **Adversarial:** every screen forced through loading/stale/error/
+   busy/gate (matrix; N/A only with reason); disabled elements must
+   explain on tap; stale never freezes a number; partial never reads
+   complete; warning cannot exist with alert disabled; status-only
+   rows mechanically barred from targets/focus.
+
+## Unverified / gaps (not claimed)
+
+- On-car/emulator: touch beyond OwlDrive key row, 36 px vs ≥76 px key
+  height, swipe, renderer fidelity, font substitution, glare/brightness,
+  day/night switch signal, freeze behaviour of staged first draw.
+- Framework GAPs named per screen are contracted in
+  `BINDING-CONTRACTS.md` (launcher status feed, boost centre channels,
+  settings rows, LaunchTimer, updates, onboarding) with exact proposed
+  names/states; implementation is framework-team work, not claimed here.
+- DID scalings, delta-alert threshold, DA2E Park encoding: unverified
+  (manifest s5.1/s5.2/s5.5); mock values are mock.
+- Hero likeness is the maintainer's judgement (`hero-judgement/`); stylized, not
+  photo-exact.
+''')
+
+out.append('''## Phase 11 FIX note (UI/docs truth, audit C)
+
+Supersedes earlier allocation/default wording wherever it differs.
+Bundle truth is derived from the dist slim/full zips at runtime by
+`check_ui.py` (family, rounded sizes, entry/file counts, menu text,
+personal-only set, gateway-auto exceptions, seed, gates); screens
+show the family generically and the user guide carries the exact
+version/filenames/byte counts, so a bundle bump fails the checker
+until relabelled. Current truth: slim default-only, full with
+personal-only optionals; default 260-270; 264 HealthOwlFS exact-36
+seed shipped; 265 Strobe (parked only) gates OFF; 271/272/105
+personal-only; 273 absent; 274 M Apps alternative never with
+260-263/265; 112/118 separate write opt-ins. Installer selection is
+explicitly CLI flags: screen 15 draws no tick boxes, each
+optional/extra is its own risk row, default focus Print plan.
+Safe defaults: 10 selected mode chip, 16 Back with Start locked
+until backup verified (no Ready before verified), 23 Later.
+Focus language: blue outer ring = focus, installer blue fill =
+primary (PC wizard only), HU primary = dark tile + blue spine, no
+fill; white/dark inner outline + tag = selected (24 default M Dark).
+Status-only AirPlay + foreign NBT-AAD rows are inset amber-spine strips,
+never tappable/focusable, never Ready. Mock/example labelling is
+headline-level where values are examples; day footers keep the night
+truth footer plus "Day concept · switch trigger TBD". Hero remains
+a stylized illustration, likeness UNVERIFIED, the maintainer judges.
+Detail: docs/phase11-fix3-ui.md. Before copies:
+rounds/p11fix-before/.
+''')
+
+out.append('''## Phase 12 note (Team 2 UI: HU primary-fill truth + installer rail)
+
+Supersedes the Phase 11 focus-language line above. Evidence:
+upstream DescFiles (CalgonDD plugin + iDriveDeck fullscreen/entrynav,
+43 files, 1,034 buttons) carry only id/action/text/selectAction/
+imageModel/model -- no fill, colour, style or primary attribute;
+full-screen buttons are blank image 58261 over pak-drawn dark tiles
+(MLaunch.xml comment + stage_payload.py), and MTools accent
+(make_accent_maps.py / accent_tool.c) recolours knob rings and
+Active/On frames (outlines) only. So on the HU a primary button
+renders dark like any tile; blue fill was mock-only language that
+held on onboarding/installer but not HU app screens (R-CD-1).
+Now: HU primary = dark tile + blue left spine (dim spine when
+disabled: 11 Start, 13 Check now), blue ring = focus, inner outline
++ tag = selected; installer blue fill = primary remains PC-wizard
+language with dark safety exceptions (16 locked, 17 escape, 19
+destructive Restore). Checker samples primary-fill pixels night+day
+and forbids unqualified blue-fill claims. Installer step rail:
+previous steps are panel2, never green -- example screens have not
+verified anything (R-CD-2; 18 Verify is now the active step).
+Bundle truth at runtime then: slim 120 entries / full 215 entries,
+default 67.0 MB / 106 files (superseded by fix2 note below).
+Detail: docs/phase12-team2-ui.md. Before copies: rounds/p12-before/.
+''')
+
+out.append('''## Phase 12 fix2 note (audit C C12-02..06 + lows + NBT-AAD)
+
+Bundle truth 9.3.5-rc1: slim 8,917,300 B (8.9 MB, 120 entries),
+full 18,728,569 B (18.7 MB, 215 entries), default 67.0 MB / 106
+files. Installer rails + 13 carry the exact version; gallery and
+current design docs carry exact bytes; checker fails on a bump
+until relabelled wherever design states it.
+C12-02: design zone x180..1140 is inferred, not proven; proven
+key row x316..1124 only, 49/92 HU targets extend outside it,
+touch beyond it UNVERIFIED. Checker prints the census and bans
+proven-zone wording in current docs/sources.
+C12-03: focus order is spatial reading order everywhere (03 ECU1
+default, grid then Rescan; 05 Accent, swatches, Cluster,
+Diagnostics, Apply; 07 BDC default then rows then Save; 21/22/25
+spatial with primary-right default-last exception; installer
+spatial, Tab wraps). Checker enforces spatial order.
+C12-04: mock green no longer asserts live state at headline/rail/
+button level (04-stale Mock, 05/03/12/23/18/20 amber/example,
+connector numbers muted); green stays only for clear/matched
+inside headline-labelled example results. Checker bans the old
+green pairings in render sources.
+C12-05: font floor 14px, decision points >=15px, disabled labels
+muted + amber reason. Contrast 36/36 is palette arithmetic, not
+legibility evidence; glare/arm-length UNVERIFIED.
+C12-06: installer concept buttons name the CLI/manual equivalent
+(Print plan = CLI prints diff, no printer; Change folder = PC
+folder you pick; Start/Stop/Copy/Restore = manual SSH / no GUI;
+no backup-verified state machine in the CLI). Checker-enforced.
+Lows: 05 is Tools (266) native Settings face; Live Data/Home no
+connector; 12 screen Service, file 12-service-tools.png; 03
+KOMBI=cluster, HU=head unit, AMP=amplifier; RoadJet one word;
+12-busy Save diagnostics (268); snapshot age labelled example;
+06 KAFAS no-answer matches 03-partial at 23/36 (20 clear, 2
+faults, 1 no answer); clocks labelled ex.; 10 rail/Last example.
+NBT-AAD foreign: Android Auto via NBTApps, detection-only/
+status-only, never installed/updated/removed/renumbered by
+MDeck, no second AA path, no HUD/cluster sender. Checker guard
+bans AA-managed wording and requires the foreign phrases in
+gallery/specs/design/binding docs.
+Detail: docs/phase12-fix2-ui.md. Before copies:
+rounds/p12fix2-before/.
+''')
+
+path = os.path.join(os.path.dirname(__file__), '..', 'SCREEN-SPECS.md')
+open(path, 'w').write('\n'.join(out))
+print(path, len('\n'.join(out)), 'bytes')

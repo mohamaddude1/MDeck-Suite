@@ -1,0 +1,693 @@
+{
+  "schema": "mdeck-f90-ecu-registry/1",
+  "vehicle_profile": {
+    "model": "BMW F90 M5 pre-LCI",
+    "platform": "G30/S15A",
+    "head_unit": "HU_NBT2 iDrive 6",
+    "firmware_train": "NBTevo_W20204I",
+    "display": "1440x540",
+    "engine": "S63 twin-DME",
+    "dme_right": "0x12",
+    "dme_left": "0x13"
+  },
+  "source": "ProTool module scan screenshots 2026-12-12 via ~/workspace/f90-nbt-ecu-reader/f90_pre_lci_ecus.json, with KAFAS correction 0x50->0x5D (see ecu entry)",
+  "ecu_count": 36,
+  "quick_scan_count": 17,
+  "groups": {
+    "powertrain": 6,
+    "chassis": 3,
+    "body": 5,
+    "infotainment": 6,
+    "driver_assist": 9,
+    "comfort": 7
+  },
+  "scan_modes": {
+    "quick": {
+      "description": "quick_scan=true ECUs only",
+      "count": 17
+    },
+    "full": {
+      "description": "all registry ECUs",
+      "count": 36
+    },
+    "group": {
+      "description": "one group value",
+      "groups": [
+        "body",
+        "chassis",
+        "comfort",
+        "driver_assist",
+        "infotainment",
+        "powertrain"
+      ]
+    },
+    "single": {
+      "description": "one address, each DME separately"
+    },
+    "faulty_only": {
+      "description": "ECUs that reported faults or did not answer in previous scan; never suppresses an ECU from later full/quick scans"
+    }
+  },
+  "scan_policy": {
+    "transport": "HSFZ TCP 6801 only when NBT-AAD present; MOST diagnostic fallback disabled",
+    "lease": "loopback UDP 42861 diagnostic lease, held for scan duration, labelled in UI",
+    "services_read_only_v1": [
+      "3E 00 tester present",
+      "19 02 0C read DTC by status mask",
+      "22 F187/F18C/F101/F197 ident on detail page"
+    ],
+    "forbidden_v1": [
+      "14 clear (except gated DME-only clear, see manifest)",
+      "2E write",
+      "31 routine",
+      "11 reset",
+      "27 security access",
+      "10 02 programming session"
+    ],
+    "learned_skip": "REJECTED: no units.prefs-style not-fitted suppression; every selected ECU is asked every scan; silence is reported as did-not-answer",
+    "timeout": "per-ECU short timeout, one longer retry, NRC 0x78 extends deadline repeatedly, late replies logged and dropped",
+    "vin": "masked in UI/logs only, never stored in reports"
+  },
+  "ecus": [
+    {
+      "address": "0x12",
+      "group": "powertrain",
+      "name": "Engine DME right",
+      "sgdb": "DME8FF_R",
+      "quick_scan": true,
+      "scan_services": [
+        "3E 00",
+        "19 02 0C"
+      ],
+      "ident_dids": [
+        "F187",
+        "F18C",
+        "F101",
+        "F197"
+      ]
+    },
+    {
+      "address": "0x13",
+      "group": "powertrain",
+      "name": "Engine DME left",
+      "sgdb": "DME8FF_L",
+      "quick_scan": true,
+      "scan_services": [
+        "3E 00",
+        "19 02 0C"
+      ],
+      "ident_dids": [
+        "F187",
+        "F18C",
+        "F101",
+        "F197"
+      ]
+    },
+    {
+      "address": "0x18",
+      "group": "powertrain",
+      "name": "Transmission (EGS)",
+      "sgdb": "GSZFB1",
+      "quick_scan": true,
+      "scan_services": [
+        "3E 00",
+        "19 02 0C"
+      ],
+      "ident_dids": [
+        "F187",
+        "F18C",
+        "F101",
+        "F197"
+      ]
+    },
+    {
+      "address": "0x19",
+      "group": "powertrain",
+      "name": "Transfer case",
+      "sgdb": "LMV_G11",
+      "quick_scan": true,
+      "scan_services": [
+        "3E 00",
+        "19 02 0C"
+      ],
+      "ident_dids": [
+        "F187",
+        "F18C",
+        "F101",
+        "F197"
+      ]
+    },
+    {
+      "address": "0x0F",
+      "group": "powertrain",
+      "name": "Rear differential",
+      "sgdb": "GSD_F90",
+      "quick_scan": true,
+      "scan_services": [
+        "3E 00",
+        "19 02 0C"
+      ],
+      "ident_dids": [
+        "F187",
+        "F18C",
+        "F101",
+        "F197"
+      ]
+    },
+    {
+      "address": "0x5E",
+      "group": "powertrain",
+      "name": "Gear selector",
+      "sgdb": "GWS_G11B",
+      "quick_scan": false,
+      "scan_services": [
+        "3E 00",
+        "19 02 0C"
+      ],
+      "ident_dids": [
+        "F187",
+        "F18C",
+        "F101",
+        "F197"
+      ]
+    },
+    {
+      "address": "0x29",
+      "group": "chassis",
+      "name": "Stability control (DSC)",
+      "sgdb": "DSC_G11",
+      "quick_scan": true,
+      "scan_services": [
+        "3E 00",
+        "19 02 0C"
+      ],
+      "ident_dids": [
+        "F187",
+        "F18C",
+        "F101",
+        "F197"
+      ]
+    },
+    {
+      "address": "0x30",
+      "group": "chassis",
+      "name": "Electric steering (EPS)",
+      "sgdb": "EPS_G11",
+      "quick_scan": true,
+      "scan_services": [
+        "3E 00",
+        "19 02 0C"
+      ],
+      "ident_dids": [
+        "F187",
+        "F18C",
+        "F101",
+        "F197"
+      ]
+    },
+    {
+      "address": "0x76",
+      "group": "chassis",
+      "name": "Virtual dynamics (VDP)",
+      "sgdb": "VDP_G11",
+      "quick_scan": true,
+      "scan_services": [
+        "3E 00",
+        "19 02 0C"
+      ],
+      "ident_dids": [
+        "F187",
+        "F18C",
+        "F101",
+        "F197"
+      ]
+    },
+    {
+      "address": "0x10",
+      "group": "body",
+      "name": "Central gateway (ZGW)",
+      "sgdb": "ZGW_01",
+      "quick_scan": true,
+      "scan_services": [
+        "3E 00",
+        "19 02 0C"
+      ],
+      "ident_dids": [
+        "F187",
+        "F18C",
+        "F101",
+        "F197"
+      ]
+    },
+    {
+      "address": "0x40",
+      "group": "body",
+      "name": "Body domain controller (BDC)",
+      "sgdb": "BDC_G11",
+      "quick_scan": true,
+      "scan_services": [
+        "3E 00",
+        "19 02 0C"
+      ],
+      "ident_dids": [
+        "F187",
+        "F18C",
+        "F101",
+        "F197"
+      ]
+    },
+    {
+      "address": "0x01",
+      "group": "body",
+      "name": "Airbag (ACSM)",
+      "sgdb": "ACSM5",
+      "quick_scan": true,
+      "scan_services": [
+        "3E 00",
+        "19 02 0C"
+      ],
+      "ident_dids": [
+        "F187",
+        "F18C",
+        "F101",
+        "F197"
+      ]
+    },
+    {
+      "address": "0x60",
+      "group": "infotainment",
+      "name": "Instrument cluster (KOMBI)",
+      "sgdb": "KOMB_G11",
+      "quick_scan": true,
+      "scan_services": [
+        "3E 00",
+        "19 02 0C"
+      ],
+      "ident_dids": [
+        "F187",
+        "F18C",
+        "F101",
+        "F197"
+      ]
+    },
+    {
+      "address": "0x63",
+      "group": "infotainment",
+      "name": "Head unit NBT EVO (HU_NBT2)",
+      "sgdb": "NBTEVO",
+      "quick_scan": true,
+      "scan_services": [
+        "3E 00",
+        "19 02 0C"
+      ],
+      "ident_dids": [
+        "F187",
+        "F18C",
+        "F101",
+        "F197"
+      ]
+    },
+    {
+      "address": "0x61",
+      "group": "infotainment",
+      "name": "Telematics / emergency caller (ATM)",
+      "sgdb": "ATM",
+      "quick_scan": true,
+      "scan_services": [
+        "3E 00",
+        "19 02 0C"
+      ],
+      "ident_dids": [
+        "F187",
+        "F18C",
+        "F101",
+        "F197"
+      ]
+    },
+    {
+      "address": "0x67",
+      "group": "infotainment",
+      "name": "iDrive controller",
+      "sgdb": "ZBE6",
+      "quick_scan": false,
+      "scan_services": [
+        "3E 00",
+        "19 02 0C"
+      ],
+      "ident_dids": [
+        "F187",
+        "F18C",
+        "F101",
+        "F197"
+      ]
+    },
+    {
+      "address": "0x37",
+      "group": "infotainment",
+      "name": "Amplifier",
+      "sgdb": "AMPTHB10",
+      "quick_scan": false,
+      "scan_services": [
+        "3E 00",
+        "19 02 0C"
+      ],
+      "ident_dids": [
+        "F187",
+        "F18C",
+        "F101",
+        "F197"
+      ]
+    },
+    {
+      "address": "0x3F",
+      "group": "infotainment",
+      "name": "Active Sound Design",
+      "sgdb": "ASD_10",
+      "quick_scan": false,
+      "scan_services": [
+        "3E 00",
+        "19 02 0C"
+      ],
+      "ident_dids": [
+        "F187",
+        "F18C",
+        "F101",
+        "F197"
+      ]
+    },
+    {
+      "address": "0x5D",
+      "group": "driver_assist",
+      "name": "KAFAS camera",
+      "sgdb": "KAFASG11",
+      "corrected_from": "0x50",
+      "correction_evidence": "MCoding 36/36 scan KAFAS exact-match at 0x5D; OwlDrive health_units.h HU_ADDR contains 0x5D labelled KAFAS; see docs/f90-profile.md s4.1 and docs/owldrive-addendum.md s3",
+      "quick_scan": true,
+      "scan_services": [
+        "3E 00",
+        "19 02 0C"
+      ],
+      "ident_dids": [
+        "F187",
+        "F18C",
+        "F101",
+        "F197"
+      ]
+    },
+    {
+      "address": "0x22",
+      "group": "driver_assist",
+      "name": "Driver assistance (SAS)",
+      "sgdb": "SAS_G11",
+      "quick_scan": true,
+      "scan_services": [
+        "3E 00",
+        "19 02 0C"
+      ],
+      "ident_dids": [
+        "F187",
+        "F18C",
+        "F101",
+        "F197"
+      ]
+    },
+    {
+      "address": "0x21",
+      "group": "driver_assist",
+      "name": "Active cruise radar (FRR)",
+      "sgdb": "FRR_G11",
+      "quick_scan": true,
+      "scan_services": [
+        "3E 00",
+        "19 02 0C"
+      ],
+      "ident_dids": [
+        "F187",
+        "F18C",
+        "F101",
+        "F197"
+      ]
+    },
+    {
+      "address": "0x06",
+      "group": "driver_assist",
+      "name": "Surround camera (ICAM)",
+      "sgdb": "ICAM2",
+      "quick_scan": false,
+      "scan_services": [
+        "3E 00",
+        "19 02 0C"
+      ],
+      "ident_dids": [
+        "F187",
+        "F18C",
+        "F101",
+        "F197"
+      ]
+    },
+    {
+      "address": "0x20",
+      "group": "driver_assist",
+      "name": "Radar front right",
+      "sgdb": "SRR01_VR",
+      "quick_scan": false,
+      "scan_services": [
+        "3E 00",
+        "19 02 0C"
+      ],
+      "ident_dids": [
+        "F187",
+        "F18C",
+        "F101",
+        "F197"
+      ]
+    },
+    {
+      "address": "0x28",
+      "group": "driver_assist",
+      "name": "Radar front left",
+      "sgdb": "SRR01_VL",
+      "quick_scan": false,
+      "scan_services": [
+        "3E 00",
+        "19 02 0C"
+      ],
+      "ident_dids": [
+        "F187",
+        "F18C",
+        "F101",
+        "F197"
+      ]
+    },
+    {
+      "address": "0x08",
+      "group": "driver_assist",
+      "name": "Radar rear right",
+      "sgdb": "SRR01_HR",
+      "quick_scan": false,
+      "scan_services": [
+        "3E 00",
+        "19 02 0C"
+      ],
+      "ident_dids": [
+        "F187",
+        "F18C",
+        "F101",
+        "F197"
+      ]
+    },
+    {
+      "address": "0x2A",
+      "group": "driver_assist",
+      "name": "Radar rear left",
+      "sgdb": "SRR01_HL",
+      "quick_scan": false,
+      "scan_services": [
+        "3E 00",
+        "19 02 0C"
+      ],
+      "ident_dids": [
+        "F187",
+        "F18C",
+        "F101",
+        "F197"
+      ]
+    },
+    {
+      "address": "0x2C",
+      "group": "driver_assist",
+      "name": "Ultrasonic / PDC (USS)",
+      "sgdb": "USS_G11",
+      "quick_scan": false,
+      "scan_services": [
+        "3E 00",
+        "19 02 0C"
+      ],
+      "ident_dids": [
+        "F187",
+        "F18C",
+        "F101",
+        "F197"
+      ]
+    },
+    {
+      "address": "0x43",
+      "group": "body",
+      "name": "Light electronics left",
+      "sgdb": "FLM01_L",
+      "quick_scan": false,
+      "scan_services": [
+        "3E 00",
+        "19 02 0C"
+      ],
+      "ident_dids": [
+        "F187",
+        "F18C",
+        "F101",
+        "F197"
+      ]
+    },
+    {
+      "address": "0x44",
+      "group": "body",
+      "name": "Light electronics right",
+      "sgdb": "FLM01_R",
+      "quick_scan": false,
+      "scan_services": [
+        "3E 00",
+        "19 02 0C"
+      ],
+      "ident_dids": [
+        "F187",
+        "F18C",
+        "F101",
+        "F197"
+      ]
+    },
+    {
+      "address": "0x78",
+      "group": "comfort",
+      "name": "Climate control (IHKA)",
+      "sgdb": "IHKA_G11",
+      "quick_scan": false,
+      "scan_services": [
+        "3E 00",
+        "19 02 0C"
+      ],
+      "ident_dids": [
+        "F187",
+        "F18C",
+        "F101",
+        "F197"
+      ]
+    },
+    {
+      "address": "0x6D",
+      "group": "comfort",
+      "name": "Seat driver",
+      "sgdb": "FAS_G11",
+      "quick_scan": false,
+      "scan_services": [
+        "3E 00",
+        "19 02 0C"
+      ],
+      "ident_dids": [
+        "F187",
+        "F18C",
+        "F101",
+        "F197"
+      ]
+    },
+    {
+      "address": "0x6E",
+      "group": "comfort",
+      "name": "Seat passenger",
+      "sgdb": "BFS_G11",
+      "quick_scan": false,
+      "scan_services": [
+        "3E 00",
+        "19 02 0C"
+      ],
+      "ident_dids": [
+        "F187",
+        "F18C",
+        "F101",
+        "F197"
+      ]
+    },
+    {
+      "address": "0x53",
+      "group": "comfort",
+      "name": "Seat pneumatic front left",
+      "sgdb": "SPNM_VL",
+      "quick_scan": false,
+      "scan_services": [
+        "3E 00",
+        "19 02 0C"
+      ],
+      "ident_dids": [
+        "F187",
+        "F18C",
+        "F101",
+        "F197"
+      ]
+    },
+    {
+      "address": "0x59",
+      "group": "comfort",
+      "name": "Seat pneumatic front right",
+      "sgdb": "SPNM_VR",
+      "quick_scan": false,
+      "scan_services": [
+        "3E 00",
+        "19 02 0C"
+      ],
+      "ident_dids": [
+        "F187",
+        "F18C",
+        "F101",
+        "F197"
+      ]
+    },
+    {
+      "address": "0x56",
+      "group": "comfort",
+      "name": "Sunroof (FZD)",
+      "sgdb": "FZD_G11",
+      "quick_scan": false,
+      "scan_services": [
+        "3E 00",
+        "19 02 0C"
+      ],
+      "ident_dids": [
+        "F187",
+        "F18C",
+        "F101",
+        "F197"
+      ]
+    },
+    {
+      "address": "0x0D",
+      "group": "comfort",
+      "name": "Tailgate / trunk (HKFM)",
+      "sgdb": "HKFM_G11",
+      "quick_scan": false,
+      "scan_services": [
+        "3E 00",
+        "19 02 0C"
+      ],
+      "ident_dids": [
+        "F187",
+        "F18C",
+        "F101",
+        "F197"
+      ]
+    }
+  ],
+  "notes": [
+    "address = UDS diagnostic target byte (hex)",
+    "sgdb = EDIABAS description name shown by ProTool; name only, no BMW SGBD data bundled",
+    "0x12 and 0x13 are separate ECUs: never merge banks",
+    "no-answer never means absent/dead"
+  ]
+}

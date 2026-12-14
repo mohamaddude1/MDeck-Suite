@@ -1,0 +1,181 @@
+# Roadmap — MDeck Suite
+
+Gates are hard: a phase does not start until its gate passes. Read-only by
+default throughout; write features parked + speed-0 + per-output hand-back,
+or excluded.
+
+**Two numbering systems, renamed at Build Phase 7 QA to end the clash:**
+*Build Phases 1–8* are the PC build cycles (8/8 done; nothing on
+the car); Phases 9-10 (write-capable build, installable candidate,
+audit-fix integration) are also done PC-only, below.
+*Car Phases A–B* are the on-car stages that follow (formerly called
+"Phase 6 parked / Phase 7 drive" in this file — same gates, new names,
+history below unchanged in substance).
+
+## Build Phase 1 — Audit + design (done 2026-12-13)
+Clones pinned, licences verified, dedupe, F90 profile, UI mocks,
+installer binaries static-inspected. OwlDrive folded in as third input.
+Gate out: the maintainer named it MDeck Suite, approved host building; iDriveDeck
+installer hash reconciled against Drive copy.
+
+## Build Phase 2 — Manifest + UI + framework host build (done 2026-12-13, PC only)
+- One design system (design/DESIGN.md) across deduped app set; AirPlay/
+  NBT-AAD rows status-only, never toggles.
+- BoostDeck base + twin-DME bank-balance; ShiftDeck + gear display
+  (S63 rev cap); MLaunch; MCodes shell + EngineCodes descriptions +
+  Health Owl scan design rebuilt to F90 spec (36 ECUs, KAFAS 0x5D,
+  no learned-skip, 0x78 extends deadline, VIN masked, HSFZ-only).
+- MTools sole accent owner; MStrobe gates compiled IN (Park/speed-0,
+  per-step check, FLM01/BDC corrections, hand-back).
+- Adopt OwlDrive simulated-ECU test harness with F90 fixtures (36 ECUs,
+  twin DME, KAFAS timeout, late replies).
+Done: v1 manifest + registry, 9 touch-first screens, framework host
+code with 94 tests green, triple-check QA (docs/qa-triple-check.md).
+Gate out: QNX build path decided (licensed SDP host vs upstream
+binaries); the maintainer decisions — tune vendor, AirPlay GPL in/out, RoadJet,
+hero-car artwork route. No car contact.
+
+## Build Phase 3 — Deep build cycles (done 2026-12-13, PC only)
+F90 logic (bank-balance/scan/clear/strobe gates), 13 touch screens +
+hero car 7 rounds, staging/publish/crash-recovery/rollback rehearsed
+on synthetic HU, lease/HSFZ fault injection, independent QA 10 bug
+classes fixed, fuzz + TOCTOU cycle. 251 tests green, ci.sh exit 0,
+94.4% line coverage, touch 13/13 + contrast 30/30 checker pass.
+Remaining gate: dry-run against recorded car plugin inventory
+(read-only pull from the maintainer's HU); QNX build path; the maintainer decisions —
+tune vendor, AirPlay GPL in/out, RoadJet, hero artwork.
+
+## Build Phase 4 — Payload map + installer UX + E2E (done 2026-12-13, PC only)
+Payload map 260–274 (A=0 stageable-today, B=12 QNX-compile, C=1 AirPlay
+GPL-separate, D=0 in-block (NBT-AAD outside the block), E=2 reserved), user guide draft, installer + first-run
+touch mocks (checker 18/18+7/7+26/26+32/32), E2E installer demo on
+synthetic HU, payload policy, soak/fuzz, QNX-PORT turnkey checklist.
+293 tests green, ci.sh exit 0, 95.6% coverage, QA 9 bug classes fixed.
+Gate out unchanged: QNX build host, the maintainer decisions, PASS-SCAN probe.
+
+## Build Phase 5 — Bench / emulator readiness (done 2026-12-13, PC only)
+8 bench scenarios + PASS-SCAN verdict, parked-session script, guardrails
+implemented, emulator screen specs/focus/state screens, QNX scaffolding
++ portable C parity (2,839 vectors), installer-core, reproducible
+release rehearsal, security fuzz. checker ALL PASS, QA 9 bug classes fixed. Real IDE-emulator/QNX
+compile still needs licensed SDP host; gate to Car Phase A unchanged
+(PASS-SCAN parked probe). (Test count at this phase was later
+superseded; current count is in Build Phase 7 below.)
+
+## Build Phase 6 — Archaeology + hardening (done 2026-12-13/14, PC only)
+Upstream archaeology, parked-readiness gaps G1–G15, 17 UI
+inconsistencies fixed, framework adversarial hardening, historical
+rehearsal bundle. Independent QA PASS. No car contact.
+
+## Build Phase 7 — Final: parked pack + UI polish + RC (done 2026-12-13/14, PC only)
+Parked-session pack (Session 1 read-only checklist) + gap disposition
+G1–G15/A1–A12/backlog 32 + DA2E conflict finding; 12 UI fixes, checker
+ALL PASS with terminology/gallery guards, gallery + hero v3
+(likeness UNVERIFIED); 478 tests, ci.sh exit 0, coverage mdeck
+94.64% / grand 94.20% at 478, bundle 7.0.0-rc1 reproducible
+(UNSIGNED), RC rehearsal from packaged bundle, fuzz 352k + 85,150,
+native parity 2,839 gcc==clang. Independent QA PASS.
+Gate out unchanged: PASS-SCAN parked session (Car Phase A), QNX SDP
+host, the maintainer decisions — tune vendor, AirPlay GPL, RoadJet, hero.
+
+## Build Phase 8 — Delivery summary + QA (done 2026-12-13/14, PC only)
+Delivery summary for the maintainer (`docs/delivery-summary.md`: host-proven vs
+not-done, honest percentages with denominators, decisions, Session 1
+plan, verification appendix) + independent QA triple-check of every
+claim (mechanical re-measure: 478 tests, checker ALL PASS, RC bundle
+rebuilt byte-identical; allocation/hero-round wording drift fixed —
+see `docs/qa-triple-check.md` Phase 8). Team 2 visual QA
+(`design/QA-PHASE8-UI.md`): 37 images viewed (25+10+hero+gallery),
+2 terminology defects fixed at source (05 AirPlay 'Receiver
+separate · status only'; 12 breadcrumb/rail 'Service'), checker
+hardened with negative self-test and ALL PASS, hero v3 byte-identical
+md5 `d18b1203...` likeness UNVERIFIED, gallery regenerated
+3800x2430, other renders byte-identical. Team 3 framework hardening
+(`framework/QA-PHASE8-FRAMEWORK.md`): 0 bugs, 0 code changes, tests
+unchanged 478, new-seed fuzz 352,000 (20270111/20270112) + 33,000
+probe (20270113) 0 bugs, bundle rebuild exact 7.0.0-rc1 33,447 B
+sha256 `f56f150a...885a53` 64 entries UNSIGNED tamper 4/4 refused,
+coverage identical mdeck 94.64% / grand 94.20%, parity 2,839
+gcc==clang, licence audit PASS. Build Phases 8/8 PC cycles complete;
+installable today still 0%, overall 45-55% judgement unchanged.
+No new car claims.
+Gate out unchanged: PASS-SCAN parked session (Car Phase A), QNX SDP
+host, the maintainer decisions — tune vendor, AirPlay GPL, RoadJet, hero.
+
+## Car Phase A — Parked car test (the maintainer present, charger on; formerly roadmap "Phase 6")
+Pre-gates: gateway-reachability probe PASS-SCAN (HU→ZGW→KOMBI/BDC/DMEs,
+3 runs vs external baseline), baseline Pull diagnostics, module mileages
+recorded, nothing unplugged. PASS-CLUSTER separate: nav/service/cluster
+features stay blocked until that passes too.
+Install candidate 9.3.3-rc1 slim default set only (Phase 11; staged without then with HealthOwlFS, write apps parked discipline, MStrobe gates OFF upstream, sidecar sha256 verified first). Verify menus, exact-36 scan vs ProTool 36-ECU list,
+NBT-AAD untouched. Gate: rollback demonstrated before drive test.
+
+## Car Phase B — Drive test (formerly roadmap "Phase 7")
+Gauges/shift readability, gateway lease behaviour with NBT-AAD running,
+step-aside for PDC/reverse. No write features in motion, ever.
+Gate: the maintainer sign-off.
+
+## Later / excluded from v1
+Single-launcher shell (v2 architecture on proven workers; connector 274 reserved);
+Tuning Owl after twin-DME validation (its cyl 5–8 misfire reads wrong
+DME today); xDrive write (best gating seen, still excluded v1);
+Exhaust flap (ungated upstream — rebuild gated or drop); HUD gauges
+(unavailable with NBT-AAD); second Android Auto path (never).
+
+## Phase 9 — Write-capable build + installable candidate (done 2026-12-14, PC only)
+
+the maintainer direction: build, don't go read-only. Native workers 260-269+272
+(862 parity vectors), framework writeops + installer GUI, emulator
+25+10 tap-through with 19 write frames, host bundle 9.0.0-rc1, and
+the canonical installable candidate **9.2.1-rc1** (renumbered
+upstream MIT payloads; supersedes 9.2.0-rc1/9.1.x after independent
+QA installer hardening). Tests ci.sh 541 + bundle 11 = 552.
+Car-proven 0%, MDeck-native QNX 0%. Car Phase A is now: the maintainer approves
+parked install session + candidate set + tune vendor + AirPlay,
+then INSTALL.md in the bundle (framework hash check, inventory,
+backup, install default 260-270, NBT-AAD check, rollback rehearsal).
+Write features in payload are upstream's (MStrobe gates OFF);
+MDeck gated write logic is host-built+mock-tested until SDP build.
+(Superseded by Phase 11 9.3.3-rc1 below; do not install 9.2.1/9.3.0/9.3.1/9.3.2.)
+
+
+## Phase 10 — Audit-fix integration (done 2026-12-14, PC only)
+
+Four auditors (installer, licence, UI, logic) + fix teams +
+integration + FIX2 re-audit fixes. Canonical bundles
+**9.3.1-rc1 slim** (8,900,824 B, 128 entries, sha256 `80bd11f3eb0af99b10e6b569856a16f11caca1f0ea1b2c7bbb19b2ec6fbef198`,
+conditional default 260-270, not 'clean') and **9.3.1-rc1 full**
+(18,700,554 B, 215 entries, sha256 `043564efc2808f83a80ea995f8ade7f19295c161a75bceea6ceb4887844187cd`, personal-only as a
+whole); sidecars verify, builder verify 0, rebuild byte-identical
+both. Supersedes 9.3.0-rc1/9.2.1-rc1 (evidence only). Exact-36
+`units.prefs` seed ships in both. Installer trust/rollback and
+licence gating fixed incl. FIX2 residuals; write logic
+canonicalised in workers+native (935 parity vectors,
+simulate_all 41 checks); UI/docs truth-checked (9.3.x/67.0 MB
+runtime bundle-truth checker), checker ALL PASS.
+Host RC bumped to **10.0.0-rc1** (writeops manifest changed;
+9.0.0-rc1 never reused). Tests ci.sh 613 + bundle/installer 64 =
+677 exit 0. Candidate 11/11, car-proven 0/11, MDeck-native QNX
+0/15, overall judgement **60-70%** to car-proven v1 (basis:
+PC-side installer/licence/logic/scan risks reduced; car proof,
+HealthOwl load, SDP/native, 273/twin-bank/gated-Strobe and the maintainer
+decisions remain — README Phase 10 truth). Car Phase A gate
+unchanged: the maintainer approves parked session + slim set + staged
+HealthOwlFS restart; tune vendor/AirPlay/launcher/extras/hero
+decisions still his. Nothing on car/pushed/authors.
+
+## Phase 11 — Teams + auditors + fix integration (done 2026-12-14, PC only)
+
+3 improvement teams, 4 independent auditors (installer/licence/
+UI/logic on 9.3.1-rc1), 3 fix teams, integration. Canonical
+**9.3.3-rc1 slim** (8,907,389 B, 120 entries, sha256 `c48cc32e063f691724f767aa200c7aad8b9488d23f171e5d95c56215b3848e4e`, conditional) + **full** (18,718,613 B, 215 entries, sha256 `aa5e7c58a87679bbae0634defba12c3860a9c6ba203bace879c8a4d5390055c7`,
+personal-only); supersedes 9.3.2/9.3.1/9.3.0/9.2.1-rc1
+(evidence only, installer refuses superseded). Signing:
+Ed25519 verify-only in installer, bundles still UNSIGNED, no
+key created. Logic parity **1,016 vectors**; UI day 25/25,
+states 38, focus census 106. Tests ci.sh **667 tests exit 0** (invariants + native 2,839 + workers **1,016 parity vectors** gcc/ASan+UBSan) + bundle/installer **99/99** (16+19+20+9+16+19) = **766**; UI checker **ALL CHECKS PASS** (HU touch 18/18, installer 7/7, dims 26/26, contrast 36/36 night + 36/36 day, focus 25/25, state focus 99/99 +6 redirect +20 N/A = 125, state dims 38/38, grid/focus-pixel 50/50/font-floor/terminology/gallery/self-test).
+Percentages: candidate **11/11**, car-proven **0/11**, MDeck-native QNX **0/15**, overall judgement **60-70%** to car-proven v1 — unchanged band, not raised: Phase 11 removed PC-side audit blockers (installer streaming caps/rollback-preserve/identity pinning, licence attribution/slim surplus, logic Highs, UI truth) which reduces parked-session failure modes, but added no car proof and no native payload; cap remains 0/11, HealthOwlFS W20204I load unproven, SDP/native 0/15 UNVERIFIED, 273/twin-bank/MStrobe-gates-compiled-in missing, the maintainer decisions (parked session, extras/launcher, tune vendor, AirPlay, hero).
+Car Phase A gate unchanged: the maintainer approves parked session + slim
+set + staged HealthOwlFS; tune/AirPlay/launcher/extras/hero
+decisions his. Record `docs/phase11-integration.md`.
+Nothing on car/pushed/authors.

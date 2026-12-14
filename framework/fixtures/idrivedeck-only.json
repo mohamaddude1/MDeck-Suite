@@ -1,0 +1,79 @@
+{
+ "plugins": [
+  {
+   "folder": "BoostDeck",
+   "name": "BoostDeck",
+   "connector": 100
+  },
+  {
+   "folder": "EngineCodes",
+   "name": "EngineCodes",
+   "connector": 102
+  },
+  {
+   "folder": "ShiftDeck",
+   "name": "ShiftDeck",
+   "connector": 104
+  },
+  {
+   "folder": "WarmDeck",
+   "name": "WarmDeck",
+   "connector": 115
+  },
+  {
+   "folder": "LaunchDeck",
+   "name": "LaunchDeck",
+   "connector": 120
+  },
+  {
+   "folder": "BEAMer",
+   "name": "BEAMer",
+   "connector": 218
+  },
+  {
+   "folder": "RoadJet",
+   "name": "RoadJet",
+   "connector": 217
+  },
+  {
+   "folder": "DeckAppearance",
+   "name": "DeckAppearance",
+   "connector": 243
+  },
+  {
+   "folder": "SportDeck",
+   "name": "SportDeck",
+   "connector": 244
+  },
+  {
+   "folder": "WiredCarPlay",
+   "name": "WiredCarPlay",
+   "connector": 245
+  },
+  {
+   "folder": "ID6LibraryLab",
+   "name": "ID6LibraryLab",
+   "connector": 229
+  },
+  {
+   "folder": "ID6FullSportDeck",
+   "name": "ID6FullSportDeck",
+   "connector": 246
+  },
+  {
+   "folder": "ID6FullDPFDeck",
+   "name": "ID6FullDPFDeck",
+   "connector": 247
+  },
+  {
+   "folder": "ID6FullDeckAppearance",
+   "name": "ID6FullDeckAppearance",
+   "connector": 248
+  },
+  {
+   "folder": "NBT-AAD",
+   "name": "NBT-AAD",
+   "connector": null
+  }
+ ]
+}

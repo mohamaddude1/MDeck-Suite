@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<plugin>
+  <name>MDeckShift</name><type>App</type><file>{pluginDir}/MDeckShift</file>
+  <config>
+    <autoStart>yes</autoStart>
+    <dependencies><pluginAppConnector><type>Etch</type><id>261</id><asyncCallbacks>yes</asyncCallbacks></pluginAppConnector></dependencies>
+    <parameters>
+      <DescFile>{pluginDir}/MDeckShift.xml</DescFile>
+    </parameters>
+  </config>
+</plugin>
