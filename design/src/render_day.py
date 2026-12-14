@@ -119,7 +119,9 @@ def _fix_swatches(stem, im):
         for i, (name, w) in enumerate((('M DARK', 88), ('GRAPHITE', 108),
                                        ('COPPER', 94))):
             x = 722 + i * 134
-            _label(im, (x + 8, 286, x + 8 + w, 314), name, 15)
+            _label(im, (x + 8, 248, x + 8 + w, 276), name, 15)
+        _label(im, (722 + 44, 206, 722 + 120, 232), 'SELECTED', 15,
+               anchor='ra')
     if stem == '24-onboard-accent':
         for i, (name, w) in enumerate((('M DARK', 96), ('GRAPHITE', 112),
                                        ('COPPER', 100))):
@@ -136,7 +138,15 @@ def _fix_swatches(stem, im):
                '· blue ring = focus · blue spine = primary (no HU fill).',
                font=font, fill=DAY['MUT'])
 
-def _installer_tag(im):
+PRIMARY_SUBS = {'14-installer-inventory': 'CLI --dry-run next',
+                '15-installer-dryrun': 'manual SSH copy out'}
+
+def _installer_tag(im, stem=''):
+    if stem in PRIMARY_SUBS:
+        d0 = ImageDraw.Draw(im)
+        f0 = ImageFont.truetype(F + 'NotoSansDisplay-SemiBold.ttf', 15)
+        d0.text((1042, 738), PRIMARY_SUBS[stem], font=f0,
+                fill=(244, 247, 251), anchor='ma')
     d = ImageDraw.Draw(im)
     # Step circles for upcoming steps are direct-ellipse night track
     # fill; repaint light with a readable number (done/active keep
@@ -150,7 +160,7 @@ def _installer_tag(im):
             d.text((100, y + 3), str(i + 1), font=font,
                    fill=DAY['MUT'], anchor='ma')
     font = ImageFont.truetype(F + 'NotoSansDisplay-SemiBold.ttf', 15)
-    d.text((356, 664), 'Day concept · switch trigger TBD · example values',
+    d.text((356, 666), 'Day concept · switch trigger TBD · example values',
            font=font, fill=DAY['DIM'])
 
 SCREENS = [
@@ -179,9 +189,20 @@ SCREENS = [
     ('25-onboard-done', render6.ob_done, (1440, 540)),
 ]
 
-def main():
+def main(argv=None):
+    # Phase 13 perf: --only 05,09,12 re-renders just those day
+    # screens (contact sheet skipped; full run regenerates it).
+    argv = sys.argv[1:] if argv is None else argv
+    only = None
+    if argv[:1] == ['--only'] and len(argv) == 2:
+        only = {s.strip() for s in argv[1].split(',') if s.strip()}
+    screens = [s for s in SCREENS
+               if only is None or s[0][:2] in only or s[0] in only]
+    if only is not None and len(screens) != len(only):
+        raise SystemExit(f'--only {sorted(only)} matched '
+                         f'{[s[0] for s in screens]}')
     _patch()
-    for stem, fn, (w, h) in SCREENS:
+    for stem, fn, (w, h) in screens:
         R.W, R.H, R.S = w, h, (2 if w == 1280 else 3)
         _captured.clear()
         fn()
@@ -192,11 +213,12 @@ def main():
         im = _remap(im)
         _fix_swatches(stem, im)
         if w == 1280:
-            _installer_tag(im)
+            _installer_tag(im, stem)
         out = os.path.join(STATES, stem + '-day.png')
         im.save(out)
         print(out, im.size)
-    contact_sheet()
+    if only is None:
+        contact_sheet()
 
 def contact_sheet():
     stems = ['01-launcher', '02-boost'] + [s for s, _, _ in SCREENS]

@@ -291,6 +291,9 @@ def _gateway_busy(seed):
     return res
 
 def _nbt_aad_active(seed):
+    # One v1 coexistence rule (Phase 13 D-L1): NBT-AAD active =
+    # diagnostics busy, no contention (collector + ScanPlan
+    # agree).  Once inactive, a NEW plan scans over HSFZ.
     plan = f90logic.ScanPlan("full")
     started, why = plan.start(lease_available=True, transport="HSFZ",
                               nbt_aad_active=True)
@@ -298,12 +301,21 @@ def _nbt_aad_active(seed):
     most_started, most_why = most.start(lease_available=True,
                                         transport="MOST",
                                         nbt_aad_active=True)
+    idle = f90logic.ScanPlan("full")
+    idle_started, idle_why = idle.start(lease_available=True,
+                                        transport="HSFZ",
+                                        nbt_aad_active=False)
     transport, report = _run_scan(_healthy_ecus())
     res = BenchResult("nbt-aad-active", seed, _counts(report),
                       render=report.render(), wire_log=transport.log)
-    res.check("HSFZ scan runs with NBT-AAD active", started, why)
+    res.check("HSFZ scan refused busy with NBT-AAD active "
+              "(no contention)",
+              not started and "busy" in why
+              and "detection-only" in why, why)
     res.check("MOST diagnostics refused (NBT-AAD untouched)",
               not most_started and "MOST" in most_why, most_why)
+    res.check("new HSFZ plan runs once NBT-AAD inactive",
+              idle_started, idle_why)
     res.check("full scan still 36 ok over HSFZ", res.counts["ok"] == 36)
     res.check("no cluster/HUD sender in wire log (read-only only)",
               all(_is_read_only(uds) for _, uds in transport.log))

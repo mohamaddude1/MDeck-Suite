@@ -60,12 +60,21 @@ from mdeck import writeops
 assert writeops.simulate_all()["ok"]
 assert all(f["car_proven"] is False for f in writeops.FEATURES)
 assert {f["connector"] for f in writeops.FEATURES} == \
-    {263, 264, 265, 266, 267, 269, 272, 273}
+    set(range(260, 271)) | {272, 273, 274}
+assert len(writeops.FEATURES) == 17
+assert all("mock-tested" in f["tier"] for f in writeops.FEATURES
+           if f["connector"] not in (273, 274))
+assert all("placeholder plan only" in f["tier"]
+           for f in writeops.FEATURES
+           if f["connector"] in (263, 266, 270))
+assert [f["tier"] for f in writeops.FEATURES
+        if f["connector"] == 273][0].startswith("ABSENT")
+assert len(writeops.simulate_all()["checks"]) == 48
 import sys as _s; _s.path.insert(0, "release")
 from release_core import bundle as _b
-assert _b.RC_VERSION == "10.0.0-rc1", _b.RC_VERSION
-assert _b.STAGING_CLASS[273] == "B" and _b.STAGING_CLASS[274] == "E"
-print("invariants OK: allocation/registry/action-blocks/stdlib/apply-refused/payload-policy/writeops-10.0.0-rc1")
+assert _b.RC_VERSION == "13.0.0-rc1", _b.RC_VERSION
+assert _b.STAGING_CLASS[273] == "E" and _b.STAGING_CLASS[274] == "E"
+print("invariants OK: allocation/registry/action-blocks/stdlib/apply-refused/payload-policy/writeops-13.0.0-rc1-273-absent-48-checks")
 PY
 echo "== native workers (phase 9) =="
 make -C native test

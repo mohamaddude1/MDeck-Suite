@@ -37,7 +37,7 @@ cmake -S framework/native -B /tmp/mdeck-native && cmake --build /tmp/mdeck-nativ
 | Plugin link | `-fPIC -shared -fno-exceptions --allow-shlib-undefined -soname` (`build.sh:46`) | same shape | + `-fvisibility=hidden`, `--exclude-libs,ALL` (`tools/build.sh:37-38,83`) | all of it; sole export `pluginAppInfo` |
 | Post-link gate | — | `nm -D -u \| grep bd_` (`build.sh:115`) | aeabi count + export list (`tools/build.sh:90-93`) | nm gate adapted to `mdeck_`, exact export list |
 | Licence gate | framework-pair refusal (`build.sh:9-11`) | same (`build.sh:9-11`) | `qcc -V` or exit (`tools/build.sh:132`) | both refusals, in `qnx-check` |
-| Strobe gates | `MSTROBE_GATES` default 0 (`build.sh:97-99`) | BEAMer worker | — | compiled **in** (`=1`), no bypass |
+| Strobe gates | `MSTROBE_GATES` default 0 (`build.sh:97-99`) | BEAMer worker | — | gates in logic; Makefile macro `=1` is **not referenced** by MDeck C source (no bypass either way) |
 | Static helper | `fileops.c -static` (`build.sh:122`) | `fileops.c -static` (`build.sh:47`) | — | porter step (QNX-PORT.md), not host-built |
 
 `-mno-unaligned-access` is ARM-only: host gcc/clang on x86 reject it
@@ -50,11 +50,27 @@ QNX compile/link/ABI, RHMI plugin C++, DescFile exact schema, on-car
 paths/permissions, HU→ZGW reachability. See `../QNX-PORT.md` §5.
 
 ## Phase 9 workers (2026-12-14)
-`include/mdeck_workers.h` + `src/mdeck_workers.c`: full write-capable
-logic for 260-269 + 272 tune slot (clear, flap, strobe actuation,
-accent/effects/restart, CBS/history, xDrive, tune interlocks),
-mirrored in `mdeck/workers.py`. 862 shared vectors
-(`tests/vectors_workers.txt`) byte-identical gcc == clang == Python;
-gcc ASan+UBSan clean (`make test-asan`; clang sanitizer runtimes
-absent on this box). Spec + citations: `docs/phase9-native-workers.md`.
+`include/mdeck_workers.h` + `src/mdeck_workers.c`: write-capable
+logic for 260-269 + 272 tune slot where a sendable sequence exists
+(clear, flap, strobe actuation, accent/effects/restart,
+CBS/history validators, xDrive, tune interlocks) -- not full:
+launch/accent are placeholder plans only, tune is placeholder-only
+without captured vendor+twin evidence, and there are no native
+History/CBS sequence ports (standalone plans fail closed; see
+missing list below). Mirrored in `mdeck/workers.py`.
+1,274 shared vectors
+(`tests/vectors_workers.txt`, 980 unique) byte-identical
+gcc == clang == Python; gcc ASan+UBSan clean (`make test-asan`;
+clang sanitizer runtimes absent on this box). Spec + citations:
+`docs/phase9-native-workers.md`, `docs/phase12-fix2-f90.md`
+(FLM01 car-proven map + pacing mirrored in native plans;
+map tier only, native payload still 0/15).
 Built+mock-tested only; no QNX payload, nothing on the car.
+Missing for a QNX payload (0/15): HSFZ transport/lease client,
+RHMI C++ plugin, DescFiles, worker mains, witness acquisition,
+service-history file/marker sequence port, CBS poll sequence port
+(Python canonical; native standalone plans fail closed), accent
+file worker, UI/launcher, signing/update, install staging.
+NBT-AAD via NBTApps is foreign, detection-only: never
+installed/updated/removed/renumbered by MDeck; HSFZ-only
+diagnostics, no second Android Auto path, no HUD/cluster sender.

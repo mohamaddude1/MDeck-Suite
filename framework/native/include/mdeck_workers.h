@@ -1,17 +1,33 @@
 /* MDeck Phase 9 native workers: portable C99, no QNX/BMW headers, no I/O.
  *
- * Full write-capable logic for connectors 260-269 (+272 tune slot):
- * gauges/twin-bank, shift, warm-up, launch, fault scan/clear, exhaust
- * flap, MStrobe actuation, MTools accent/effects/restart, MService
- * CBS/history, SaveDiag, Sport/xDrive, tune interlocks. Functions return
+ * Portable write-sequence logic for connectors 260-269 (+272 tune
+ * slot interlocks): gauges/twin-bank, shift, warm-up, launch, fault
+ * scan/clear, exhaust flap, MStrobe actuation, MTools
+ * accent/effects/restart, MService CBS/history validators +
+ * fail-closed standalone plans, SaveDiag, Sport/xDrive.  This is
+ * NOT the full payload: the history copy/marker/rewrite and CBS
+ * poll sequences are Python-canonical (workers.py) and not yet
+ * ported to C, tune vendor bytes are placeholder-only here, and
+ * there is no HSFZ transport/lease client, RHMI plugin,
+ * DescFiles, worker mains, witness acquisition, accent file
+ * worker, UI/launcher, signing/update or staging in this code
+ * (native QNX payload 0/15; see framework/native/README.md).
+ * Functions return
  * action plans (ecu + UDS bytes) for the QNX worker to send under the
  * diagnostic lease; state machines consume reply codes. Hand-back and
- * restore plans are always available and never gated. Confirm + fresh
- * Park/speed-0 witnesses interlock every actuation.
+ * restore plans are always available and never gated (handback=1).
+ * Confirm + fresh Park/speed-0 witnesses interlock every actuation.
+ * Confirm contract (Phase 13 D-M2): canonical confirm=1 does NOT
+ * name a target; the adapter/UI layer must require a named confirm
+ * ("flap:open", "tune:2", ...) before requesting a canonical plan.
+ * Never expose the bare canonical confirm directly to a UI.
  *
  * Mirror of framework/mdeck/workers.py; shared vectors in
  * tests/vectors_workers.txt must agree line for line (gcc + clang,
- * ASan/UBSan). Only DID 4205/586F scalings are corroborated; other
+ * ASan/UBSan). DID 4205/586F use the upstream unsigned forms
+ * with sentinel/range rejection; 586F low-pressure signedness
+ * is still UNVERIFIED on this F90 (the s16-hPa form is not
+ * identical at sentinel/high raw and is not used); other
  * channels pass raw flagged unverified. DA2E Park encoding unresolved:
  * uncalibrated decode fails closed. Twin DME 0x12/0x13 never merged;
  * KAFAS 0x5D. AirPlay GPL receiver is separate and not in this code;
@@ -73,7 +89,7 @@ int mw_witness_read_plan(mdeck_plan *plan);
  * park_b3, park_b4, need_witness; returns 1 calibrated 0 refused. */
 int mw_da2e_calibration(const int samples[12], int out[4]);
 
-/* 260 Gauges: corroborated scalings only. */
+/* 260 Gauges: upstream unsigned 4205/586F forms only. */
 int64_t mw_decode_4205_milli_kpa(int64_t raw);
 int64_t mw_decode_586f_milli_bar(int64_t raw);
 /* out[5]: status, headline, delta, weaker_ecu, alert (off by default) */
@@ -151,7 +167,9 @@ int mw_flap_probe_actions(int next_step, int mode, int owner, int park,
 
 /* 265 MStrobe: mask bits mirror/rear/FLM/timed (see workers.py). */
 /* confirm=1 exactly and session_mask covering mask (sessions
- * opened via mw_strobe_sessions first) are required per step. */
+ * opened via mw_strobe_sessions first) are required per step.
+ * pwm drives held + FLM: pwm=0 is a dark step (held hand-back,
+ * FLM routine stop, handback=1), never held-on at 100. */
 int mw_strobe_step(int mask, int pwm, int ticks, int park,
                    int64_t speed_mkph, int64_t age_ms, int confirm,
                    int session_mask, mdeck_plan *plan);
@@ -166,6 +184,37 @@ int mw_lamp_allowed(int d542, unsigned code, unsigned on);
 int mw_strobe_timed_action(int fn, int ticks, mdeck_plan *plan);
 int mw_strobe_brake_actions(int ticks, mdeck_plan *plan);
 int mw_strobe_held_action(int output, int value, mdeck_plan *plan);
+/* FLM01 channel map CAR-PROVEN on the maintainer's F90 2026-12-14 (map
+ * only, not whole app; symmetric 0x43/0x44; CHn = nth pair):
+ * DRL/ring CH1+10, low CH2+3+9, high CH5+7, cornering CH6,
+ * side marker CH4, nothing CH8+11+12, NO front-indicator
+ * channel (mirror-repeater/BDC route).  Element codes:
+ * 0 drl 1 low 2 high 3 cornering 4 side_marker 5 indicator
+ * 6 none.  Low/none/indicator refused on (dipped rule);
+ * pwm=0 refused for every element/channel (all-zero frame is
+ * invalid, routine stop is the only off; Phase 13 D-L3). */
+int mw_flm_element_plan(int ecu, int element, int pwm,
+                        mdeck_plan *plan);
+int mw_flm_channel_plan(int ecu, int channel, int pwm,
+                        mdeck_plan *plan);
+/* FLM pacing: min toggle interval + timeout cooldown backoff
+ * (host bounds; hand-back never paced).  Index 0=0x43 1=0x44. */
+typedef struct {
+    int64_t min_toggle_ms, cooldown_ms;
+    int64_t last_ms[2], cooldown_until_ms[2];
+    int timeouts[2];
+} mw_flm_pacer;
+void mw_flm_pacer_init(mw_flm_pacer *p, int64_t min_toggle_ms,
+                       int64_t cooldown_ms);
+/* 1 allowed 0 wait (*wait_ms set); handback always allowed. */
+int mw_flm_pace_check(mw_flm_pacer *p, int ecu, int64_t now_ms,
+                      int handback, int64_t *wait_ms);
+void mw_flm_pace_record(mw_flm_pacer *p, int ecu, int64_t now_ms);
+/* Timeout: stop hand-back plan + cooldown; returns cooldown
+ * until ms, or -1 on bad input. */
+int64_t mw_flm_pace_timeout(mw_flm_pacer *p, int ecu,
+                            int64_t now_ms, mdeck_plan *plan);
+void mw_flm_pace_success(mw_flm_pacer *p, int ecu);
 
 /* 266 MTools */
 /* Restart gated (confirm=1 + Park/speed-0) for apply and restore;

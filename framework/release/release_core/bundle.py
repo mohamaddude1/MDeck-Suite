@@ -2,8 +2,9 @@
 
 Builds a versioned host-rehearsal bundle (zip) from the payload policy
 -- placeholders/notices + writeops manifest only, because payload
-classes are A=0 B=13 C=1 E=1 (docs/payload-map.md): no QNX binary
-exists to ship yet; write sequences are built+mock-tested host-side. The
+classes are A=0 B=12 C=1 D=0 E=2 (273 Updates + 274 launcher
+reserved/ABSENT): no QNX binary exists to ship yet; write sequences
+(except 273 ABSENT) are built+mock-tested host-side. The
 builder therefore REFUSES binary payloads outright (.so, *-qnx,
 packages/*.zip, AirPlay receiver, NBT-AAD anything) rather than
 trusting callers, and verify_bundle re-checks a built zip for the
@@ -24,8 +25,8 @@ consistency/tamper-evidence against the manifest, NOT authenticity.
 Authenticity needs the bundle sha256 (or chain_root) compared through
 a trusted out-of-band channel; a forged ``signed: true`` is refused.
 Licences preserved: MIT notices for all three cores with pins,
-GPL AirPlay separate/excluded notice, PolyForm NBT-AAD excluded
-notice, iDriveDeck rebuild-from-source note. No BMW/QNX proprietary
+GPL AirPlay separate/excluded notice, PolyForm NBT-AAD foreign
+(via NBTApps, detection-only) excluded notice, iDriveDeck rebuild-from-source note. No BMW/QNX proprietary
 library, data or text is included.
 """
 import hashlib
@@ -48,12 +49,14 @@ from mdeck.installer import Refusal  # noqa: E402
 PINS = {"CalgonDD/Custom-ID6-Apps": "v1.8.9 (e1c34a20)",
         "inotbarnacle/iDriveDeck": "9c947a55 (post-v0.7.20 main)",
         "mygse/dds-owldrive-mg1": "v2.34 (13c2ecd)"}
-# docs/payload-map.md s1, Phase 9 update: A=0 B=13 C=1 D=0 E=1.
-# 273 Updates moved E->B: signed-update staging sequence is built+
-# mock-tested (mdeck/writeops.py, docs/signed-updates.md) and staged
-# in the bundle; only 274 launcher remains reserved/no-payload.
+# Phase 12: A=0 B=12 C=1 D=0 E=2.  273 Updates is ABSENT from the
+# canonical bundles (reserved, unsigned, anti-downgrade unwired;
+# mdeck/writeops.py FEATURES tier ABSENT, docs/signed-updates.md
+# design only) and 274 launcher is reserved/no-payload: both E.
+# The host rehearsal placeholder folder for 273 is allocation/
+# rollback rehearsal only, not a shipped Updates app.
 STAGING_CLASS = {**{c: "B" for c in range(260, 271)},
-                 271: "C", 272: "B", 273: "B", 274: "E"}
+                 271: "C", 272: "B", 273: "E", 274: "E"}
 MANIFEST_NAME = "bundle-manifest.json"
 NOTICE_NAME = "NOTICE.txt"
 RESERVED_NAMES = {MANIFEST_NAME, NOTICE_NAME,
@@ -65,12 +68,21 @@ RESERVED_NAMES = {MANIFEST_NAME, NOTICE_NAME,
 # in-bundle), installer GUI shell, pipeline rehearsal.  Major bump
 # 7->9 because Phase 8 was hardening-only (no bundle) and Phase 9
 # changes payload content/policy.  10.0.0-rc1 Phase 10: audit-D
-# logic fixes changed the writeops manifest text, so the bundle
-# bytes changed and the version bumps with them -- never reuse
-# 7.0.0-rc1 or 9.0.0-rc1 for new content.  -rc1 load-bearing: no
-# QNX binary exists (A=0), bundle UNSIGNED, nothing installs on a
-# car, never present as final 10.0.0.
-RC_VERSION = "10.0.0-rc1"
+# logic fixes changed the writeops manifest text.  12.0.0-rc1
+# Phase 12: Fix3 writeops manifest (15 features, 273 ABSENT,
+# simulate_all 48 checks) + staging class 273 B->E changed the
+# bundle bytes, so the version bumps with them -- never reuse
+# 7.0.0-rc1, 9.0.0-rc1 or 10.0.0-rc1 for new content.
+# 12.0.1-rc1 Phase 12 FINAL INTEGRATION2: Fix2 F90 logic
+# (FLM01 car-proven map baked, R1-R8) changed the writeops
+# manifest bytes, so 12.0.0-rc1 is likewise never reused.
+# 13.0.0-rc1 Phase 13 INTEGRATION: audit-D tier wording
+# (17-entry writeops manifest, placeholder tiers) changed
+# writeops-manifest bytes, so 12.0.1-rc1 is never reused.
+# -rc1 load-bearing: no QNX binary exists (A=0), bundle
+# UNSIGNED, nothing installs on a car, never present as
+# final 13.0.0.
+RC_VERSION = "13.0.0-rc1"
 
 # Licence bundle (phase 7): full MIT texts for the three cores at
 # their pinned copyright lines, the Barlow OFL 1.1 text (font itself
@@ -97,12 +109,14 @@ _GPL_EXCLUDED_NOTICE = (
     "MDeck payload. Dropping connector 271 removes GPL from the\n"
     "suite entirely.\n")
 _POLYFORM_EXCLUDED_NOTICE = (
-    "NBT-AAD Android Auto: EXCLUDED, foreign, untouched.\n"
+    "NBT-AAD Android Auto via NBTApps: EXCLUDED, foreign,\n"
+    "detection-only, untouched.\n"
     "Required Notice: Copyright (c) 2026 nanaisu - NBT-AAD\n"
     "(https://github.com/Sq00ky/Supra-iDrive6-Android-Auto)\n"
     "NBT-AAD is PolyForm Noncommercial 1.0.0. No NBT-AAD code,\n"
-    "binary or asset is included in this bundle, staged by MDeck,\n"
-    "or touched by the installer; coexistence is HSFZ-only\n"
+    "binary or asset is included in this bundle; MDeck never\n"
+    "installs/updates/removes/renumbers it and the installer\n"
+    "never touches it; coexistence is detection-only, HSFZ-only\n"
     "diagnostics, no second Android Auto path, no HUD/cluster\n"
     "senders, folder byte-identical through install/rollback.\n"
     "Personal use only; never commercialise.\n")
@@ -166,7 +180,7 @@ def notice_bundle(version):
         "",
         "This bundle contains generated manifests, descriptors and",
         "notices only. It contains NO QNX plugin/worker binary (none",
-        "has been built; payload classes A=0 B=13 C=1 E=1), NO BMW or",
+        "has been built; payload classes A=0 B=12 C=1 D=0 E=2), NO BMW or",
         "QNX proprietary library/data/text, and nothing that installs",
         "on a car. --apply does not exist.",
         "",
@@ -190,12 +204,18 @@ def notice_bundle(version):
         "    program, excluded. The MDeckAirplay folder is",
         "    notice-only (connector reservation). If it ever ships,",
         "    it ships separately with its corresponding source.",
-        "  - NBT-AAD Android Auto: PolyForm Noncommercial, foreign,",
-        "    never staged, touched or redistributed by MDeck.",
-        "  - Tune slot (272) and Updates (273) ARE staged (Phase 9",
-        "    write-capable): tune sequence built+mock-tested, vendor",
-        "    wire bytes are profile data at identification; updates",
-        "    accept signed bundles only, unsigned refused.",
+        "  - NBT-AAD Android Auto via NBTApps: PolyForm",
+        "    Noncommercial, foreign, detection-only; never",
+        "    installed/updated/removed/renumbered, staged, touched",
+        "    or redistributed by MDeck; HSFZ-only diagnostics, no",
+        "    second Android Auto path, no HUD/cluster sender.",
+        "  - Tune slot (272) placeholder is staged in this host",
+        "    rehearsal: tune sequence built+mock-tested, vendor",
+        "    wire bytes are profile data at identification.",
+        "  - Updates (273) is ABSENT from the canonical bundles",
+        "    (reserved, bundles unsigned, anti-downgrade unwired);",
+        "    its folder here is a rehearsal placeholder only, not",
+        "    a shipped Updates app; no unsigned update path exists.",
         "  - Barlow Condensed font: Copyright 2017 The Barlow",
         "    Project Authors, SIL Open Font License 1.1. No font",
         "    file ships in this bundle; the OFL text is retained in",
@@ -274,7 +294,8 @@ def bundle_files(version, extra_files=None):
              "README-RELEASE.txt": (
                  f"MDeck Suite {version} host rehearsal bundle.\n"
                  "Generated manifests/descriptors/notices only; no QNX\n"
-                 "binary exists yet (A=0 B=13 C=1 E=1), nothing here\n"
+                 "binary exists yet (A=0 B=12 C=1 D=0 E=2; 273 ABSENT),\n"
+                 "nothing here\n"
                  "installs on a car, --apply does not exist. Verify\n"
                  "with release_core verify before any use. UNSIGNED:\n"
                  "sha256 hash-chain only, no signing key; authenticity\n"
@@ -345,8 +366,8 @@ _ENTRY_KEYS = {"sha256", "size", "connector", "staging_class", "chain"}
 
 def _chain_seed(version):
     meta = json.dumps({"version": version, "pins": PINS,
-                       "staging_classes": {"A": 0, "B": 13, "C": 1,
-                                           "D": 0, "E": 1},
+                       "staging_classes": {"A": 0, "B": 12, "C": 1,
+                                           "D": 0, "E": 2},
                        "payload_policy": payload.payload_policy()},
                       sort_keys=True, separators=(",", ":"))
     return _sha256(b"mdeck-bundle-chain-v2\0" + meta.encode())
@@ -390,8 +411,8 @@ def _manifest(version, files):
     for name, link in links.items():
         entries[name]["chain"] = link
     return {"format": 2, "version": version, "pins": PINS,
-            "staging_classes": {"A": 0, "B": 13, "C": 1, "D": 0,
-                                "E": 1},
+            "staging_classes": {"A": 0, "B": 12, "C": 1, "D": 0,
+                                "E": 2},
             "payload_policy": payload.payload_policy(),
             "files": entries, "chain_algorithm": CHAIN_ALGORITHM,
             "chain_seed": seed, "chain_root": root,
@@ -661,8 +682,8 @@ def verify_bundle(path):
     if manifest.get("pins") != PINS:
         problems.append("bundle pins drifted from CalgonDD v1.8.9 / "
                         "iDriveDeck 9c947a55 / OwlDrive v2.34")
-    if manifest.get("staging_classes") != {"A": 0, "B": 13, "C": 1,
-                                           "D": 0, "E": 1}:
+    if manifest.get("staging_classes") != {"A": 0, "B": 12, "C": 1,
+                                           "D": 0, "E": 2}:
         problems.append("staging class counts != A0 B12 C1 D0 E2")
     if manifest.get("payload_policy") != payload.payload_policy():
         problems.append("payload policy in manifest != canonical policy "

@@ -8,15 +8,23 @@ hand-back tracking) and MUST delegate byte construction here; parity
 tests bind writeops <-> workers <-> native vectors.  Do not add a
 second byte table elsewhere.
 
-Full write-capable feature set for connectors 260-269 (+272 tune slot),
-built on PC against simulated ECUs. Nothing here opens a socket or touches
+Write-capable logic for connectors 260-269 (+272 tune slot) where a
+sendable sequence exists, built on PC against simulated ECUs.
+Not every feature is full: launch-arm (263) and accent-tools (266)
+emit placeholder HU-local plans only (no file worker, nothing
+sendable), tune (272) is placeholder-only until captured vendor +
+twin evidence exists (MHD never sendable; twin send UNVERIFIED),
+and native C has no History/CBS sequence ports (standalone native
+plans fail closed).  Per-feature tiers live in writeops.FEATURES;
+"built+mock-tested" never means placeholder-only features can act. Nothing here opens a socket or touches
 a car: functions return *action plans* (ecu, UDS bytes, kind) that a QNX
 worker would send under the diagnostic lease, and state machines that
 consume replies. Hand-back/restore plans are always available and never
 gated. Confirm prompts + Park/speed-0 witnesses are interlocks on every
 actuation, exactly as designed; no other restrictions are added.
 
-Honest tiers: everything here is built+mock-tested. Car-proven items are
+Honest tiers: everything here is built+mock-tested at most;
+placeholder-only plans are labelled as such per feature (above). Car-proven items are
 only those already proven upstream/on the maintainer's car and are labelled in
 docs/phase9-native-workers.md. DID scalings: 4205/586F use the upstream
 unsigned forms with their sentinel/range rejection (Phase 12 D-M2);
@@ -33,6 +41,14 @@ CBS); the old standalone history erase/add plan is refused.  Flap plans
 emit the primary DME first and the second bank only through the
 conditional second-bank step after the primary answers.  Hand-back
 actions carry ``handback=True`` and are never gated.
+
+Confirm contract (Phase 13 D-M2): canonical plans accept the strict
+low-level ``confirm=1`` (confirm_ok) -- it does NOT name a target.
+Naming the actuation ("flap:open", "tune:2", ...) is the adapter/UI
+layer's job (confirm_named) and must happen before a canonical plan
+is requested; a QNX worker must never expose the bare canonical
+confirm directly to a UI.  Actions carry ``confirm_target`` where
+the target is known so runners can check the naming happened.
 """
 from dataclasses import dataclass, field
 
@@ -83,6 +99,19 @@ class Action:
     confirm_target: str = ""
 
     @property
+    def payload(self):
+        """Runner alias for ``data`` (Phase 12 re-audit R3): the
+        canonical action shape and the writeops/f90logic adapter
+        shape are one contract -- ecu + payload + sendable +
+        handback -- so run_sequence/collector accept either
+        without a translator silently dropping flags."""
+        return self.data
+
+    @payload.setter
+    def payload(self, value):
+        self.data = value
+
+    @property
     def sendable(self):
         """Only real DIAG actions to a real ECU may reach a transport.
         PLACEHOLDER/FILE_OP/RESTART/EFFECT are plans for other
@@ -104,10 +133,21 @@ class Action:
 
 
 def release_condition(action, evidence):
-    """Clear a conditional action only with its exact named
-    evidence string; anything else stays unsendable."""
+    """Clear a conditional action only with source-bound evidence
+    (Phase 12 re-audit R7): a dict naming the exact condition,
+    its source (ECU int or worker name) and non-empty proof
+    bytes (the parsed reply / file-ack payload).  A bare
+    condition string -- which any caller can type -- releases
+    nothing."""
     if not isinstance(action, Action) or not action.condition \
-            or evidence != action.condition:
+            or not isinstance(evidence, dict) \
+            or evidence.get("condition") != action.condition \
+            or not (type(evidence.get("source")) is int
+                    or (isinstance(evidence.get("source"), str)
+                        and evidence["source"])) \
+            or not isinstance(evidence.get("proof"),
+                              (bytes, bytearray)) \
+            or not evidence["proof"]:
         return None
     return Action(action.ecu, action.data, action.kind,
                   handback=action.handback,
@@ -118,8 +158,10 @@ def release_condition(action, evidence):
 def confirm_ok(confirm):
     """Strict confirm (D-L2): True or int 1 only.  Truthy strings,
     2, and other objects never confirm a write.  This is the
-    canonical low-level check; adapters additionally require the
-    confirm to *name* the target (Phase 12 D-M8, confirm_named)."""
+    canonical low-level check and it is caller-named-target-free
+    (Phase 13 D-M2): adapters/UI MUST additionally require the
+    confirm to *name* the target (Phase 12 D-M8, confirm_named)
+    before calling a canonical plan."""
     return confirm is True or (type(confirm) is int and confirm == 1)
 
 
@@ -335,6 +377,15 @@ LAUNCH_MODES = (
 )
 LAUNCH_TIMEOUT_MS = 60000
 LAUNCH_LIFT_KPH = 4
+# Input domain (Phase 12 re-audit R4): monotonic ms and speed are
+# bounded in BOTH mirrors so the crossing interpolation
+# (target-lo)*(t1-t0) cannot overflow int64 in C or diverge from
+# Python.  10^12 ms is ~31 years of monotonic clock; 400 km/h is
+# above every mode finish.  Out-of-domain samples are ignored
+# (event 0, state untouched), never wrapped.
+LAUNCH_MAX_MS = 10 ** 12
+LAUNCH_MAX_MKPH = 400000
+LAUNCH_MIN_MKPH = -1000
 
 
 @dataclass
@@ -469,7 +520,8 @@ class Launch:
         if not _is_int(mkph) or not _is_int(now_ms) \
                 or not _is_int(self.mode) \
                 or not 0 <= self.mode < len(LAUNCH_MODES) \
-                or now_ms < 0 \
+                or not 0 <= now_ms <= LAUNCH_MAX_MS \
+                or not LAUNCH_MIN_MKPH <= mkph <= LAUNCH_MAX_MKPH \
                 or (self.last_ms >= 0 and now_ms <= self.last_ms):
             return 0
         kph = mkph // 1000 if mkph >= 0 else -1
@@ -600,7 +652,11 @@ class ClearFlow:
 
     def _reread(self):
         self.state = 6
-        return OK, self.state, [Action(self.ecu, b"\x19\x02\x0c")], 500
+        # Mandatory outcome re-read is hand-back class (Phase 13
+        # D-H1): read-only, never gated -- gate loss must not
+        # strand the clear outcome unknown.
+        return OK, self.state, [Action(self.ecu, b"\x19\x02\x0c",
+                                       handback=True)], 500
 
     def retry_reread(self):
         """Recovery from reread-unresolved: re-read only, never a
@@ -663,7 +719,8 @@ class ClearFlow:
         acts = []
         if self.extended:
             self.extended = 0
-            acts = [Action(self.ecu, b"\x10\x01")]
+            # Session restore is hand-back (Phase 13 D-H1): ungated.
+            acts = [Action(self.ecu, b"\x10\x01", handback=True)]
         return (OK if verified else UNRESOLVED), self.state, acts, 0
 
 
@@ -754,7 +811,9 @@ def flap_second_bank(primary_action, primary_reply, identifier):
             or primary_action.ecu != ECU_DME_L \
             or primary_action.condition != FLAP_SECOND_CONDITION:
         return None
-    return release_condition(primary_action, FLAP_SECOND_CONDITION)
+    return release_condition(primary_action, {
+        "condition": FLAP_SECOND_CONDITION,
+        "source": ECU_DME_R, "proof": bytes(primary_reply)})
 
 
 def flap_handback_sequence(variant):
@@ -999,6 +1058,12 @@ def strobe_handback_action(output):
 # 0x0D extension right after with the same ticks, so neither may
 # be started alone.  No cap is invented for other functions.
 TIMED_TICK_CAPS = {0x12: 160}
+# Generic host bound for every other timed function (Phase 12
+# re-audit R7): 12000 ticks = 120 s at 10 ms, the adapter's
+# max_run_s.  This is an MDeck sanity/renew bound, NOT profile
+# evidence for any function; a longer hold must be renewed
+# under a fresh gate, never one 65535-tick (655 s) send.
+TIMED_TICK_MAX = 12000
 TIMED_UNVERIFIED = frozenset((0x19,))  # door-handle: may light nothing
 
 
@@ -1012,7 +1077,7 @@ def strobe_timed_action(fn, ticks):
     if not _is_int(fn) or fn not in TIMED_ALLOWLIST \
             or not _is_int(ticks) or not 1 <= ticks <= 0xFFFF \
             or (fn == DIPPED_TIMED_FN and ticks != 1) \
-            or ticks > TIMED_TICK_CAPS.get(fn, 0xFFFF) \
+            or ticks > TIMED_TICK_CAPS.get(fn, TIMED_TICK_MAX) \
             or (fn in (0x0C, 0x0D) and ticks != 1):
         raise ValueError(f"timed function {fn!r} ticks {ticks!r} "
                          "not in the F90 profile allowlist/caps")
@@ -1026,7 +1091,7 @@ def strobe_brake_actions(ticks):
     """Brake timed pair: 0x0C immediately followed by extension
     0x0D with the same ticks (profile s5.2).  ticks=1 ends both
     (hand-back).  There is no representable brake-alone start."""
-    if not _is_int(ticks) or not 1 <= ticks <= 0xFFFF:
+    if not _is_int(ticks) or not 1 <= ticks <= TIMED_TICK_MAX:
         raise ValueError(f"brake ticks {ticks!r} refused")
     return [Action(ECU_BDC, bytes([0x2E, 0xD5, 0x42, 0x00, fn,
                                     ticks >> 8, ticks & 0xFF]),
@@ -1034,15 +1099,206 @@ def strobe_brake_actions(ticks):
             for fn in (0x0C, 0x0D)]
 
 
-def flm_frame_action(ecu, pwm):
-    """FLM01 whole-side routine 31 01 30 00 + 12 x (32 <pwm>)."""
+# FLM01 channel map CAR-PROVEN on the maintainer's F90 (remapped parked
+# 2026-12-14 07:30 CST, symmetric both sides 0x43/0x44).
+# Tier: the channel map only -- not the whole MStrobe app, not
+# on-HU execution.  CHn is the nth (32 <pwm>) pair in the frame.
+# There is NO front-indicator channel on FLM01: front indicator
+# remains the mirror-repeater/BDC held-output route.
+FLM01_CHANNELS = {
+    "drl": (1, 10),          # DRL / ring
+    "low": (2, 3, 9),        # low beam (dipped: never on, below)
+    "high": (5, 7),          # high beam
+    "cornering": (6,),
+    "side_marker": (4,),
+    "none": (8, 11, 12),     # lights nothing on this car
+}
+FLM01_CHANNEL_ELEMENT = {ch: el for el, chs in
+                         FLM01_CHANNELS.items() for ch in chs}
+assert sorted(FLM01_CHANNEL_ELEMENT) == list(range(1, 13))
+# Elements MStrobe may switch ON.  Low beam is mapped and
+# car-proven as a channel, but dipped beam is never pulsed or
+# switched on by MStrobe (lamp_allowed, D-H5): low channels are
+# forced 0 in every frame.  "none" channels are forced 0 too.
+FLM01_ON_ELEMENTS = ("drl", "high", "cornering", "side_marker")
+FLM01_ELEMENT_CODES = {"drl": 0, "low": 1, "high": 2,
+                       "cornering": 3, "side_marker": 4,
+                       "indicator": 5, "none": 6}
+# Pacing (the maintainer, 2026-12-14: occasional FLM timeout toggling
+# fast).  Host bounds, not car facts: at most one FLM frame
+# toggle per side per 250 ms; a timeout imposes a 1 s cooldown
+# (x2/x3/x4 on consecutive timeouts) with routine-stop
+# hand-back.  Hand-back/stop itself is never paced or gated.
+FLM_MIN_TOGGLE_MS = 250
+FLM_TIMEOUT_COOLDOWN_MS = 1000
+
+
+def _flm_levels_frame(levels):
+    """12 channel levels (CH1..CH12) -> routine frame bytes.
+    Low/none channels forced 0 whatever the caller stored."""
+    vals = list(levels)
+    if len(vals) != 12 or any(not _is_int(v) or not 0 <= v <= 100
+                              for v in vals):
+        raise ValueError(f"FLM levels {levels!r} refused")
+    for ch in FLM01_CHANNELS["low"] + FLM01_CHANNELS["none"]:
+        vals[ch - 1] = 0
+    return bytes([0x31, 0x01, 0x30, 0x00]) + b"".join(
+        bytes([0x32, v]) for v in vals)
+
+
+def flm_composed_action(ecu, levels):
+    """Composed FLM01 frame from 12 channel levels (car-proven
+    map; low/none forced 0).  An all-zero composed frame is
+    INVALID (Phase 13 D-L3): it would leave the routine running
+    at 0% with prior levels unrestored, and runner gate-binding
+    would treat it as actuation.  Routine stop
+    (flm_stop_action) is the only off/hand-back."""
+    if not _is_int(ecu) or ecu not in (ECU_FLM_L, ECU_FLM_R):
+        raise ValueError(f"FLM ecu {ecu!r} refused")
+    frame = _flm_levels_frame(levels)
+    if not any(frame[5::2]):
+        raise ValueError("all-zero FLM01 composed frame refused: "
+                         "routine stop is the only off "
+                         "(flm_stop_action)")
+    return Action(ecu, frame)
+
+
+def flm_element_action(ecu, element, pwm):
+    """One named element at pwm, every other channel 0.
+    Refused: indicator (no FLM01 channel -- mirror route),
+    none (lights nothing), low on (dipped, lamp_allowed), and
+    pwm=0 for every element (all-zero frame; stop is the only
+    off, Phase 13 D-L3)."""
+    if not _is_int(ecu) or ecu not in (ECU_FLM_L, ECU_FLM_R) \
+            or not _is_int(pwm) or not 0 <= pwm <= 100 \
+            or element not in FLM01_ELEMENT_CODES:
+        raise ValueError(f"FLM element {element!r} pwm {pwm!r} "
+                         "refused")
+    if element == "indicator":
+        raise ValueError("no front-indicator channel on FLM01 "
+                         "(car-proven 2026-12-14); mirror-repeater"
+                         "/BDC route only")
+    if element == "none" and pwm:
+        raise ValueError("FLM01 CH8/11/12 light nothing on this "
+                         "car (car-proven map)")
+    if element == "low" and pwm:
+        raise ValueError("dipped/low beam never switched on by "
+                         "MStrobe (lamp_allowed), map notwithstanding")
+    levels = [0] * 12
+    for ch in FLM01_CHANNELS.get(element, ()):
+        levels[ch - 1] = pwm
+    return flm_composed_action(ecu, levels)
+
+
+def flm_channel_action(ecu, channel, pwm):
+    """One channel (1..12) at pwm, others 0 -- mapper/test frame.
+    Low/none channels refused on, pwm=0 refused (all-zero
+    frame; stop is the only off); see flm_element_action."""
+    if not _is_int(channel) or channel not in FLM01_CHANNEL_ELEMENT:
+        raise ValueError(f"FLM channel {channel!r} refused")
+    element = FLM01_CHANNEL_ELEMENT[channel]
+    if pwm and element not in FLM01_ON_ELEMENTS:
+        raise ValueError(f"FLM01 CH{channel} is {element}: "
+                         "refused on (dipped/nothing)")
     if not _is_int(ecu) or ecu not in (ECU_FLM_L, ECU_FLM_R) \
             or not _is_int(pwm) or not 0 <= pwm <= 100:
         raise ValueError(f"FLM ecu {ecu!r} pwm {pwm!r} refused")
-    # pwm=0 whole-side frame is NOT a routine stop and does not
-    # restore prior FLM levels (profile s5.3); hand-back uses
-    # flm_stop_action.  Label the zero frame unverified.
-    return Action(ecu, _flm_frame(pwm), unverified=(pwm == 0))
+    levels = [0] * 12
+    levels[channel - 1] = pwm
+    return flm_composed_action(ecu, levels)
+
+
+def flm_frame_action(ecu, pwm):
+    """FLM01 whole-side frame: every ON element (DRL/high/
+    cornering/side-marker, car-proven map) at pwm; low/none
+    channels 0.  pwm=0 is INVALID (all-zero frame, Phase 13
+    D-L3); hand-back uses flm_stop_action (routine stop)."""
+    if not _is_int(ecu) or ecu not in (ECU_FLM_L, ECU_FLM_R) \
+            or not _is_int(pwm) or not 0 <= pwm <= 100:
+        raise ValueError(f"FLM ecu {ecu!r} pwm {pwm!r} refused")
+    levels = [0] * 12
+    for el in FLM01_ON_ELEMENTS:
+        for ch in FLM01_CHANNELS[el]:
+            levels[ch - 1] = pwm
+    return flm_composed_action(ecu, levels)
+
+
+class FlmPacer:
+    """Per-side FLM toggle pacing/debounce + timeout cooldown.
+
+    check() before emitting a frame toggle; record() when one
+    is emitted; timeout() on a reply timeout (returns the
+    routine-stop hand-back action + cooldown); success() on a
+    positive reply resets consecutive-timeout backoff.
+    Hand-back checks always pass.  Times are monotonic ms;
+    out-of-domain/non-monotonic times fail closed (wait)."""
+
+    def __init__(self, min_toggle_ms=FLM_MIN_TOGGLE_MS,
+                 cooldown_ms=FLM_TIMEOUT_COOLDOWN_MS):
+        if not _is_int(min_toggle_ms) or min_toggle_ms < 0 \
+                or not _is_int(cooldown_ms) or cooldown_ms < 0:
+            raise ValueError("FLM pacing bounds must be int >= 0")
+        self.min_toggle_ms = min_toggle_ms
+        self.cooldown_ms = cooldown_ms
+        self._last = {ECU_FLM_L: None, ECU_FLM_R: None}
+        self._cooldown_until = {ECU_FLM_L: 0, ECU_FLM_R: 0}
+        self._timeouts = {ECU_FLM_L: 0, ECU_FLM_R: 0}
+
+    @staticmethod
+    def _ecu_ok(ecu):
+        return _is_int(ecu) and ecu in (ECU_FLM_L, ECU_FLM_R)
+
+    def check(self, ecu, now_ms, handback=False):
+        """(allowed, wait_ms)."""
+        if handback:
+            return True, 0
+        if not self._ecu_ok(ecu) or not _is_int(now_ms) \
+                or now_ms < 0:
+            return False, self.min_toggle_ms
+        wait = 0
+        if now_ms < self._cooldown_until[ecu]:
+            wait = max(wait, self._cooldown_until[ecu] - now_ms)
+        last = self._last[ecu]
+        if last is not None:
+            if now_ms < last:
+                return False, self.min_toggle_ms
+            if now_ms - last < self.min_toggle_ms:
+                wait = max(wait, self.min_toggle_ms
+                           - (now_ms - last))
+        return wait == 0, wait
+
+    def record(self, ecu, now_ms):
+        if self._ecu_ok(ecu) and _is_int(now_ms) and now_ms >= 0:
+            # Monotonic enforcement (Phase 13 D-L2): a backwards
+            # record must not reopen the toggle window.
+            last = self._last[ecu]
+            self._last[ecu] = now_ms if last is None \
+                else max(last, now_ms)
+
+    def timeout(self, ecu, now_ms):
+        """Timeout recovery: stop hand-back + cooldown backoff.
+        Returns (stop_action_or_None, cooldown_until_ms)."""
+        if not self._ecu_ok(ecu) or not _is_int(now_ms) \
+                or now_ms < 0:
+            return None, 0
+        self._timeouts[ecu] += 1
+        backoff = self.cooldown_ms * min(self._timeouts[ecu], 4)
+        # Monotonic enforcement (Phase 13 D-L2): a timeout
+        # stamped earlier than the last toggle must not move
+        # the cooldown (or last-toggle) backwards.
+        last = self._last[ecu]
+        eff = now_ms if last is None else max(last, now_ms)
+        self._cooldown_until[ecu] = max(
+            self._cooldown_until[ecu], eff + backoff)
+        self._last[ecu] = eff
+        return flm_stop_action(ecu), self._cooldown_until[ecu]
+
+    def success(self, ecu):
+        if self._ecu_ok(ecu):
+            self._timeouts[ecu] = 0
+
+    def timeouts(self, ecu):
+        return self._timeouts.get(ecu, 0)
 
 
 def flm_stop_action(ecu):
@@ -1070,11 +1326,19 @@ def strobe_step(mask, pwm, ticks, park, speed_mkph, age_ms,
     step can no longer run confirm-less or session-less; sequencing
     sessions -> steps is enforced by the arguments, fail-closed
     defaults). Virtual BDC outputs 0x0D/0x0E and timed fn
-    0x06/0x07/0x08 are unrepresentable in the mask."""
+    0x06/0x07/0x08 are unrepresentable in the mask.
+    pwm drives held outputs AND FLM frames (Phase 13 D-M2):
+    pwm=0 is a dark step -- held outputs are handed back
+    (per-output release, handback=True), FLM sides get routine
+    stop (handback=True), never held-on at 100 or an all-zero
+    FLM frame.  Intermediate held values carry the unverified
+    linearity label.  Timed bits follow ticks (ticks=1 ends,
+    handback=True).  Confirm here is the canonical bare
+    confirm=1; naming the target is the adapter's job (header)."""
     if not _is_int(mask) or not _is_int(session_mask) \
             or not _is_int(pwm) or not _is_int(ticks) \
             or mask & ~0xFF or session_mask & ~0xFF \
-            or not 0 <= pwm <= 100 or not 1 <= ticks <= 0xFFFF:
+            or not 0 <= pwm <= 100 or not 1 <= ticks <= TIMED_TICK_MAX:
         return INVALID, []
     if mask & (1 << 6):
         return INVALID, []   # timed dipped beam: lamp_allowed refuses
@@ -1089,9 +1353,12 @@ def strobe_step(mask, pwm, ticks, park, speed_mkph, age_ms,
         if not mask & (1 << bit):
             continue
         if bit in HELD:
-            out.append(strobe_held_action(HELD[bit], 100))
+            out.append(strobe_handback_action(HELD[bit])
+                       if pwm == 0
+                       else strobe_held_action(HELD[bit], pwm))
         elif bit in FLM:
-            out.append(flm_frame_action(FLM[bit], pwm))
+            out.append(flm_stop_action(FLM[bit]) if pwm == 0
+                       else flm_frame_action(FLM[bit], pwm))
         else:
             out.append(strobe_timed_action(TIMED[bit], ticks))
     return OK, out
@@ -1308,7 +1575,8 @@ def cbs_family_from_f150(ecu, reply):
     labelled as the DME therefore proves nothing."""
     if not _is_int(ecu) or ecu not in CBS_MODULES \
             or not isinstance(reply, (bytes, bytearray)) \
-            or len(reply) < 6 or bytes(reply[:3]) != b"\x62\xf1\x50":
+            or len(reply) != 6 or bytes(reply[:3]) != b"\x62\xf1\x50":
+        # Exact length (R6): trailing bytes are not an F150 reply.
         return None
     index = (reply[3] << 16) | (reply[4] << 8) | reply[5]
     fam = CBS_FAMILIES.get(index)
@@ -1419,11 +1687,16 @@ class CbsSequence:
     bound) -> await-save (all replies saved, exact blob evidence)
     -> reset-sent -> polling (bounded, poll module) / refusal-read
     -> cluster-relist -> done | refused | unresolved.
-    The reset is emitted only after: owner listed, owner+cluster
-    F150 families are this F90's CBS 6 families, item seen in the
-    poll module (owner, else cluster fallback), before-state from
-    that poll module, all module replies saved, fresh gate and a
-    confirm naming the item.  DSC version-5 22 F101 pre-read is
+    The reset is emitted only after: ALL THREE modules (cluster
+    0x60, DME 0x12, DSC 0x29) listed with this F90's CBS 6 F150
+    families (Phase 13 D-M6: a non-owner DSC NRC/absent reply
+    refuses -- "all-module reads saved" must be literally true),
+    item seen in the poll module (owner, else cluster fallback),
+    before-state from that poll module, all module replies saved,
+    fresh gate and a confirm naming the item.  A malformed
+    cluster relist lands in unresolved with the outcome already
+    known; retry_relist() (bounded) or finish_unresolved()
+    (terminal-with-outcome) recovers -- begin() never wedges.  DSC version-5 22 F101 pre-read is
     unrepresentable on this F90 (DSC_G11 is CBS 6; a v5 reply
     fails closed as a profile mismatch).  A possibly-delivered
     reset is never retransmitted."""
@@ -1441,6 +1714,8 @@ class CbsSequence:
         self.outcome = None      # took|unchanged|refused|unresolved
         self.refusal_reason = None
         self._save_blob = None
+        self._relist_retries = 0
+        self.relist_failed = False
 
     @property
     def unresolved(self):
@@ -1457,8 +1732,9 @@ class CbsSequence:
             return UNRESOLVED, self.state, []
         if not _is_int(item) or item not in CBS_OFFERED:
             return INVALID, self.state, []
-        if not confirm_named(confirm, f"cbs-reset:{item:02x}") \
-                and not confirm_ok(confirm):
+        if not confirm_named(confirm, f"cbs-reset:{item:02x}"):
+            # Named confirm only (R6): bare 1/True no longer begins
+            # even the read phase.
             return CONFIRM, self.state, []
         if not gate_ok(park, speed_mkph, age_ms):
             return GATE, self.state, []
@@ -1479,11 +1755,19 @@ class CbsSequence:
     def _reads_complete(self):
         owner = self.modules.get(self.owner, {})
         cluster = self.modules.get(ECU_KOMBI, {})
-        for mod in (owner, cluster):
+        # Phase 13 D-M6: every module's evidence is required,
+        # owner or not -- the save blob must contain a real
+        # F150 index + raw list for cluster, DME and DSC alike.
+        for ecu in CBS_MODULES:
+            mod = self.modules.get(ecu, {})
             fam = mod.get("family")
             if not fam or not fam["f90"] or fam["version"] != 6 \
-                    or not mod.get("listed"):
+                    or not mod.get("listed") or not mod.get("raw"):
                 self.state, self.outcome = "refused", "refused"
+                self.refusal_reason = (
+                    f"CBS module 0x{ecu:02X} evidence absent/"
+                    "non-F90/unlisted; all-module reads required, "
+                    "reset refused")
                 return UNRESOLVED, self.state, []
         if self.item in owner.get("items", {}):
             self.poll_ecu = self.owner
@@ -1583,6 +1867,37 @@ class CbsSequence:
         return OK, self.state, [self._emit(ECU_KOMBI,
                                            b"\x22\x10\x01")]
 
+    MAX_RELIST_RETRIES = 5
+
+    def retry_relist(self):
+        """Recovery from a malformed cluster relist (Phase 13
+        D-M6): re-emit the cluster list read, bounded.  The
+        reset outcome is already known and never changes here;
+        exhausting retries ends terminal-with-outcome
+        (relist_failed=True) instead of wedging begin()."""
+        if self.state != "unresolved" \
+                or self.outcome not in ("took", "unchanged",
+                                        "refused"):
+            return INVALID, self.state, []
+        if self._relist_retries >= self.MAX_RELIST_RETRIES:
+            return self.finish_unresolved()
+        self._relist_retries += 1
+        return self._cluster_relist()
+
+    def finish_unresolved(self):
+        """Terminal-with-outcome (Phase 13 D-M6): accept the
+        known outcome without the cluster relist evidence,
+        labelled relist_failed.  Only from unresolved with a
+        known outcome; a fresh begin() is then allowed."""
+        if self.state != "unresolved" \
+                or self.outcome not in ("took", "unchanged",
+                                        "refused"):
+            return INVALID, self.state, []
+        self.relist_failed = True
+        self.state = "done"
+        return (OK if self.outcome == "took" else UNRESOLVED), \
+            self.state, []
+
     def evidence_saved(self, saved_blob, park, speed_mkph, age_ms,
                        confirm):
         """All-replies save evidence (exact blob read back) + fresh
@@ -1629,7 +1944,8 @@ def _days_in_month(year, month):
 
 def history_record_valid(record, new_entry=False):
     """Record validation.  Structural: length/count, real calendar
-    date (31 Feb refused), year >= 2000, dealer printable with
+    date (31 Feb refused), year >= 2000 (new entry <= 2100 and
+    a non-empty dealer, R6), dealer printable with
     nothing after the first NUL (sh_build_add C-string shape),
     statuses 1-3, item codes non-zero.  A NEW entry additionally
     requires known, non-duplicate item codes (sh_parse_codes);
@@ -1647,6 +1963,7 @@ def history_record_valid(record, new_entry=False):
     day, month = record[0], record[1]
     year = (record[2] << 8) | record[3]
     if not 1 <= month <= 12 or year < 2000 \
+            or (new_entry and year > 2100) \
             or not 1 <= day <= _days_in_month(year, month) \
             or record[9] not in (0, 1) or record[17] not in (1, 2, 3):
         return False
@@ -1656,6 +1973,9 @@ def history_record_valid(record, new_entry=False):
         return False   # bytes after NUL: not a C-string dealer
     if any(c and not 0x20 <= c <= 0x7E for c in dealer):
         return False
+    if new_entry and not dealer.split(b"\x00")[0].strip():
+        return False   # empty/all-NUL dealer is not a new entry (R6);
+                       # existing records stay readable/restorable
     codes = []
     for i in range(count):
         item = record[HISTORY_HEAD_LEN + i * HISTORY_ITEM_LEN:
@@ -1770,6 +2090,7 @@ class HistoryChange:
         self._step_index = 0
         self._restoring = False
         self._marker = None
+        self._rewrite_current = None
 
     @property
     def unresolved(self):
@@ -1787,6 +2108,13 @@ class HistoryChange:
         if not gate_ok(park, speed_mkph, age_ms):
             return GATE, self.state, []
         if len(target) >= HISTORY_MAX_FILE:
+            return INVALID, self.state, []
+        entries = history_split(target)
+        if entries is None or len(entries) > HISTORY_MAX_ENTRIES:
+            # R1: a >64-entry target (write onto a full history,
+            # restore merge) is refused HERE, at begin, with a
+            # status -- never accepted then crashed in
+            # evidence_lease/_rewrite_steps.
             return INVALID, self.state, []
         self.__init__()
         self._old, self._target, self._add = old, target, add
@@ -1868,7 +2196,19 @@ class HistoryChange:
     def evidence_marker(self, marker):
         if self.state != "await-marker":
             return INVALID, self.state, []
-        if marker != self._marker:
+        if not isinstance(marker, dict) \
+                or set(marker) != {"copy", "expect", "add"} \
+                or not isinstance(marker.get("copy"), str) \
+                or not isinstance(marker.get("expect"),
+                                  (bytes, bytearray)) \
+                or not isinstance(marker.get("add"),
+                                  (bytes, bytearray)) \
+                or marker["copy"] != self._marker["copy"] \
+                or bytes(marker["expect"]) != self._marker["expect"] \
+                or bytes(marker["add"]) != self._marker["add"]:
+            # Exact-content evidence, type-strict (R6).  This is
+            # evidence-shaped, not proof a file worker wrote it;
+            # that provenance is the runner's (see fix2 doc).
             return UNRESOLVED, self.state, []
         self.state = "await-lease"
         return OK, self.state, []
@@ -1887,6 +2227,8 @@ class HistoryChange:
 
     def _rewrite_steps(self, target, current_blob):
         records = history_split(target)
+        if records is None:
+            return None   # total function (R1): caller terminates
         steps, want = [], b""
         # Erase only if the file is currently non-empty (upstream
         # rewrite()); an empty current goes straight to re-add.
@@ -1899,7 +2241,11 @@ class HistoryChange:
 
     def _start_rewrite(self, target, restoring, current_blob):
         self._restoring = restoring
+        self._rewrite_current = current_blob
         self._steps = self._rewrite_steps(target, current_blob)
+        if self._steps is None:
+            self.state, self.outcome = "done", "needs-restore"
+            return UNRESOLVED, self.state, []
         self._step_index = 0
         self.state = "rewriting"
         if not self._steps:
@@ -1917,15 +2263,19 @@ class HistoryChange:
 
     def step_reply(self, reply, file_blob, current_before=None):
         """One rewrite step: reply status + file exactly as
-        expected.  The initial erase step is skipped by the
-        runner only when current_before is empty -- modelled by
-        feeding reply=None/file=b'' with current_before=b''."""
+        expected.  There is no erase skip (R6): an erase step is
+        emitted only when the sequence itself knows the current
+        file is non-empty, so reply=None / a caller claim that
+        current_before was empty can never skip it.  A supplied
+        current_before must match the tracked blob exactly."""
         if self.state != "rewriting":
             return INVALID, self.state, []
         erase, _rec, want = self._steps[self._step_index]
-        if erase and current_before == b"" and reply is None:
-            pass   # upstream: erase only if non-empty
-        elif history_parse_reply(reply, erase) is None:
+        if current_before is not None and (
+                not isinstance(current_before, (bytes, bytearray))
+                or bytes(current_before) != self._rewrite_current):
+            return self._fail(file_blob)
+        if history_parse_reply(reply, erase) is None:
             return self._fail(file_blob)
         if not isinstance(file_blob, (bytes, bytearray)) \
                 or bytes(file_blob) != want:

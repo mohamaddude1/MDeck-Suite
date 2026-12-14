@@ -34,6 +34,7 @@ from render2 import *
 from render3 import rail
 from render4 import left_rail
 from hero import render_car
+import hero_art
 from PIL import Image
 
 ROUND = sys.argv[1] if len(sys.argv) > 1 else 'final'
@@ -101,9 +102,9 @@ def i_shell(step, title, sub, chip='NBTevo_W20204I', chip_col=OK):
             -1: ('Stopped safely.', 'Nothing was changed.')}[step]
     txt(d, 80, 692, foot[0], SB(15), MUT)
     txt(d, 80, 716, foot[1], SB(15), MUT)
-    txt(d, 80, 552, 'Bundle 9.3.5-rc1', B(16), TXT)
+    txt(d, 80, 552, 'Bundle 9.3.10-rc1', B(16), TXT)
     txt(d, 80, 578, 'slim 8.9 MB · 120 entries', SB(16), MUT)
-    txt(d, 80, 604, 'full 18.7 MB · 215 entries', SB(16), MUT)
+    txt(d, 80, 604, 'full 18.6 MB · 215 entries', SB(16), MUT)
     txt(d, 80, 636, 'NBT-AAD foreign', SB(16), MUT)
     txt(d, 80, 660, 'Detection only', B(16), WARN)
     txt(d, 356, 104, title, XB(42), TXT)
@@ -149,7 +150,7 @@ def inst_inventory():
     i_row(d, 304, 'ENET + temporary SSH inventory',
           'List Plugins/ + every connector · foreign clash or diagbridge = refuse by name', 'Manual', WARN)
     i_row(d, 392, 'CLI choice: slim or full — verify .zip.sha256 sidecar first',
-          'Pick the zip in the CLI · Slim 8.9 MB default-only · Full 18.7 MB · default 67.0 MB', 'CLI choice', WARN)
+          'Pick the zip in the CLI · Slim 8.9 MB default-only · Full 18.6 MB · default 66.9 MB', 'CLI choice', WARN)
     i_row(d, 480, 'NBT-AAD foreign (via NBTApps) + foreign plugins',
           'Detection only · never installed/updated/removed/renumbered by MDeck', 'Foreign', WARN)
     rr(d, (356, 568, 1232, 656), 16, fill=PANEL2, outline=LINE)
@@ -164,7 +165,7 @@ def inst_dryrun():
     # Bundle 9.3.x apps/ group exactly: folder -> menu text + size.
     # Optional groups are named below; NBT-AAD/foreign never retired.
     im, d = i_shell(1, 'Review plan — choices are CLI flags',
-                    'installer.py --dry-run prints this diff. Default 11 apps 260–270 = 67.0 MB (106 files, sizes rounded).',
+                    'installer.py --dry-run prints this diff. Default 11 apps 260–270 = 66.9 MB (106 files, sizes rounded).',
                     chip='NBTevo_W20204I (example)', chip_col=WARN)
     rr(d, (356, 216, 1232, 656), 16, fill=PANEL, outline=LINE)
     txt(d, 388, 234, 'CONNECTOR', XB(15), DIM, spacing=2)
@@ -184,9 +185,9 @@ def inst_dryrun():
         (270, 'RoadJet', 'RoadJet · iDriveDeck · 0.4 MB · cuts out >8 km/h'),
     ]
     for i, (conn, name, detail) in enumerate(apps):
-        y = 254 + i * 23
+        y = 254 + i * 22
         if i:
-            line(d, [(388, y - 6), (1200, y - 6)], (30, 38, 50), 1)
+            line(d, [(388, y - 3), (1200, y - 3)], (30, 38, 50), 1)
         txt(d, 388, y, str(conn), MO(17), MUT)
         txt(d, 520, y, name, B(17), TXT)
         txt(d, 700, y, detail, SB(15), MUT)
@@ -196,7 +197,7 @@ def inst_dryrun():
     txt(d, 388, 506, 'OPTIONAL — CLI CHOICE, EACH SEPARATE RISK (not tick boxes here)',
         XB(15), WARN, spacing=1)
     opts = [
-        ('271 AirPlay 2.4 MB', 'personal-only GPL opt-in', WARN),
+        ('271 AirPlay 2.5 MB', 'personal-only GPL opt-in', WARN),
         ('272 Tune: pick exactly 1 vendor (3.0/4.3/7.6 MB)',
          'personal-only write', WARN),
         ('274 M Apps 34.7 MB', 'INSTEAD of 260-263/265, never both', MUT),
@@ -249,7 +250,7 @@ def inst_progress():
     txt(d, 1200, 272, '62%', XB(30), ACC, anchor='ra')
     rr(d, (388, 336, 1200, 360), 12, fill=(35, 48, 64))
     rr(d, (388, 336, 388 + 812 * 0.62, 360), 12, fill=ACC)
-    txt(d, 388, 376, 'Default 260–270 · 67.0 MB · gateway-ip.txt (auto: HealthOwlFS/ExhaustOwl) · chmod 755', SB(15), MUT)
+    txt(d, 388, 376, 'Default 260–270 · 66.9 MB · gateway-ip.txt (auto: HealthOwlFS/ExhaustOwl) · chmod 755', SB(15), MUT)
     rows = [('Bundle hashes verified (PC CLI)', 'done (example)', WARN), ('Replaced folders backed up (SSH)', 'done (example)', WARN),
             ('Copy folders + gateway IP (auto exceptions) + chmod', 'now', ACC), ('Read back + sha256 check', 'next', DIM),
             ('Restart iDrive (hold volume knob)', 'next', DIM)]
@@ -367,9 +368,9 @@ def hu_footer(d, right, back='step back'):
 
 def ob_welcome():
     im, d = hu_shell(1, 'Welcome to MDeck')
-    car = render_car(560 * S)
-    im.paste(car, (210 * S, 196 * S), car)
-    txt(d, 228, 150, 'Concept guide (example): 11 apps, 260–270.', SB(18), MUT)
+    hero_art.hero_side_paste(im, (196, 188, 760, 380), S)
+    txt(d, 228, 150, 'Concept guide (example): 11 apps, 260–270 · '
+        + hero_art.art_short(), SB(18), MUT)
     items = [('Fault codes (264)', 'exact-36 seed shipped · ENET needed'),
              ('Gauges (260)', 'shipped: right bank 0x12 only'),
              ('Strobe (parked only) (265)', 'gates OFF — parked discipline is yours')]
@@ -380,7 +381,8 @@ def ob_welcome():
         txt(d, 832, y + 30, b, SB(15), MUT)
     hu_btn(d, HBACK, 'Skip guide')
     hu_btn(d, NEXT, 'Start  ›', primary=True, focused=True)
-    hu_footer(d, 'Guide concept · not in bundle · illustration, likeness unverified', back='exits guide')
+    hu_footer(d, 'Guide concept · not in bundle · '
+              + hero_art.footer_caption(), back='exits guide')
     save_as(im, '21-onboard-welcome.png', 1440, 540)
 
 def ob_touch():
@@ -457,9 +459,9 @@ def ob_accent():
 
 def ob_done():
     im, d = hu_shell(5, 'Guide done (example)', 'Guide concept')
-    car = render_car(560 * S)
-    im.paste(car, (210 * S, 196 * S), car)
-    txt(d, 228, 150, 'M5 F90 · pre-LCI · twin DME', SB(19), MUT)
+    hero_art.hero_side_paste(im, (196, 188, 760, 380), S)
+    txt(d, 228, 150, 'M5 F90 pre-LCI · twin DME · '
+        + hero_art.art_short(), SB(19), MUT)
     items = [('Gauges first (260)', 'right bank 0x12 only in shipped bundle'),
              ('Strobe (parked only) (265)', 'gates OFF — park first, every time'),
              ('Rollback kept', 'PC backup · car restore is manual SSH')]
@@ -470,7 +472,8 @@ def ob_done():
         txt(d, 832, y + 30, b, SB(15), MUT)
     hu_btn(d, HBACK, 'Accent again')
     hu_btn(d, NEXT, 'Open Gauges  ›', primary=True, focused=True)
-    hu_footer(d, 'Guide concept · not in bundle · illustration, likeness unverified')
+    hu_footer(d, 'Guide concept · not in bundle · '
+              + hero_art.footer_caption())
     save_as(im, '25-onboard-done.png', 1440, 540)
 
 if __name__ == '__main__':

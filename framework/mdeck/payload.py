@@ -14,15 +14,22 @@ Licence boundary, stated once and enforced in code + verify:
   carries only our generated manifest/DescFile (connector reservation)
   plus NOTICE-GPL.txt saying the receiver is excluded and must ship
   separately with source, or be dropped. It gets NO payload.txt.
-- NBT-AAD (PolyForm Noncommercial): never an MDeck app, never staged,
-  never touched; listed in EXCLUDED so the policy is auditable end to end.
-- 272 MDeckTune / 273 MDeckUpdates: staged in the bundle like every
-  other connector (Phase 9 write-capable direction).  The tune slot
-  sequence (identify one vendor -> confirm -> send once -> read-back
-  -> restore previous) is built+mock-tested in mdeck/writeops.py;
-  vendor wire bytes are profile data at identification, never
-  invented or trial-sent.  Updates stage only signed bundles
-  (docs/signed-updates.md); unsigned update path refused.
+- NBT-AAD via NBTApps (PolyForm Noncommercial): foreign,
+  detection-only; never an MDeck app, never installed/updated/
+  removed/renumbered or touched by MDeck, no second Android Auto
+  path, no HUD/cluster sender; listed in EXCLUDED so the policy is
+  auditable end to end.
+- 272 MDeckTune: placeholder staged in the host rehearsal bundle;
+  the tune slot sequence (identify one vendor -> confirm -> send
+  once -> read-back -> restore previous) is built+mock-tested in
+  mdeck/writeops.py; vendor wire bytes are profile data at
+  identification, never invented or trial-sent.
+- 273 MDeckUpdates: ABSENT from the canonical installable bundles
+  (reserved, bundles unsigned, anti-downgrade unwired; design only
+  in docs/signed-updates.md).  The host rehearsal bundle carries a
+  synthetic placeholder folder for allocation/rollback rehearsal
+  only -- that is not a shipped Updates app and no unsigned update
+  path exists.
 """
 from . import installer
 from .installer import BY_NAME, Refusal
@@ -50,7 +57,7 @@ EXCLUDED = (
     {"name": "NBT-AAD", "connector": None, "kind": "excluded-polyform",
      "licence": "PolyForm-Noncommercial-1.0.0",
      "staged": False,
-     "note": "foreign, never staged/touched; notice-only coexistence"},
+     "note": "foreign via NBTApps, detection-only; never installed/updated/removed/renumbered/touched; HSFZ-only diagnostics, no second Android Auto path, no HUD/cluster sender"},
 )
 
 def policy_for(app):
@@ -69,7 +76,7 @@ def policy_for(app):
     elif app.name == "MDeckTune":
         kind, licence = "placeholder-mit", "MIT (vendor profile at identification)"
     elif app.name == "MDeckUpdates":
-        kind, licence = "placeholder-mit", "MIT (signed bundles only)"
+        kind, licence = "placeholder-mit", "MIT (ABSENT in canonical bundles; rehearsal placeholder only)"
     else:
         kind, licence = "placeholder-mit", "MIT"
     return {"name": app.name, "connector": app.connector,
@@ -115,13 +122,16 @@ def _descriptor(app):
         "MDeckTune": "Write: tune slot, exactly one vendor profile "
                      "identified first, confirm -> send once -> "
                      "read-back, restore previous slot.",
-        "MDeckUpdates": "Write: signed-update staging only "
-                        "(docs/signed-updates.md); unsigned "
-                        "refused, previous bundle kept for rollback.",
+        "MDeckUpdates": "ABSENT: 273 not in canonical bundles, "
+                        "bundles unsigned, anti-downgrade unwired "
+                        "(docs/signed-updates.md design only); "
+                        "this folder is a rehearsal placeholder.",
     }
     if app.name in _WRITE:
-        lines.append(_WRITE[app.name] +
-                     " Tier: built+mock-tested, not car-proven.")
+        tier = (" Tier: ABSENT, not car-proven."
+                if app.name == "MDeckUpdates" else
+                " Tier: built+mock-tested, not car-proven.")
+        lines.append(_WRITE[app.name] + tier)
     return ("\n".join(lines) + "\n").encode()
 
 def payload_files(app):

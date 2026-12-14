@@ -15,6 +15,7 @@ from render2 import (XB, B, SB, MO, rr, txt, tw, line, tri, icon, ECUS,
                      BG, PANEL, PANEL2, LINE, TXT, MUT, DIM, ACC, OK,
                      FAULT, WARN)
 from hero import render_car
+import hero_art
 from PIL import Image, ImageDraw
 
 OUT = os.path.join(os.path.dirname(__file__), '..', 'states')
@@ -48,12 +49,17 @@ def header(d, p, crumb, status, dot=None, clock='20:43 ex.'):
     txt(d, 1402, 20, clock, B(15), p['dim'], anchor='ra')
 
 def footer(d, p, hints, right=''):
+    # C13-03: plain DISPLAY ONLY legend text, no button-styled chips
+    # (see render2.footer). Nothing here is a tap target.
     x = 38
-    for k, v in hints:
-        w = tw(d, k, B(15)) + 18
-        rr(d, (x, 498, x+w, 524), 7, fill=p['panel2'], outline=p['line'])
-        txt(d, x+w/2, 501, k, B(15), p['txt'], anchor='ma'); x += w + 9
-        txt(d, x, 502, v, SB(15), p['mut']); x += tw(d, v, SB(15)) + 24
+    txt(d, x, 502, 'DISPLAY ONLY', XB(15), p['warn'])
+    x += tw(d, 'DISPLAY ONLY', XB(15)) + 18
+    for i, (k, v) in enumerate(hints):
+        txt(d, x, 502, k, B(15), p['txt']); x += tw(d, k, B(15)) + 8
+        txt(d, x, 502, v, SB(15), p['mut']); x += tw(d, v, SB(15))
+        if i < len(hints) - 1:
+            txt(d, x, 502, '  ·  ', SB(15), p['dim'])
+            x += tw(d, '  ·  ', SB(15))
     if right:
         txt(d, 1402, 502, right, SB(15), p['mut'], anchor='ra')
 
@@ -150,12 +156,13 @@ def launcher_day():
     p = DAY; im, d = canvas(p)
     header(d, p, 'Home', 'Day concept · example', clock='10:43 ex.')
     rr(d, (38, 64, 640, 486), 20, fill=p['panel'], outline=p['line'])
-    txt(d, 66, 84, 'YOUR CAR · ILLUSTRATION', XB(15), p['acc'], spacing=2)
+    txt(d, 66, 84, hero_art.eyebrow(), XB(15), p['acc'], spacing=2)
     txt(d, 66, 104, 'M5', XB(54), p['txt'])
     txt(d, 66+tw(d, 'M5 ', XB(54)), 104, 'F90', XB(54), p['acc'])
-    txt(d, 68, 162, 'Pre-LCI · twin DME · likeness unverified', SB(15), p['mut'])
-    hero = render_car(584*S)
-    im.paste(hero, (48*S, 196*S), hero)
+    txt(d, 68, 162, hero_art.caption(), SB(15), p['mut'])
+    # dark blueprint plate in both palettes (hero_art): light lineart
+    # reads identically day/night; checker day-hero band stays dark.
+    hero_art.hero_side_paste(im, (58, 196, 620, 424), S)
     txt(d, 66, 438, '36 ECUs', B(17), p['txt'])
     txt(d, 176, 438, '·', B(17), p['dim'])
     txt(d, 196, 438, '34 clear', B(17), p['ok'])
@@ -339,8 +346,8 @@ def launch_gate():
         txt(d, 110, 152+i*26, t, SB(15), p['mut'], anchor='ma')
     txt(d, 110, 440, 'DISPLAY ONLY', XB(15), p['warn'], anchor='ma')
     txt(d, 110, 464, 'not tappable', SB(15), p['mut'], anchor='ma')
-    txt(d, 196, 84, 'Launch timer', XB(40), p['txt'])
-    txt(d, 196, 130, 'Park to arm. Nothing arms while moving.',
+    txt(d, 196, 80, 'Launch timer', XB(40), p['txt'])
+    txt(d, 196, 127, 'Park to arm. Nothing arms while moving.',
         SB(17), p['warn'])
     for i, name in enumerate(['0–100 km/h', '100–200 km/h']):
         x = 196+i*270
@@ -391,16 +398,16 @@ def service_busy():
             ('Service reset (267)', 'Wait for save to finish', False),
             ('Clear faults (extra 105)', 'Wait for save · confirm parked', False)]
     for i, (name, sub, active) in enumerate(rows):
-        y = 104+i*92
-        box = (196, y, 1108, y+76)
+        y = 100+i*94  # Phase 13: match 12-service 84-tall rows
+        box = (196, y, 1108, y+84)
         rr(d, box, 16, fill=p['panel2'] if active else (11,15,22),
            outline=p['line'] if active else (30,38,50))
-        txt(d, 228, y+12, name, XB(23), p['txt'] if active else p['mut'])
-        txt(d, 228, y+44, sub, SB(15), p['acc'] if active else p['mut'])
+        txt(d, 228, y+16, name, XB(23), p['txt'] if active else p['mut'])
+        txt(d, 228, y+48, sub, SB(15), p['acc'] if active else p['mut'])
         if active:
             # progress bar: determinate fill, no spinner animation needed
-            rr(d, (760, y+30, 1076, y+42), 6, fill=p['track'])
-            rr(d, (760, y+30, 760+316*0.62, y+42), 6, fill=p['acc'])
+            rr(d, (760, y+34, 1076, y+46), 6, fill=p['track'])
+            rr(d, (760, y+34, 760+316*0.62, y+46), 6, fill=p['acc'])
             focus_ring(d, p, box, 16)
     rr(d, (1154, 64, 1402, 486), 20, fill=p['bg'], outline=(30,38,50))
     txt(d, 1180, 88, 'STATUS', XB(15), p['dim'], spacing=3)
@@ -456,8 +463,11 @@ def installer_states():
     txt(d, 80, 692, 'Stopped safely.', SB(15), MUT)
     txt(d, 80, 716, 'Backup still kept.', SB(15), MUT)
     I.i_btn(d, I.BACK, 'Close', focused=True)
-    I.i_btn(d, I.SEC, 'Restore backup', kind='primary', sub='manual SSH restore')
-    I.i_btn(d, I.PRIM, 'Try again', sub='only after restore')  # demoted: not primary (C11-03)
+    # C13-02: Restore backup is destructive and NEVER blue-filled on
+    # any screen/state (same rule as 19-rollback); Close keeps focus,
+    # Try again stays demoted until after the restore (C11-03).
+    I.i_btn(d, I.SEC, 'Restore backup', sub='manual SSH restore')
+    I.i_btn(d, I.PRIM, 'Try again', sub='only after restore')
     im.resize((1280, 800), Image.LANCZOS).save(
         os.path.join(OUT, '17-installer-error.png'))
     print('17-installer-error.png', (1280, 800))

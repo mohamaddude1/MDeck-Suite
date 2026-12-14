@@ -961,3 +961,98 @@ private binaries, AirPlay source mismatch); HealthOwlFS load
 unproven; MStrobe gates OFF; DA2E/FLM01/flap/DSC_G11 car
 evidence pending; hero likeness unverified. Nothing on car,
 nothing pushed, no authors contacted, NBT-AAD untouched.
+
+## Phase 12 integration (2026-12-14, PC only)
+
+Supersedes Phase 11 section above for install purposes
+(9.3.6/9.3.5/9.3.4/9.3.3/9.3.2/9.3.1/9.3.0/9.2.1-rc1 evidence
+only, do not install; installer refuses superseded installs,
+rollback with own bundle allowed 9.3.0-9.3.6). Records:
+phase12 team1-3, audit A-D (on 9.3.3-rc1), fix1-3,
+hero-artwork, `docs/phase12-integration.md`. All rows below
+re-run by integration, not copied from team reports.
+
+| Claim | Verdict | Evidence (integration re-run) |
+|---|---|---|
+| Slim 9.3.7-rc1 8,924,853 B, 120 entries, sha256 `1982d33de1abd5797f0dd191f3e2c5e01c80389f0613f780f619edd9c673f13c` | PASS exact | `sha256sum -c` OK in dist/; zip listing 120 entries; builder `verify` [] |
+| Full 9.3.7-rc1 18,737,065 B, 215 entries, sha256 `d342735c163daedd54b28c3927b6db50e912ec1e89d0898eaabe118453267078` | PASS exact | sidecar OK; 215 entries; builder `verify` []; personal-only as a whole |
+| Rebuild byte-identical | PASS | slim `--groups apps` PYTHONHASHSEED=42 and full PYTHONHASHSEED=999 rebuilt to /tmp, `cmp` clean vs dist both, after hero-guard fix (no bundle bytes changed, no version bump) |
+| ci.sh green honestly | PASS | exit 0, **720 tests** (invariants + native logic 2,839 + workers 1,189 vectors gcc/ASan+UBSan) |
+| Bundle/installer suite | PASS after drift fix | First run 127 ran, 1 error: fix1 test treated 9.3.7 as newer-than-installer (9.3.6-era); synthetic newer bumped to 9.3.8-rc1, test-only. Re-run **127/127** (16+19+20+9+19+16+15+13); **total 720+127=847** |
+| Parity counts honest | PASS | vectors.txt 2,839 total / 2,663 unique; vectors_workers.txt 1,189 / 905, counted directly (non-comment lines) |
+| UI checker ALL PASS | PASS | exit 0: ALL CHECKS PASS (HU touch 18/18, installer 7/7, dims 26/26, contrast 36/36 + day 36/36, focus 25/25, state focus 99/99+6+20=125, hero band, state dims 38/38, terminology/gallery, grid, focus-pixel 50/50, primary-fill/rail 56/56, font-floor, self-test); bundle truth 9.3.7-rc1 slim 120/full 215 |
+| Hero art excluded | PASS after hazard fix | No hero/PNGWing entry or byte-identical hero file in either zip; shipped car picture is original art 42,098 B sha256 `9bd86eb1…5208`. Hazard: hero variant had overwritten bundle-ingested payload picture; variants moved to gitignored `design/hero-art/`, generator restored to original art (byte-identical), builder hash-pin-refuses other pictures, root `.gitignore` added. Design-only reference/personal, LCI not pre-LCI, likeness UNVERIFIED, no redistribution licence, out of slim/full/public export, full inclusion NOT added (the maintainer pending) |
+| NBT-AAD foreign detection-only | PASS | Via NBTApps; never installed/updated/removed/renumbered/managed, no second AA path/HUD sender, HSFZ-only; foreign folders byte-identical through install+rollback in bundle tests; no nbt-aad/nbtapps bundle entries |
+| Host RC 12.0.0-rc1 | PASS exact | Rebuilt 36,635 B sha256 `f2984bd9…0306` chain_root `fc1494b5…47b3`, 65 entries, UNSIGNED, verify OK |
+| Candidate/car/native | PASS | **11/11**, **0/11**, **0/15**; 273 absent |
+| Overall judgement | 60-70% unchanged | Phase 12 closed host-side audit/parity findings, reducing parked-session risk; capped by 0/11 car proof, HealthOwlFS load unproven, SDP/native 0/15 UNVERIFIED, 273/twin-bank/gated-Strobe missing, the maintainer decisions (parked session, extras/launcher, tune vendor, AirPlay, hero) |
+
+Residuals stated, not hidden: UNSIGNED bundles; slim
+conditional (packages inference, carved provenance, trademark
+names/motif), never clean; full personal-only (MCodes DTC
+titles, tune private binaries, AirPlay source mismatch —
+B12-1/2/3 not closed); HealthOwlFS load unproven; MStrobe
+gates OFF; DA2E/FLM01/flap/DSC_G11/twin-mirroring car evidence
+pending; hero likeness unverified, hero art not in any bundle.
+Nothing on car, nothing pushed, no authors contacted, NBT-AAD
+untouched.
+
+## Phase 12 FINAL INTEGRATION2 (2026-12-14, PC only)
+
+Supersedes the Phase 12 integration section above for install
+purposes (9.3.7/9.3.6/9.3.5/9.3.4/9.3.3/9.3.2/9.3.1/9.3.0/
+9.2.1-rc1 evidence only, do not install; installer refuses
+superseded installs, rollback with own bundle allowed
+9.3.0-9.3.7; 9.3.8-rc1 failed-verify, never canonical, never
+reused). Records: phase12 reaudit A-D, fix2 framework/F90/UI,
+hero-artwork, `docs/phase12-integration.md`. All rows below
+re-run by FINAL INTEGRATION2, not copied from team reports.
+
+| Claim | Verdict | Evidence (FINAL INTEGRATION2 re-run) |
+|---|---|---|
+| Slim 9.3.9-rc1 8,931,691 B, 120 entries, sha256 `fe0b71a6bf40ac5d7588238cb98a2a695117d31dce90cbc22622b9901c291ea1` | PASS exact | `sha256sum -c` OK in dist/; zip listing 120 entries; builder `verify` [] |
+| Full 9.3.9-rc1 18,743,910 B, 215 entries, sha256 `bdcf3e7884690deed1b4731b806b81c821eca9061e4edc7830e208bd653f090b` | PASS exact | sidecar OK; 215 entries; builder `verify` []; personal-only as a whole |
+| Rebuild byte-identical | PASS | slim `--groups apps` PYTHONHASHSEED=999 and full PYTHONHASHSEED=42 rebuilt to /tmp, `cmp` clean vs dist both (dist built 42/999); embedded installer.py identical slim/full/on-disk |
+| Superseded refusal + synthetic install/rollback | PASS | Dry-run probes on 9.3.7 slim+full and 9.3.6 slim refuse exit 2 (superseded); synthetic slim dry-run/install/rollback verified, old MBoost restored, user file quarantined, foreign NbtAad/NBTApps (nested/symlink/FIFO/hardlink) byte-identical throughout; `dist/dry-run-diff.txt` regenerated |
+| ci.sh green honestly | PASS | exit 0, **750 tests** (invariants + native logic 2,839 + workers 1,261 vectors gcc/ASan+UBSan) |
+| Bundle/installer suite | PASS after drift fix | First run 137 ran, 1 failure: fix2 test still expected pre-integration stale-embedded-installer verify problem; updated to `verify == []`. Re-run **137/137** (16+19+20+9+19+16+15+13+10); **total 750+137=887** |
+| Parity counts honest | PASS | vectors.txt 2,839 total / 2,663 unique; vectors_workers.txt 1,261 / 971, counted directly (non-comment lines) |
+| UI checker ALL PASS | PASS | exit 0: ALL CHECKS PASS (HU touch 18/18, installer 7/7, dims 26/26, contrast 36/36 + day 36/36, focus 25/25, state focus 99/99+6+20=125, hero band, state dims 38/38, terminology/gallery, grid, focus-pixel 50/50, primary-fill/rail 56/56, font-floor, self-test); bundle truth 9.3.9-rc1 slim 120/full 215; 13/14 screenshot-reviewed |
+| FLM01 map tier honesty | PASS | Map car-proven 2026-12-14 (DRL CH1+CH10, low CH2+CH3+CH9, high CH5+CH7, cornering CH6, side marker CH4, CH8/11/12 nothing, NO front-indicator FLM channel) baked into workers/native/adapter/profile/bundle note/INSTALL with pacing; upstream MStrobe + renumbered set still 0/11, native 0/15; no FLM front-indicator claim anywhere |
+| Hero art excluded | PASS | No hero/PNGWing entry or byte-identical hero file in either zip; shipped car picture original art 42,098 B sha256 `9bd86eb1…5208`, builder hash-pin guard. Design-only reference/personal, 2021 LCI not pre-LCI labelled on screens, likeness UNVERIFIED, no redistribution licence, out of slim/full/public export, full inclusion NOT added (the maintainer pending) |
+| Public export prepare + audit (no push) | PASS local | prepare.py rerun: 246 files (exact size in EXPORT.md); derived pins exactly 9.3.9 slim/full; no hero files/PNGs/URLs/byte-identical hero content (prose mentions only); phone, Drive-link, home-path and private-key patterns clean, VIN-like = sanitized fake only, email = QNX symbol false positive, name hit = MIT LICENSE line. Fixes: hero-artwork doc excluded (direct PNGWing URLs), LICENSE generated by prepare. Nothing pushed |
+| NBT-AAD foreign detection-only | PASS | Via NBTApps; never installed/updated/removed/renumbered/managed, no second AA path/HUD sender, HSFZ-only; foreign folders byte-identical through rehearsal install+rollback; no nbt-aad/nbtapps bundle entries |
+| Host RC 12.0.1-rc1 | PASS exact | Bumped (Fix2 writeops-manifest bytes changed; 12.0.0 never reused, pipeline refuses it), rebuilt twice across hashseeds byte-identical 36,657 B sha256 `7f36d671…ff0` chain_root `e4cd2c17…d2`, 65 entries, UNSIGNED, verify OK; test pin repinned |
+| Candidate/car/native | PASS | **11/11**, **0/11**, **0/15**; 273 absent |
+| Overall judgement | 60-70% unchanged | Re-audit/Fix2 closed remaining host-side residuals + FLM01 map car-proven at map tier; capped by 0/11 car proof, HealthOwlFS load unproven, SDP/native 0/15 UNVERIFIED, 273/twin-bank/gated-Strobe missing, the maintainer decisions (parked session, extras/launcher, tune vendor, AirPlay, hero, signing key, SDP, export push) |
+
+Residuals stated, not hidden: UNSIGNED bundles; slim
+conditional (packages inference, carved provenance, trademark
+names/motif), never clean; full personal-only (MCodes DTC
+titles, tune private binaries, AirPlay source mismatch —
+B12-1/2/3 not closed); counter-state opt-in until a release
+key exists; HealthOwlFS load unproven; MStrobe gates OFF;
+DA2E/flap/DSC_G11/twin-mirroring car evidence pending (FLM01
+map itself now car-proven, map tier only); hero likeness
+unverified, hero art not in any bundle or the export tree.
+Nothing on car, nothing pushed, no authors contacted, NBT-AAD
+untouched.
+
+## Phase 13 INTEGRATION QA (2026-12-14, PC only)
+
+| Check | Result | Evidence |
+|---|---|---|
+| Slim 9.3.10-rc1 8,862,743 B, 120 entries, sha256 `f00c1730…a1` | PASS exact | sidecar OK; builder verify []; rebuild PYTHONHASHSEED=999 cmp clean |
+| Full 9.3.10-rc1 18,638,237 B, 215 entries, sha256 `72e8b1f2…2b` | PASS exact | sidecar OK; verify []; rebuild PYTHONHASHSEED=42 cmp clean; personal-only |
+| All dist sidecars | PASS | `sha256sum -c *.sha256` 21/21 OK in dist/ |
+| Synthetic rehearsal | PASS | dry-run diff regenerated; install+rollback; foreign NbtAad/NBTApps byte-identical (nested binary/symlink/FIFO/hardlink); quarantine + journal `.done.json` |
+| Superseded 9.3.9 refuses | PASS | slim+full dry-run install exit 2; rollback-load allowed |
+| ci.sh | PASS | exit 0, **791 tests**, logic 2,839/2,663 + workers 1,274/980 vectors gcc/ASan+UBSan |
+| Bundle/installer suite | PASS after drift fix | first run 147 ran, 2 failures (stale-bundle assertion + picture equality, both Phase 13 integration drift); fixed, affected 20/20, full re-run in integration doc; **total 791+147=938** |
+| Signing suite | PASS | **9/9** |
+| UI checker | PASS | ALL CHECKS PASS after user-guide relabel; bundle-rail 11/11, primary-fill-rail 76/76, hit-slop 18/18; 14/15 screenshot-reviewed (9.3.10, 18.6/66.9/2.5 MB) |
+| Host RC 13.0.0-rc1 | PASS exact | 36,937 B sha256 `6e4d873b…b7` chain_root `1d97d9c0…f4`, 65 entries, UNSIGNED |
+| Re-audit probes A/B/C/D | PASS | D STOP hand-back 23/23 ungated; A FIFO cross-device refuses nothing moved, same-device preserved; C bundle truth 9.3.10/18.6/66.9/2.5 + rail guard; B export prepare.py audited + installer-exe excluded (see integration doc) |
+| Candidate/car/native | PASS | **11/11**, **0/11**, **0/15**; overall **60-70%** unchanged |
+
+Nothing on car, nothing pushed, NBT-AAD untouched.

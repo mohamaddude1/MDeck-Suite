@@ -142,7 +142,7 @@ STEPS = (
          CONTINUE, FAIL_VERDICT_STOP, "pass-scan-single"),
     Step("3.2", "T+55", "PASS-SCAN run B after HU reboot, NBT-AAD unchanged",
          "nbt-aad-active",
-         ("HSFZ runs with NBT-AAD active", "MOST refused, NBT-AAD untouched"),
+         ("HSFZ refused busy while NBT-AAD active, runs once inactive", "MOST refused, NBT-AAD untouched"),
          CONTINUE, FAIL_VERDICT_STOP, "nbt-aad"),
     Step("3.3", "T+65", "PASS-SCAN run C after sleep/wake (never faked, 2 runs cannot pass)",
          "healthy-f90",
@@ -234,7 +234,8 @@ _STEP_CHECKS = {
         r, "PASS-SCAN fails (KOMBI silent)"),
     "pass-scan-single": lambda r: _check_label(
         r, "PASS-SCAN single run passes"),
-    "nbt-aad": lambda r: _check_label(r, "HSFZ scan runs with NBT-AAD active")
+    "nbt-aad": lambda r: _check_label(r, "HSFZ scan refused busy with NBT-AAD active (no contention)")
+        and _check_label(r, "new HSFZ plan runs once NBT-AAD inactive")
         and _check_label(r, "MOST diagnostics refused (NBT-AAD untouched)"),
     "pass-scan-3": lambda r: _check_label(
         r, "PASS-SCAN 3/3 independent runs pass"),

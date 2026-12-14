@@ -29,6 +29,13 @@ spot-tapped for their reason text.
   (y494..530, x316..1124; 49/92 HU targets extend outside it).
   Same spatial focus order, same outcomes; any element
   unreachable in pass B is a finding, recorded per element.
+- Phase 13 hit slop: repeat the tap pass tapping 4px outside
+  each visible rect edge (in the gap, clamped x180..1140 /
+  y48..494): same element must activate, neighbours must not.
+  Touch/controller parity: the tap set and rotate set are the
+  same elements on every HU screen (checker parity rule); any
+  touch-only or controller-only element is a finding. First-
+  install capture protocol: phase13-ui.md.
 - Count screen writes per 100 ms tick throughout: >3 writes in any
   tick, or any write originating in a tap/press/focus handler, fails
   the pass (freeze rule, SCREEN-SPECS).
@@ -163,13 +170,13 @@ Default on entry: **Accent** (index 0 of 7; rotate -1 x0 reaches the first eleme
 
 | # | Tap centre (x,y) | Element | Then rotate |
 |---|---|---|---|
-| 1 | (444,102) | Accent | +1 -> M Dark |
-| 2 | (784,280) | M Dark | +1 -> Graphite |
-| 3 | (918,280) | Graphite | +1 -> Copper |
-| 4 | (1052,280) | Copper | +1 -> Cluster map |
-| 5 | (444,360) | Cluster map | +1 -> Diagnostics |
-| 6 | (444,446) | Diagnostics | +1 -> Apply |
-| 7 | (918,430) | Apply | +1 clamps (stays), then -1 back to first |
+| 1 | (444,98) | Accent | +1 -> M Dark |
+| 2 | (784,242) | M Dark | +1 -> Graphite |
+| 3 | (918,242) | Graphite | +1 -> Copper |
+| 4 | (1052,242) | Copper | +1 -> Cluster map |
+| 5 | (444,334) | Cluster map | +1 -> Diagnostics |
+| 6 | (444,428) | Diagnostics | +1 -> Apply |
+| 7 | (918,410) | Apply | +1 clamps (stays), then -1 back to first |
 
 Variant checks (mock each state, re-enter screen):
 - loading: ring on **Accent**; Apply disabled "reading current accent"; Copper disabled "reading current accent"; Graphite disabled "reading current accent"; M Dark disabled "reading current accent"
@@ -232,8 +239,8 @@ Default on entry: **Back** (index 0 of 2; rotate -1 x0 reaches the first element
 
 | # | Tap centre (x,y) | Element | Then rotate |
 |---|---|---|---|
-| 1 | (590,346) | Back | +1 -> Retry later |
-| 2 | (850,346) | Retry later | +1 clamps (stays), then -1 back to first |
+| 1 | (578,344) | Back | +1 -> Retry later |
+| 2 | (862,344) | Retry later | +1 clamps (stays), then -1 back to first |
 
 Variant checks (mock each state, re-enter screen):
 - loading: N/A (this is the waiting state itself)
@@ -285,9 +292,9 @@ Default on entry: **Save diagnostics** (index 0 of 4; rotate -1 x0 reaches the f
 | # | Tap centre (x,y) | Element | Then rotate |
 |---|---|---|---|
 | 1 | (652,142) | Save diagnostics | +1 -> Pull logs |
-| 2 | (652,234) | Pull logs | +1 -> Service reset |
-| 3 | (652,326) | Service reset | +1 -> Clear faults |
-| 4 | (652,418) | Clear faults | +1 clamps (stays), then -1 back to first |
+| 2 | (652,236) | Pull logs | +1 -> Service reset |
+| 3 | (652,330) | Service reset | +1 -> Clear faults |
+| 4 | (652,424) | Clear faults | +1 clamps (stays), then -1 back to first |
 
 Variant checks (mock each state, re-enter screen):
 - loading: ring on **Save diagnostics**; Clear faults disabled "reading job status"; Pull logs disabled "reading job status"; Service reset disabled "reading job status"

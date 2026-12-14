@@ -47,8 +47,10 @@ compatibility with this build."
   all **UNVERIFIED**. SDP 8.0 eval ≠ this build (compiler 4.4.2,
   QNX 6.5 ABI) — do not buy/assume it works.
 - Then: framework pair copied from the maintainer's own HU over SSH (parked,
-  read-only copy), runtime libs if needed, `framework/QNX-PORT.md`
-  §6 checklist is turnkey from there.
+  read-only copy), runtime libs if needed, and the
+  `framework/QNX-PORT.md` §6 checklist -- which is a port/build
+  checklist, not turnkey: the missing native pieces below still
+  have to be built on that host (Phase 12 re-audit R5).
 
 ### B. Existing entitlement / workplace / second-hand licence
 Check myQNX entitlement first (BUILD.md). Any transfer/second-hand
@@ -57,10 +59,16 @@ clones. employer/work licences: out of scope, do not mix work assets
 with this personal build. Cost/risk unknown until QNX answers.
 
 ### C. No SDP: keep building host-side (current state, $0)
-Everything except the QNX compile is done: write sequences
-built+mock-tested (`framework/mdeck/writeops.py`), installer shell
-screens 14-20, bundle/pipeline rehearsal, native portable C parity
-2,839 vectors gcc==clang. Host tests upstream also run without SDP.
+Host logic is built+mock-tested (write sequences in
+`framework/mdeck/writeops.py`, installer shell screens 14-20,
+bundle/pipeline rehearsal, native portable C parity), but that
+is **not** "everything except the QNX compile": still missing
+before any MDeck-native connector exists are the HSFZ transport
++ lease client, RHMI C++ plugin, DescFiles, worker mains,
+witness acquisition, history/CBS sequence C ports, accent file
+worker, UI/launcher, signing/update and install staging
+(native QNX payload 0/15, `framework/native/README.md`).
+Host tests upstream also run without SDP.
 - Cost: nothing. Risk: installable stays 0%; no `.so` exists.
 - This is the correct holding state until A/B resolves or the maintainer
   decides the car-side value is worth the licence hunt.
@@ -99,9 +107,11 @@ builder's own SDP/framework inputs. Cost/risk **UNVERIFIED**.
    price in writing.
 2. Do not buy SDP 8.0 eval expecting compatibility — upstream says
    it does not establish it.
-3. Meanwhile option C continues: every host-side feature built and
-   mock-tested, so the SDP host, if it arrives, is a compile +
-   parked-car verification step (`QNX-PORT.md` §6), not a redesign.
+3. Meanwhile option C continues: host-side logic built and
+   mock-tested, so an SDP host, if it arrives, starts from that
+   contract -- but it is a build of the missing native pieces
+   listed in option C plus compile + parked-car verification
+   (`QNX-PORT.md` §6), not a compile-only step.
 4. Framework pair acquisition is a parked, read-only SSH copy from
    the maintainer's HU when/if needed — never bundled, never redistributed.
 

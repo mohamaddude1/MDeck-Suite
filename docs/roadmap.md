@@ -6,8 +6,9 @@ or excluded.
 
 **Two numbering systems, renamed at Build Phase 7 QA to end the clash:**
 *Build Phases 1–8* are the PC build cycles (8/8 done; nothing on
-the car); Phases 9-10 (write-capable build, installable candidate,
-audit-fix integration) are also done PC-only, below.
+the car); Phases 9-12 (write-capable build, installable candidate,
+audit-fix integrations, hero artwork) are also done PC-only,
+below; current candidate is 9.3.10-rc1 (Phase 13, end of file).
 *Car Phases A–B* are the on-car stages that follow (formerly called
 "Phase 6 parked / Phase 7 drive" in this file — same gates, new names,
 history below unchanged in substance).
@@ -107,8 +108,8 @@ Pre-gates: gateway-reachability probe PASS-SCAN (HU→ZGW→KOMBI/BDC/DMEs,
 3 runs vs external baseline), baseline Pull diagnostics, module mileages
 recorded, nothing unplugged. PASS-CLUSTER separate: nav/service/cluster
 features stay blocked until that passes too.
-Install candidate 9.3.3-rc1 slim default set only (Phase 11; staged without then with HealthOwlFS, write apps parked discipline, MStrobe gates OFF upstream, sidecar sha256 verified first). Verify menus, exact-36 scan vs ProTool 36-ECU list,
-NBT-AAD untouched. Gate: rollback demonstrated before drive test.
+Install candidate 9.3.10-rc1 slim default set only (Phase 13; staged without then with HealthOwlFS, write apps parked discipline, MStrobe gates OFF upstream, sidecar sha256 verified first). Verify menus, exact-36 scan vs ProTool 36-ECU list,
+NBT-AAD foreign via NBTApps, detection-only, untouched. Gate: rollback demonstrated before drive test.
 
 ## Car Phase B — Drive test (formerly roadmap "Phase 7")
 Gauges/shift readability, gateway lease behaviour with NBT-AAD running,
@@ -136,7 +137,7 @@ then INSTALL.md in the bundle (framework hash check, inventory,
 backup, install default 260-270, NBT-AAD check, rollback rehearsal).
 Write features in payload are upstream's (MStrobe gates OFF);
 MDeck gated write logic is host-built+mock-tested until SDP build.
-(Superseded by Phase 11 9.3.3-rc1 below; do not install 9.2.1/9.3.0/9.3.1/9.3.2.)
+(Superseded by Phase 12 9.3.9-rc1 below; do not install 9.2.1/9.3.0/9.3.1/9.3.2/9.3.3.)
 
 
 ## Phase 10 — Audit-fix integration (done 2026-12-14, PC only)
@@ -179,3 +180,46 @@ Car Phase A gate unchanged: the maintainer approves parked session + slim
 set + staged HealthOwlFS; tune/AirPlay/launcher/extras/hero
 decisions his. Record `docs/phase11-integration.md`.
 Nothing on car/pushed/authors.
+
+## Phase 12 — Teams + auditors + fix + hero + re-audit + Fix2 + FINAL INTEGRATION2 (done 2026-12-14, PC only)
+
+3 improvement teams, 4 independent auditors (installer/licence/
+UI/F90 logic on 9.3.3-rc1), 3 fix teams, hero-artwork team,
+integration, 4 re-auditors, Fix2 framework/F90/UI (FLM01
+car-proven map baked, map tier only), FINAL INTEGRATION2. Canonical **9.3.9-rc1 slim** (8,931,691 B, 120 entries, sha256 `fe0b71a6bf40ac5d7588238cb98a2a695117d31dce90cbc22622b9901c291ea1`, conditional
+default 260-270, not clean) + **full** (18,743,910 B, 215 entries, sha256 `bdcf3e7884690deed1b4731b806b81c821eca9061e4edc7830e208bd653f090b`, personal-only);
+supersedes 9.3.7/9.3.6/9.3.5/9.3.4/9.3.3/9.3.2/9.3.1/9.3.0/9.2.1-rc1
+(evidence only, installer refuses superseded installs, rollback
+with own bundle allowed 9.3.0-9.3.7). Sidecars OK, builder
+verify 0, rebuild byte-identical both at integration. Host RC
+**12.0.1-rc1** (36,657 B, UNSIGNED). Parity logic 2,839 total /
+2,663 unique, workers 1,261 / 971. Hero artwork: the maintainer-supplied PNGWing F90 lineart implemented design-only (screens 01/11/21/25, hero-car, states/gallery) as reference/personal art — **no redistribution licence**, depicts 2021 **LCI not pre-LCI**, likeness **UNVERIFIED**; source/derived art gitignored (`design/hero-src/`, `design/hero-art/`), **out of slim and full bundles and the public export**, builder hash-pins the original programmatic car picture so hero art cannot enter a bundle silently; full/personal inclusion **not added**, the maintainer decision pending (`design/HERO-LICENCE.md`). NBT-AAD/Android Auto is **foreign via NBTApps, detection-only**: MDeck never installs/updates/removes/renumbers/manages it, ships no second Android Auto path and no HUD/cluster sender, diagnostics HSFZ-only.
+Tests ci.sh **750 tests exit 0** (invariants + native logic **2,839 total / 2,663 unique** + workers **1,261 total / 971 unique** parity vectors gcc/ASan+UBSan) + bundle/installer **137/137** (16+19+20+9+19+16+15+13+10) = **887**; UI checker **ALL CHECKS PASS** (HU touch 18/18, installer 7/7, dims 26/26, contrast 36/36 night + 36/36 day, focus 25/25, state focus 99/99 +6 redirect +20 N/A = 125, state dims 38/38, hero band, grid/focus-pixel 50/50/primary-fill 56/56/font-floor/terminology/gallery/self-test).
+Percentages: candidate **11/11**, car-proven **0/11**, MDeck-native QNX **0/15**, overall judgement **60-70%** to car-proven v1 — unchanged band, not raised: Phase 12 closed host-side installer/licence/UI/F90-logic audit findings and parity blind spots, which reduces parked-session failure modes, but added no car proof and no native payload; cap remains 0/11, HealthOwlFS W20204I load unproven, SDP/native 0/15 UNVERIFIED, 273/twin-bank/MStrobe-gates-compiled-in missing, the maintainer decisions (parked session, extras/launcher, tune vendor, AirPlay, hero).
+Car Phase A gate unchanged: the maintainer approves parked session + slim
+set + staged HealthOwlFS; tune/AirPlay/launcher/extras/hero
+(incl. full-bundle hero inclusion, not added) decisions his.
+Record `docs/phase12-integration.md`.
+Nothing on car/pushed/authors.
+
+## Phase 13 — Teams + auditors A-D + fixes + slim-conditional + INTEGRATION (done 2026-12-14, PC only)
+
+Canonical **9.3.10-rc1 slim** (8,862,743 B, 120 entries, sha256
+`f00c1730000d13ebe9f2429a77e9f69408167f372cee9481e8a3f17ab0c9f6a1`,
+conditional default 260-270, not clean; motif-free art +
+iDriveDeck source-sourced manifest/DescFile) + **full**
+(18,638,237 B, 215 entries, sha256
+`72e8b1f2e6d7af7b7bebf6e3596a848b21220f0df6b8cbddb3ff5ed0e3f0092b`,
+personal-only); supersedes 9.3.9 and older (evidence only,
+rollback with own bundle allowed 9.3.0-9.3.9). Host RC
+**13.0.0-rc1** (36,937 B, UNSIGNED). Parity logic 2,839/2,663,
+workers 1,274/980. Tests ci.sh **791 exit 0** + bundle **147/147**
+= **938**; signing **9/9**; UI checker **ALL CHECKS PASS**
+(9.3.10/18.6 MB/66.9 MB/AirPlay 2.5 MB relabel + re-render).
+Percentages: candidate **11/11**, car-proven **0/11**,
+MDeck-native QNX **0/15**, overall **60-70%** unchanged.
+A13-A2 signing counter allocation is the maintainer's decision (blocking
+ceremony). Export re-prepared + audited locally, NOT pushed;
+`framework/installer-exe/` excluded from export, untouched here.
+NBT-AAD foreign via NBTApps, detection-only.
+Record `docs/phase13-integration.md`. Nothing on car/pushed/authors.

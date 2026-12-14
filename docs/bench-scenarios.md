@@ -35,7 +35,7 @@ scenarios rehearse MDeck-added logic (f90logic.py, guardrails.py).
 | silent-kafas | 35 | 0 | 1 | 0 | PASS-SCAN passes; re-asked every scan |
 | twin-dme-imbalance | 36 | 0 | 0 | 0 | headline = lower bank, alert disabled |
 | gateway-busy | 17 | 0 | 0 | 0 | refused first (0 asked), quick-17 after |
-| nbt-aad-active | 36 | 0 | 0 | 0 | HSFZ runs, MOST refused |
+| nbt-aad-active | 36 | 0 | 0 | 0 | HSFZ refused busy while NBT-AAD active, runs once inactive; MOST refused |
 | voltage-sag | 10 | 0 | 0 | 0 | abort at ECU 11, partial labelled |
 
 ## Per scenario
@@ -85,10 +85,13 @@ clean. (Wire-level lease contention is soak-tested in Phase 4; bench
 rehearses the refusal semantics deterministically.)
 
 ### nbt-aad-active
-NBT-AAD v1.9.131 navigating: HSFZ full scan runs 36 ok, MOST transport
-refused outright, wire log contains read-only requests only — nothing
-sent to cluster/HUD, NBT-AAD untouched. On-car coexistence remains
-**UNVERIFIED** until the parked/drive tests.
+NBT-AAD v1.9.131 navigating: one v1 coexistence rule (Phase 13
+D-L1) -- NBT-AAD active = diagnostics busy, HSFZ scan refused with
+no contention and nothing queued (collector and ScanPlan agree);
+once inactive a new HSFZ plan runs the full scan 36 ok. MOST
+transport refused outright, wire log contains read-only requests
+only — nothing sent to cluster/HUD, NBT-AAD untouched. On-car
+coexistence remains **UNVERIFIED** until the parked/drive tests.
 
 ### voltage-sag (synthetic voltages, UNVERIFIED threshold)
 13.2 V for 10 ECUs, then 11.9 V: `VoltageGuard` aborts before ECU 11,

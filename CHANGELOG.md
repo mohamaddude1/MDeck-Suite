@@ -1,5 +1,138 @@
 # Changelog
 
+## 2026-12-14 — Phase 13 INTEGRATION: 9.3.10-rc1 (PC only)
+- Canonical bundles **9.3.10-rc1 slim** (conditional default
+  260-270, not 'clean'; motif-free MDeck art + iDriveDeck
+  source-sourced SportDeck/RoadJet manifest/DescFile, 6
+  packages-inference files remain) 8,862,743 B, 120 entries,
+  sha256 `f00c1730000d13ebe9f2429a77e9f69408167f372cee9481e8a3f17ab0c9f6a1`;
+  **full** (personal-only as a whole) 18,638,237 B, 215 entries,
+  sha256 `72e8b1f2e6d7af7b7bebf6e3596a848b21220f0df6b8cbddb3ff5ed0e3f0092b`.
+  Supersede 9.3.9/9.3.7/9.3.6/9.3.5/9.3.4/9.3.3/9.3.2/9.3.1/9.3.0/
+  9.2.1-rc1 (evidence only, installer refuses superseded installs,
+  rollback with own bundle allowed 9.3.0-9.3.9; 9.3.8 failed-verify,
+  never reused). PHASE13 slim is canonical (`PHASE13_DEFAULT=True`).
+  Sidecars `sha256sum -c` OK (all 21 in dist/), builder `verify`
+  0 problems both, rebuild byte-identical both across
+  PYTHONHASHSEED (slim 999, full 42, cmp clean vs dist).
+  Synthetic dry-run/install/rollback: foreign NbtAad/NBTApps
+  (nested binary, symlink, FIFO, hardlink) byte-identical,
+  user file quarantined, old marked folder restored,
+  journal `.done.json`; superseded 9.3.9 slim+full refuse install
+  (exit 2). `dist/SUPERSEDED.txt` + `dist/dry-run-diff.txt`
+  regenerated (default 66,928,017 B = 66.9 MB, 106 files).
+- Host RC **13.0.0-rc1** (bumped: audit-D tier wording changed
+  writeops-manifest bytes; 12.0.1-rc1 never reused) 36,937 B,
+  sha256 `6e4d873bb16ec9c28e63353507cda0629482e8a0e30d92dd13c6e3f9bccdc0b7`,
+  chain_root `1d97d9c067aedbef36ad81f363f3a925ef6bc300703aa301b29d1c349c627ff4`,
+  65 entries, UNSIGNED.
+- Audit A-D fixes integrated: D hand-back flags (STOP 23/23
+  ungated), flap/tune/CBS/xDrive/clear/strobe_step contracts;
+  A FIFO cross-filesystem move refusal + signing sidecar wording;
+  C stale state renders + Restore fill + footer legend, design
+  relabelled 9.3.10-rc1 / full 18.6 MB / default 66.9 MB /
+  AirPlay 2.5 MB and re-rendered; B export prepare.py self-audit
+  + `framework/installer-exe/` exclusion (export re-prepared +
+  audited locally, NOT pushed). A13-A2 counter allocation remains
+  the maintainer's decision; no key ceremony.
+- Tests: ci.sh **791 tests exit 0** (logic **2,839/2,663** +
+  workers **1,274/980** parity vectors gcc/ASan+UBSan) +
+  bundle/installer **147/147** = **938**; signing **9/9**; UI
+  checker **ALL CHECKS PASS** (primary-fill-rail 76/76,
+  bundle-rail 11/11, hit-slop 18/18). Candidate **11/11**,
+  car-proven **0/11**, MDeck-native QNX **0/15**, overall
+  **60-70%** unchanged. NBT-AAD foreign via NBTApps,
+  detection-only. Nothing on car, nothing pushed.
+  Record: `docs/phase13-integration.md`.
+
+## 2026-12-14 — Phase 12 FINAL INTEGRATION2: 9.3.9-rc1 (PC only)
+- Canonical bundles **9.3.9-rc1 slim** (conditional default
+  260-270, not 'clean') 8,931,691 B, 120 entries, sha256 `fe0b71a6bf40ac5d7588238cb98a2a695117d31dce90cbc22622b9901c291ea1`; **full** (personal-only as a
+  whole) 18,743,910 B, 215 entries, sha256 `bdcf3e7884690deed1b4731b806b81c821eca9061e4edc7830e208bd653f090b`. Supersede 9.3.7/9.3.6/9.3.5/9.3.4/9.3.3/9.3.2/9.3.1/
+  9.3.0/9.2.1-rc1 (evidence only in dist/, `dist/SUPERSEDED.txt`,
+  installer refuses superseded installs — dry-run refusal probes
+  on 9.3.7 slim+full/9.3.6 slim exit 2; rollback with own bundle
+  allowed 9.3.0-9.3.7). 9.3.8-rc1 was a failed-verify
+  integration build, never canonical, deleted, never reused.
+  Sidecars OK, builder verify 0 both, rebuild byte-identical
+  both (hashseeds swapped), synthetic install/rollback rehearsal
+  with foreign NbtAad/NBTApps byte-identical, dry-run diff
+  regenerated. Host RC bundle **12.0.1-rc1** (bumped: Fix2
+  writeops-manifest bytes changed, 12.0.0-rc1 never reused;
+  36,657 B, sha256 `7f36d671bee9037a476c67676f92db27cf5dd3336bd2c1c773ad338e1e132ff0`,
+  chain_root `e4cd2c17bc859868c603fff99fdd226c98c6c1d9aa8f4aa794538cf149f558d2`,
+  65 entries, UNSIGNED, test pin repinned).
+- Phase 12 re-audit + Fix2: 4 re-auditors (installer, licence,
+  UI, F90 logic on 9.3.7-rc1), Fix2 framework (exact attribution
+  pinning incl. cal/cal-carved, per-key counter state + claim
+  ordering, crafted-bundle signing refusal, local-header
+  differentials, foreign-scan/alias/FIFO hardening, export
+  prepare derived pins + hero exclusion), Fix2 F90 (History
+  64-entry, source-bound tune evidence, runner gate binding,
+  native NULL/overflow, readiness prose, R6-R8 lows), Fix2 UI
+  (LCI hero labelling on screens, derivative-render gitignore,
+  stale DESIGN rows). NBT-AAD/Android Auto remains **foreign via NBTApps, detection-only**: never installed/updated/removed/renumbered/managed, no second AA path, no HUD/cluster sender, HSFZ-only.
+- FLM01 channel map car-proven 2026-12-14 (the maintainer, parked,
+  symmetric 0x43/0x44): DRL CH1+CH10, low CH2+CH3+CH9, high
+  CH5+CH7, cornering CH6, side marker CH4, CH8/CH11/CH12
+  nothing, NO front-indicator FLM channel (mirror repeaters
+  only). Baked into workers/native/adapter/profile, pinned
+  MStrobe bundle note, dry-run warning and INSTALL.md, with
+  pacing/timeout hand-back. Map tier only: upstream MStrobe
+  execution and the renumbered set remain car-proven 0/11,
+  native QNX 0/15.
+- Hero artwork remains design-only reference/personal (2021
+  LCI, not the maintainer's pre-LCI, likeness UNVERIFIED, no
+  redistribution licence), out of slim/full/public export;
+  full-bundle inclusion NOT added. Public export prepare.py
+  re-run locally (246 files, exact size in EXPORT.md,
+  derived 9.3.9 pins,
+  hero files/PNGs/URLs absent, audit clean bar prose mentions
+  + known false positives; hero-artwork doc excluded, MIT
+  LICENSE now generated by prepare) — nothing pushed.
+- Tests: ci.sh **750 tests exit 0** (invariants + native logic **2,839 total / 2,663 unique** + workers **1,261 total / 971 unique** parity vectors gcc/ASan+UBSan) + bundle/installer **137/137** (16+19+20+9+19+16+15+13+10) = **887**; UI checker **ALL CHECKS PASS** (HU touch 18/18, installer 7/7, dims 26/26, contrast 36/36 night + 36/36 day, focus 25/25, state focus 99/99 +6 redirect +20 N/A = 125, state dims 38/38, hero band, grid/focus-pixel 50/50/primary-fill 56/56/font-floor/terminology/gallery/self-test).
+- Percentages: candidate **11/11**, car-proven **0/11**, MDeck-native QNX **0/15**, overall judgement **60-70%** to car-proven v1 — unchanged band, not raised (cap: 0/11 car proof, HealthOwlFS load unproven, SDP/native 0/15, 273/twin-bank/gated-Strobe missing, the maintainer decisions).
+- Docs reconciled README/CHANGELOG/delivery-summary/roadmap/
+  qa-triple-check (FINAL INTEGRATION2 section)/user-guide/
+  installable-routes/signed-updates/framework+design docs;
+  record `docs/phase12-integration.md`. Nothing on car/pushed/
+  authors; NBT-AAD untouched.
+
+## 2026-12-14 — Phase 12 integration: 9.3.7-rc1 (PC only)
+- Canonical bundles **9.3.7-rc1 slim** (conditional default
+  260-270, not 'clean') 8,924,853 B, 120 entries, sha256 `1982d33de1abd5797f0dd191f3e2c5e01c80389f0613f780f619edd9c673f13c`; **full** (personal-only as a
+  whole) 18,737,065 B, 215 entries, sha256 `d342735c163daedd54b28c3927b6db50e912ec1e89d0898eaabe118453267078`. Supersede 9.3.6/9.3.5/9.3.4/9.3.3/9.3.2/9.3.1/
+  9.3.0/9.2.1-rc1 (evidence only in dist/, `dist/SUPERSEDED.txt`,
+  installer refuses superseded installs; rollback with own bundle
+  allowed 9.3.0-9.3.6). Sidecars OK, builder verify 0 both,
+  rebuild byte-identical both at integration (PYTHONHASHSEED
+  42 slim / 999 full). Version chain this phase, never reused:
+  9.3.3 -> 9.3.4 -> 9.3.5 (Team 3) -> 9.3.6 (Fix1) -> 9.3.7
+  (Fix3 logic/native inputs). Host RC bundle **12.0.0-rc1**
+  (36,635 B, sha256 `f2984bd9891bd6d42e3302321280398d85248bd9145a2b52020b10f28d3a0306`,
+  chain_root `fc1494b5b4529a6ad522fe378bcfa88b718ed3f97ab47d99bbd02498a9af47b3`,
+  65 entries, UNSIGNED).
+- Phase 12: 3 improvement teams (native parity blind spots, UI
+  native-renderer spine, framework installer/signing), 4
+  independent auditors on 9.3.3-rc1 (installer, licence, UI,
+  F90 logic), 3 fix teams (signing/zip/journal/label strictness;
+  UI truth/foreign labelling; F90 history/CBS/tune/flap/xDrive/
+  clear/strobe/launch/interlock Highs+Mediums, parity exact
+  counts), hero-artwork team, integration. NBT-AAD/Android Auto is **foreign via NBTApps, detection-only**: MDeck never installs/updates/removes/renumbers/manages it, ships no second Android Auto path and no HUD/cluster sender, diagnostics HSFZ-only.
+- Hero artwork: the maintainer-supplied PNGWing F90 lineart implemented design-only (screens 01/11/21/25, hero-car, states/gallery) as reference/personal art — **no redistribution licence**, depicts 2021 **LCI not pre-LCI**, likeness **UNVERIFIED**; source/derived art gitignored (`design/hero-src/`, `design/hero-art/`), **out of slim and full bundles and the public export**, builder hash-pins the original programmatic car picture so hero art cannot enter a bundle silently; full/personal inclusion **not added**, the maintainer decision pending (`design/HERO-LICENCE.md`). Integration caught and fixed a rebuild hazard: the
+  hero variant had overwritten the bundle-ingested car picture;
+  payload-resources restored to original art (byte-identical to
+  the shipped picture), hero variants moved to gitignored
+  `design/hero-art/`, builder now hash-pin-refuses any other
+  picture. No bundle bytes changed, no version bump needed.
+- Tests: ci.sh **720 tests exit 0** (invariants + native logic **2,839 total / 2,663 unique** + workers **1,189 total / 905 unique** parity vectors gcc/ASan+UBSan) + bundle/installer **127/127** (16+19+20+9+19+16+15+13) = **847**; UI checker **ALL CHECKS PASS** (HU touch 18/18, installer 7/7, dims 26/26, contrast 36/36 night + 36/36 day, focus 25/25, state focus 99/99 +6 redirect +20 N/A = 125, state dims 38/38, hero band, grid/focus-pixel 50/50/primary-fill 56/56/font-floor/terminology/gallery/self-test).
+- Percentages: candidate **11/11**, car-proven **0/11**, MDeck-native QNX **0/15**, overall judgement **60-70%** to car-proven v1 — unchanged band, not raised: Phase 12 closed host-side installer/licence/UI/F90-logic audit findings and parity blind spots, which reduces parked-session failure modes, but added no car proof and no native payload; cap remains 0/11, HealthOwlFS W20204I load unproven, SDP/native 0/15 UNVERIFIED, 273/twin-bank/MStrobe-gates-compiled-in missing, the maintainer decisions (parked session, extras/launcher, tune vendor, AirPlay, hero).
+- Docs reconciled README/CHANGELOG/delivery-summary/roadmap/
+  qa-triple-check (Phase 12 section)/user-guide/
+  installable-routes/signed-updates/framework release docs;
+  record `docs/phase12-integration.md`. Nothing on car/pushed/
+  authors; NBT-AAD untouched.
+
 ## 2026-12-14 — Phase 11 integration: 9.3.3-rc1 (PC only)
 - Canonical bundles **9.3.3-rc1 slim** (conditional default
   260-270, not 'clean') 8,907,389 B, 120 entries, sha256 `c48cc32e063f691724f767aa200c7aad8b9488d23f171e5d95c56215b3848e4e`; **full** (personal-only as a

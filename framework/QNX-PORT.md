@@ -117,7 +117,7 @@ C++ plugins:
    (CalgonDD `native/src/diagnostic_worker.h:20`), rediscovered from
    the `DIAGADR10` tag (CalgonDD `native/src/collector.c:147-158`).
 
-## 4. Mechanical port checklist (ordered, turnkey on an SDP host)
+## 4. Port checklist (ordered; build work remains on an SDP host)
 
 1. Provision SDP 6.5 host; set `QNX_HOST/QNX_TARGET/QNX_CONFIGURATION`;
    verify `qcc -V` (licence) before anything else.
@@ -166,15 +166,20 @@ C++ plugins:
 - AirPlay/Tune/Updates payloads: excluded/gated by policy; any future
   inclusion is a new licence/vendor/signature decision, not a port step.
 
-## 6. Phase 7 final turnkey checklist (RC gate)
+## 6. Phase 7 final port checklist (RC gate; not turnkey)
 
 Status at 7.0.0-rc1: host framework, native portable C logic
-(2,839 gcc==clang==Python parity vectors), reproducible UNSIGNED
-bundle and install-from-bundle rehearsal are done. The QNX payload
-is the only remaining build step and it is **blocked, not pending
-effort**: this box has no licensed QNX SDP 6.5, no `qcc`, no HU
-framework libraries and no Go (`make -C native qnx` refuses with
-exactly that message -- the correct result here). No proprietary
+(parity vectors, gcc==clang==Python), reproducible UNSIGNED
+bundle and install-from-bundle rehearsal are done. The QNX
+payload is **not** the only remaining build step and this is
+not compile-only (Phase 12 re-audit R5): HSFZ transport + lease
+client, RHMI C++ plugin, DescFiles, worker mains, witness
+acquisition, history/CBS sequence C ports, accent file worker,
+UI/launcher, signing/update and install staging still have to
+be built, and the SDP side is additionally blocked here: this
+box has no licensed QNX SDP 6.5, no `qcc`, no HU framework
+libraries and no Go (`make -C native qnx` refuses with exactly
+that message -- the correct result here). No proprietary
 library is bundled in the RC bundle or anywhere in `framework/`;
 the porter supplies every item below under their own licence.
 
@@ -210,7 +215,7 @@ export NBTEVO_RUNTIME_DIR=/path/to/porter/runtime         # item 4, optional
 qcc -V                                                    # licence check
 
 # 1. Host sanity first (any box): portable logic + parity vectors
-make -C framework/native test HOST_CC=gcc                 # 2,839 vectors
+make -C framework/native test HOST_CC=gcc                 # parity vectors
 make -C framework/native test HOST_CC=clang               # identical output
 
 # 2. QNX scaffold build (worker + plugin shape, nm/export gates)
@@ -265,7 +270,8 @@ Judgement (porter/the maintainer decisions, not derivable from host code):
 RHMI model/screen implementation per app and DescFile exact schema
 fields beyond name/connector/weight; full-screen renderer build or
 not (`libscreen` input); S63 DID scalings and thresholds once
-captured (4205/586F corroborated only); DA2E Park encoding and
+captured (4205/586F upstream unsigned forms only, 586F
+signedness UNVERIFIED); DA2E Park encoding and
 FLM01 channel map from car captures; swipe thresholds retune after
 parked touch test; gateway discovery failure behaviour on the maintainer's car
 (unknown CAN box, missing nav/service data); AirPlay GPL in/out,

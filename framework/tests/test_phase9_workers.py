@@ -28,6 +28,7 @@ def python_canonical():
     launch = w.Launch()
     clear = w.ClearFlow()
     xd = w.XDrive()
+    pacer = w.FlmPacer()
     for raw in (NATIVE / "tests" / "vectors_workers.txt") \
             .read_text().splitlines():
         if not raw or raw.startswith("#"):
@@ -170,6 +171,91 @@ def python_canonical():
         elif k == "xd_restore":
             st, acts = xd.restore_plan()
             lines.append(plan_line("xd_restore", st, acts))
+        elif k == "gate_max":
+            lines.append(f"gate_max {1 if w.gate_ok(*v) else 0}")
+        elif k == "launch_mode":
+            lines.append(f"launch_mode {launch.set_mode(v[0])} "
+                         f"{launch.state}")
+        elif k == "flapclass":
+            reply = None if p[1] == "-" else bytes.fromhex(p[1])
+            lines.append(f"flapclass {w.flap_reply_class(reply, (v[1], v[2]))}")
+        elif k == "strobe_timed":
+            try:
+                lines.append(plan_line("strobe_timed", w.OK,
+                                       [w.strobe_timed_action(*v)]))
+            except ValueError:
+                lines.append(plan_line("strobe_timed", w.INVALID, []))
+        elif k == "strobe_brake":
+            try:
+                lines.append(plan_line("strobe_brake", w.OK,
+                                       w.strobe_brake_actions(v[0])))
+            except ValueError:
+                lines.append(plan_line("strobe_brake", w.INVALID, []))
+        elif k == "strobe_held":
+            try:
+                lines.append(plan_line("strobe_held", w.OK,
+                                       [w.strobe_held_action(*v)]))
+            except ValueError:
+                lines.append(plan_line("strobe_held", w.INVALID, []))
+        elif k == "cbs_family":
+            reply = b"" if p[2] == "-" else bytes.fromhex(p[2])
+            fam = w.cbs_family_from_f150(v[0], reply)
+            # Native F90-family function: version 6 + index only
+            # for this car's families, else -1/0.
+            if fam and fam["f90"]:
+                lines.append(f"cbs_family 6 {fam['index']:06x}")
+            else:
+                lines.append("cbs_family -1 000000")
+        elif k == "history_valid":
+            rec = b"" if p[1] == "-" else bytes.fromhex(p[1])
+            lines.append("history_valid "
+                         f"{1 if w.history_record_valid(rec, new_entry=bool(v[1])) else 0}")
+        elif k == "twin_stale":  # Phase 12 fix2 R8
+            r = w.twin_boost(v[0], v[1], v[2], v[3], v[4], v[5],
+                             stale_ms=v[6])
+            lines.append("twin_stale " + " ".join(map(str, r)))
+        elif k == "cbs_took_raw":  # Phase 12 fix2 R4
+            lines.append(f"cbs_took_raw "
+                         f"{w.cbs_reset_took(tuple(v[:8]), tuple(v[8:]))}")
+        elif k == "flm_element":
+            try:
+                lines.append(plan_line(
+                    "flm_element", w.OK,
+                    [w.flm_element_action(v[0], {c: n for n, c in
+                     w.FLM01_ELEMENT_CODES.items()}[v[1]], v[2])]))
+            except (ValueError, KeyError):
+                lines.append(plan_line("flm_element", w.INVALID, []))
+        elif k == "flm_channel":
+            try:
+                lines.append(plan_line(
+                    "flm_channel", w.OK,
+                    [w.flm_channel_action(*v)]))
+            except ValueError:
+                lines.append(plan_line("flm_channel", w.INVALID, []))
+        elif k == "flm_pace":
+            op, ecu, now_ms, arg = v
+            allowed, wait = 0, 0
+            if op == 0:
+                pacer = w.FlmPacer()
+                allowed = 1
+            elif op == 1:
+                allowed, wait = pacer.check(ecu, now_ms,
+                                            handback=bool(arg))
+                allowed = 1 if allowed else 0
+            elif op == 2:
+                pacer.record(ecu, now_ms)
+                allowed = 1
+            elif op == 3:
+                act, until = pacer.timeout(ecu, now_ms)
+                allowed = 1 if act is not None else 0
+                wait = until if act is not None else -1
+            elif op == 4:
+                pacer.success(ecu)
+                allowed = 1
+            lines.append(
+                f"flm_pace {allowed} {wait} "
+                f"{pacer.timeouts(ecu) if ecu in (0x43, 0x44) else -1} "
+                f"{pacer._cooldown_until.get(ecu, -1)}")
         elif k == "tune":
             st, acts = w.tune_plan(*v)
             lines.append(plan_line("tune", st, acts))
@@ -195,9 +281,15 @@ def build_and_run(cc, extra):
 
 class TestParity(unittest.TestCase):
     def test_vector_count(self):
-        n = len([l for l in (NATIVE / "tests" / "vectors_workers.txt")
-                 .read_text().splitlines() if l and not l.startswith("#")])
-        self.assertGreaterEqual(n, 800)
+        lines = [l for l in (NATIVE / "tests"
+                             / "vectors_workers.txt")
+                 .read_text().splitlines()
+                 if l and not l.startswith("#")]
+        # Exact total AND unique (R8): duplicates are inherited,
+        # unique is the honest coverage figure.
+        self.assertEqual(len(lines), 1274)
+        self.assertEqual(len(set(lines)), 980)
+        self.assertEqual(len({l.split()[0] for l in lines}), 57)
 
     def test_gcc_parity(self):
         if not shutil.which("gcc"):
@@ -305,8 +397,9 @@ class TestSimulatedECU(unittest.TestCase):
         self.assertEqual([h for _, h in sim.sent],
                          ["2edbe100"] * 3 + ["22dbe1"])
         st, acts = xd.restore_plan()       # hand-back always available
-        self.assertEqual([a.data.hex() for a in acts],
-                         ["2edbe101", "22dbe1"])
+        self.assertEqual([a.data.hex() for a in acts], ["2edbe101"])
+        _, _, acts, _ = xd.reply(0, -1)    # reply -> read-back
+        self.assertEqual([a.data.hex() for a in acts], ["22dbe1"])
 
     def test_flap_probe_resolves_s63_variant(self):
         # Upstream sequence: release 60FD positive only says
@@ -330,16 +423,14 @@ class TestSimulatedECU(unittest.TestCase):
         self.assertEqual(st, w.OK)                  # hand-back ungated
 
     def test_service_reset_and_history(self):
+        # Standalone plans refused; sequences required (fix3).
         st, acts = w.cbs_reset_plan(0x01, 6, 1, 0, 0, 1, 1)
-        self.assertEqual(acts[0].ecu, 0x12)
-        self.assertEqual(acts[0].data.hex(),
-                         "2e10010101641f80000fff0f3fff00")
+        self.assertEqual((st, acts), (w.UNRESOLVED, []))
         rec = bytes([1, 1, 0x07, 0xE8, 0, 0, 0, 0, 0, 1]
-                    + [0] * 7 + [1, 1] + [1, 1, 0, 0, 0, 0, 0, 0])
+                    + list(b"BMW\x00\x00\x00\x00") + [1, 1] + [1, 1, 0, 0, 0, 0, 0, 0])
         st, acts = w.history_plan(0, rec, 1, 0, 0, 1,
                                   backup_saved=1, preview=rec)
-        self.assertEqual(acts[0].ecu, 0x63)
-        self.assertEqual(acts[0].data, b"\x31\x01\xa0\x81" + rec)
+        self.assertEqual((st, acts), (w.UNRESOLVED, []))
 
     def test_da2e_uncalibrated_fails_closed(self):
         for b3 in range(4):

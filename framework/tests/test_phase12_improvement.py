@@ -33,10 +33,10 @@ class TestNativeAudit(unittest.TestCase):
 
     def test_workers_every_declared_defined_and_exercised(self):
         u = self.audit["workers"]
-        self.assertEqual(u["declared_count"], 45)
-        self.assertEqual(u["defined_count"], 45)
+        self.assertEqual(u["declared_count"], 58)
+        self.assertEqual(u["defined_count"], 58)
         self.assertEqual(u["declared_not_defined"], [])
-        self.assertEqual(u["harness_exercised_count"], 45)
+        self.assertEqual(u["harness_exercised_count"], 58)
         self.assertEqual(u["declared_not_exercised"], [])
         for fn in CLOSED_GAP:
             self.assertIn(fn, u["harness_exercised"])
@@ -45,9 +45,10 @@ class TestNativeAudit(unittest.TestCase):
         u = self.audit["workers"]
         self.assertEqual(u["kinds_without_vectors"], [])
         self.assertEqual(u["vector_kinds_without_harness"], [])
-        # 1016 (Phase 11) + 95 Phase 12 gap-closure vectors.
-        self.assertEqual(u["vector_total"], 1111)
-        self.assertEqual(len(u["vector_kinds"]), 44)
+        # 1111 + 78 fix3 + 72 fix2 vectors; unique asserted (R8).
+        self.assertEqual(u["vector_total"], 1274)
+        self.assertEqual(u["vector_unique"], 980)
+        self.assertEqual(len(u["vector_kinds"]), 57)
         for kind, n in (("witness", 1), ("da2ecal", 12),
                         ("clear_retry", 6), ("flapprobe", 24),
                         ("lamp", 20), ("cbs_owner", 13)):
@@ -61,6 +62,7 @@ class TestNativeAudit(unittest.TestCase):
         self.assertEqual(u["declared_not_exercised"],
                          list(nr.LOGIC_EDGE_ONLY))
         self.assertEqual(u["vector_total"], 2839)
+        self.assertEqual(u["vector_unique"], 2663)
         self.assertEqual(u["kinds_without_vectors"], [])
         self.assertEqual(u["vector_kinds_without_harness"], [])
 
@@ -254,7 +256,7 @@ class TestPerfMeasurement(unittest.TestCase):
             "workers.twin_boost": 5000 * 5000 * 7,
             "workers gate+da2e fail-closed": 10 * 5000 * 7,
             "workers ClearFlow verified cycle": 122 * 1000 * 7,
-            "workers strobe_stop_all hand-back": 11 * 2000 * 7,
+            "workers strobe_stop_all hand-back": 23 * 2000 * 7,
         }
         for name, checksum in expect.items():
             self.assertEqual(rows[name]["checksum"], checksum, name)

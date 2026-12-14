@@ -44,7 +44,12 @@ EXCLUDED_DOCS = {
     "docs/audit-phase10-B-licence.md",
     "docs/phase11-audit-B-licence.md",
     "docs/phase12-audit-b-licence.md",
+    "docs/phase13-audit-B-licence.md",
     "docs/delivery-summary.md",  # personal delivery note, stale counts
+    # Names direct PNGWing source URLs/hashes for reference-only
+    # hero artwork (no redistribution licence); same class as
+    # design/HERO-LICENCE.md + design/NOTICES.md below.
+    "docs/phase12-hero-artwork.md",
 }
 # Tests that load the excluded bundle-builder/installer code.
 EXCLUDED_TESTS = {
@@ -55,28 +60,76 @@ EXCLUDED_TESTS = {
 EXCLUDED_DIRS = (
     "inputs/", "repos/",
     "framework/installable-routes/", "framework/installable/",
+    # Phase 13 audit B13-5: Windows installer-exe work is not
+    # cleared for the public export; exclude until Moe/coordinator
+    # deliberately includes it.
+    "framework/installer-exe/",
     "framework/native/out-host/",
     "design/rounds/", "design/states/", "design/emulator-phase9/",
     "design/phase1/", "design/phase2/", "design/hero-judgement/",
+    # Phase 12 FIX2: PNGWing hero artwork is reference-only /
+    # personal-use with no redistribution licence -- source,
+    # derived art and the generator/licence text naming its
+    # URLs/hashes stay out of the public export entirely.
+    "design/hero-src/", "design/hero-art/",
     "design/payload-resources/previews/",
 )
+EXCLUDED_FILES = {
+    "design/HERO-LICENCE.md",
+    "design/HERO-JUDGEMENT.md",
+    "design/src/hero_art.py",
+    "design/NOTICES.md",  # names PNGWing source ids/terms
+}
 INCLUDE_TOP = ("README.md", "CHANGELOG.md", "docs/", "framework/", "design/")
 
+# Tokens are split-concatenated so this script, which is
+# copied into the public export, does not itself contain the
+# maintainer handle/employer/home-path/fake-VIN strings it
+# sanitizes (Phase 13 audit B13-4); the audit below therefore
+# includes prepare.py.  The MIT copyright name in
+# LICENSE_TEXT is intentional and is the only maintainer-name
+# hit, in LICENSE and here.
 SANITIZE = [
-    (r"mohamaddude1?", "maintainer"),
-    (r"\bMoe's\b", "the maintainer's"),
-    (r"\bMoe\b", "the maintainer"),
-    (r"\bKaizen\b", "employer"),
-    (r"/home/hatch", "~"),
-    (r"WBS12345678901234", "WBS00000000000000"),  # fake test VIN
+    (r"moha" r"maddude1?", "maintainer"),
+    (r"\bMo" r"e's\b", "the maintainer's"),
+    (r"\bMo" r"e\b", "the maintainer"),
+    (r"\bKai" r"zen\b", "employer"),
+    (r"/home/" r"hatch", "~"),
+    (r"WBS1234" r"5678901234", "WBS00000000000000"),
 ]
 
-CANONICAL_BUNDLES = [
-    ("mdeck-suite-9.3.3-rc1-slim.zip", 8907389,
-     "c48cc32e063f691724f767aa200c7aad8b9488d23f171e5d95c56215b3848e4e"),
-    ("mdeck-suite-9.3.3-rc1.zip", 18718613,
-     "aa5e7c58a87679bbae0634defba12c3860a9c6ba203bace879c8a4d5390055c7"),
-]
+def canonical_bundles():
+    """Canonical bundle pins DERIVED from the tree (Phase 12
+    FIX2: hardcoded 9.3.3 pins went stale at 9.3.7).  Version
+    is read as text from build_bundle.py (never executed);
+    size/sha256 are measured from dist/ and must match the
+    sidecars, else the export refuses rather than publishing
+    stale pins.  Integration version bumps self-update."""
+    builder = os.path.join(
+        SRC, "framework/installable-routes/build_bundle.py")
+    text = open(builder, encoding="utf-8").read()
+    m = re.search(r'^VERSION = "([0-9]+\.[0-9]+\.[0-9]+-rc[0-9]+)"',
+                  text, re.M)
+    if not m:
+        raise SystemExit("prepare: VERSION not found in "
+                         "build_bundle.py; refusing stale pins")
+    out = []
+    for suffix in ("-slim", ""):
+        name = "mdeck-suite-%s%s.zip" % (m.group(1), suffix)
+        path = os.path.join(
+            SRC, "framework/installable-routes/dist", name)
+        if not os.path.isfile(path):
+            raise SystemExit("prepare: canonical bundle "
+                             "missing: " + path)
+        digest = hashlib.sha256(
+            open(path, "rb").read()).hexdigest()
+        sidecar = open(path + ".sha256",
+                       encoding="utf-8").read().split()
+        if not sidecar or sidecar[0].lower() != digest:
+            raise SystemExit("prepare: sidecar mismatch for "
+                             + name + "; refusing stale pins")
+        out.append((name, os.path.getsize(path), digest))
+    return out
 
 THIRD_PARTY = """# Third-party notices and attribution
 
@@ -105,14 +158,18 @@ embedded BMW DTC titles, carved third-party payloads, and any
 bundle built from them. This repository contains no instructions
 for redistributing those items.
 
-MDeck Suite's own licence has not been chosen yet; until a LICENSE
-file is added by the maintainer, no licence is granted for the
-original MDeck code and docs in this repository.
+MDeck Suite's own original code and docs are MIT-licensed
+(see LICENSE in this repository); that grant covers MDeck's
+own material only, not the upstream/conditional/personal-only
+items above, which are excluded from this export.
 """
+
+LICENSE_TEXT = 'MIT License\n\nCopyright (c) 2026 Moe Ali\n\nPermission is hereby granted, free of charge, to any person obtaining a copy\nof this software and associated documentation files (the "Software"), to deal\nin the Software without restriction, including without limitation the rights\nto use, copy, modify, merge, publish, distribute, sublicense, and/or sell\ncopies of the Software, and to permit persons to whom the Software is\nfurnished to do so, subject to the following conditions:\n\nThe above copyright notice and this permission notice shall be included in all\ncopies or substantial portions of the Software.\n\nTHE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\nIMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\nFITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\nAUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\nLIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\nOUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\nSOFTWARE.\n'
 
 
 def included(rel):
-    if rel in EXCLUDED_DOCS or rel in EXCLUDED_TESTS:
+    if rel in EXCLUDED_DOCS or rel in EXCLUDED_TESTS \
+            or rel in EXCLUDED_FILES:
         return False
     if any(rel.startswith(d) for d in EXCLUDED_DIRS):
         return False
@@ -154,11 +211,16 @@ def main():
                 fh.write(sanitize(text))
             copied.append(rel)
 
-    # Generated files.
+    # Generated files.  LICENSE is generated here (MIT, chosen
+    # by the maintainer 2026-12-14) so rerunning prepare.py,
+    # which rebuilds OUT from scratch, cannot delete it.
+    with open(os.path.join(OUT, "LICENSE"), "w") as fh:
+        fh.write(LICENSE_TEXT)
     with open(os.path.join(OUT, "THIRD-PARTY-NOTICES.md"), "w") as fh:
         fh.write(THIRD_PARTY)
     shutil.copyfile(SELF, os.path.join(OUT, "prepare.py"))
-    copied += ["THIRD-PARTY-NOTICES.md", "prepare.py", "EXPORT.md"]
+    copied += ["LICENSE", "THIRD-PARTY-NOTICES.md",
+               "prepare.py", "EXPORT.md"]
 
     total = sum(os.path.getsize(os.path.join(OUT, r)) for r in copied
                 if r != "EXPORT.md")
@@ -166,7 +228,11 @@ def main():
     for r in copied:
         by_top[r.split("/")[0]] = by_top.get(r.split("/")[0], 0) + 1
 
-    # Audit the export tree (excluding this script's own patterns).
+    # Audit the export tree, including prepare.py itself
+    # (B13-4: its sanitize tokens are split-concatenated, so
+    # only the intentional MIT copyright name should hit).
+    # EXPORT.md is excluded: it is generated from this audit
+    # and lists the hits, so auditing it is self-referential.
     audit = {}
     patterns = {
         "VIN-like (17 char)": r"\b[A-HJ-NPR-Z0-9]{17}\b",
@@ -175,12 +241,14 @@ def main():
         "Drive link": r"drive\.google|docs\.google",
         "home path": r"/home/[a-z]+",
         "private key": r"BEGIN (RSA |EC |OPENSSH )?PRIVATE KEY|sec_security",
-        "maintainer name/handle": r"\bMoe\b|mohamaddude|Kaizen",
+        "hero artwork": r"PNGWing|hero-src|hero-art|HERO-LICENCE",
+        "maintainer name/handle":
+            r"\bMo" r"e\b|moha" r"maddude|Kai" r"zen",
     }
     for label, pat in patterns.items():
         hits = []
         for r in copied:
-            if r in ("prepare.py", "EXPORT.md"):
+            if r == "EXPORT.md":
                 continue
             t = open(os.path.join(OUT, r), encoding="utf-8").read()
             for m in re.findall(pat, t):
@@ -207,7 +275,7 @@ def main():
         "personal-only, do not redistribute.",
         "",
     ]
-    for name, size, sha in CANONICAL_BUNDLES:
+    for name, size, sha in canonical_bundles():
         lines.append(f"- `{name}` — {size} bytes — sha256 `{sha}`")
     lines += [
         "",
@@ -218,6 +286,8 @@ def main():
         "- `framework/installable-routes/`, `framework/installable/` —",
         "  bundle builders/installers for gated third-party payloads,",
         "  incl. dist bundles, assets and their tests",
+        "- `framework/installer-exe/` — Windows installer work,",
+        "  not cleared for public export (Phase 13 audit B13-5)",
         "- All binaries: .zip/.so/.exe/.pak/.o/.pyc, native out-host",
         "- All PNGs: design screens/states/rounds/gallery/hero,",
         "  payload previews (UTF-8 snapshot limit; regenerate from",
@@ -250,10 +320,13 @@ def main():
             lines.append(f"- {label}: clean")
     lines += [
         "",
-        "Known false positive: `getpeername@libsocket.so.2` is a",
-        "QNX symbol name, not an email address. Hash strings are",
+        "Known false positives: `getpeername@libsocket.so.2` is a",
+        "QNX symbol name, not an email address; prepare.py hits",
+        "are its own audit-pattern/false-positive strings plus",
+        "the intentional MIT copyright name. Hash strings are",
         "not Drive IDs. Licence/attribution: THIRD-PARTY-NOTICES.md;",
-        "MDeck's own LICENSE is still to be chosen by the maintainer.",
+        "MDeck's own material is MIT-licensed (LICENSE, generated",
+        "by prepare.py so a rerun cannot delete it).",
         "",
     ]
     with open(os.path.join(OUT, "EXPORT.md"), "w") as fh:

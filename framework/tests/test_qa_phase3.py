@@ -54,9 +54,9 @@ class F90GateAdversarial(unittest.TestCase):
         for g in (gate(speed=5), gate(park=None), gate(speed=None),
                   gate(park=1), gate(speed=False)):
             s = F.StrobeGate()
-            self.assertFalse(s.start(g, 0, confirm=True)[0], g)
+            self.assertFalse(s.start(g, 0, confirm="strobe:start")[0], g)
         s = F.StrobeGate()
-        s.start(gate(), 0, confirm=True)
+        s.start(gate(), 0, confirm="strobe:start")
         s.open_session(F.BDC, gate(), 0)
         s.rear_indicator("left", True, gate(), 0)
         ok, why, actions = s.rear_indicator(
@@ -67,7 +67,7 @@ class F90GateAdversarial(unittest.TestCase):
 
     def test_stale_witness_step_refused(self):
         s = F.StrobeGate()
-        s.start(gate(t=0), 0, confirm=True)
+        s.start(gate(t=0), 0, confirm="strobe:start")
         s.open_session(F.BDC, gate(t=0), 0)
         ok, _, _ = s.hold_output(0x10, 100, gate(t=0), 100)  # stale
         self.assertFalse(ok)
@@ -75,7 +75,7 @@ class F90GateAdversarial(unittest.TestCase):
 
     def test_bad_output_and_fn_bytes_refused_not_crash(self):  # REGRESSION
         s = F.StrobeGate()
-        s.start(gate(), 0, confirm=True)
+        s.start(gate(), 0, confirm="strobe:start")
         s.open_session(F.BDC, gate(), 0)
         for bad in (256, -1, 3.0, "16", True, None):
             self.assertFalse(s.hold_output(bad, 100, gate(), 0)[0], bad)
@@ -84,7 +84,7 @@ class F90GateAdversarial(unittest.TestCase):
 
     def test_manual_off_handback_tracked_until_confirmed(self):  # REGRESSION
         s = F.StrobeGate()
-        s.start(gate(), 0, confirm=True)
+        s.start(gate(), 0, confirm="strobe:start")
         for ecu in (F.BDC, F.FLM_LEFT):
             s.open_session(ecu, gate(), 0)
         s.rear_indicator("left", True, gate(), 0)
@@ -96,7 +96,7 @@ class F90GateAdversarial(unittest.TestCase):
 
     def test_handback_budget_resets_per_hold_and_off_once(self):  # REGRESSION
         s = F.StrobeGate(handback_retries=1)
-        s.start(gate(), 0, confirm=True)
+        s.start(gate(), 0, confirm="strobe:start")
         s.open_session(F.BDC, gate(), 0)
         s.hold_output(0x10, 100, gate(), 0)
         s.stop(0)
@@ -106,7 +106,7 @@ class F90GateAdversarial(unittest.TestCase):
         self.assertEqual(s.retry_handback(0)[0].kind, "bdc-held-off")
         self.assertEqual(s.retry_handback(0), [])  # off sent once only
         s.handback_result(0x10, True, 0)           # worker confirms
-        s.start(gate(t=1), 1, confirm=True)
+        s.start(gate(t=1), 1, confirm="strobe:start")
         s.open_session(F.BDC, gate(t=1), 1)
         s.hold_output(0x10, 100, gate(t=1), 1)     # fresh budget
         s.stop(1)
@@ -115,7 +115,7 @@ class F90GateAdversarial(unittest.TestCase):
 
     def test_tick_bad_clock_hands_back(self):  # REGRESSION
         s = F.StrobeGate()
-        s.start(gate(t=10), 10, confirm=True)
+        s.start(gate(t=10), 10, confirm="strobe:start")
         s.open_session(F.BDC, gate(t=10), 10)
         s.hold_output(0x10, 100, gate(t=10), 10)
         self.assertTrue(s.tick(math.nan))
@@ -169,7 +169,7 @@ class BankAndScanLogic(unittest.TestCase):
 class ClearFlowAdversarial(unittest.TestCase):
     def flow(self):
         c = F.ClearFlow()
-        c.record_snapshot(0x12, [("138104", 0x2F)], 0)
+        c.record_snapshot_reply(0x12, bytes.fromhex("59020c1381042f"), 0)
         c.request_clear(0x12, gate(), 0)
         return c
 
@@ -181,12 +181,12 @@ class ClearFlowAdversarial(unittest.TestCase):
         c.clear_reply(0x12, None, 2)               # ambiguous delivery
         ok, _ = c.confirm(0x12, ["138104"], gate(t=3), 3)
         self.assertFalse(ok)                       # no resend, ever
-        ok, _ = c.record_reread(0x12, [("138104", 0x2F)], 4)
+        ok, _ = c.record_reread_reply(0x12, bytes.fromhex("59020c1381042f"), 4)
         self.assertEqual(c.state, "still-present")  # not claimed cleared
 
     def test_clear_all_and_moving_refused(self):
         c = F.ClearFlow()
-        c.record_snapshot(0x12, [("138104", 0x2F)], 0)
+        c.record_snapshot_reply(0x12, bytes.fromhex("59020c1381042f"), 0)
         self.assertFalse(c.request_clear(None, gate(), 0)[0])
         self.assertFalse(c.request_clear([0x12, 0x13], gate(), 0)[0])
         self.assertFalse(c.request_clear(0x40, gate(), 0)[0])  # BDC v1

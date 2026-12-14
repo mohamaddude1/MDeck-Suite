@@ -321,8 +321,12 @@ def plan_savediag(free_bytes, existing_snapshot_count, section_sizes=()):
     section_sizes are the sizes sections *would* write, in order."""
     if isinstance(existing_snapshot_count, bool) \
             or not isinstance(existing_snapshot_count, int) \
-            or existing_snapshot_count < 0:
-        raise ValueError("existing_snapshot_count must be an int >= 0")
+            or existing_snapshot_count < 0 \
+            or existing_snapshot_count > 64:
+        # >64 is not a plausible snapshot count (rotation keeps 5);
+        # refusing beats planning mass deletion on a corrupt count.
+        raise ValueError("existing_snapshot_count must be an int "
+                         "0..64 (sanity bound)")
     try:
         # Phase 6: bounded materialisation -- an endless/huge
         # generator of section sizes must not allocate without limit
@@ -345,7 +349,7 @@ def plan_savediag(free_bytes, existing_snapshot_count, section_sizes=()):
     budget = SAVEDIAG_CAP_BYTES - SAVEDIAG_CLOSING_RESERVE_BYTES
     used, stopped = 0, False
     for s in sizes:
-        if used + s > budget:
+        if s > budget - used:
             stopped = True   # upstream stops the section, marks full
             break
         used += s

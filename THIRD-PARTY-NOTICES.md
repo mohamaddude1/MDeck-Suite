@@ -25,6 +25,7 @@ embedded BMW DTC titles, carved third-party payloads, and any
 bundle built from them. This repository contains no instructions
 for redistributing those items.
 
-MDeck Suite's own licence has not been chosen yet; until a LICENSE
-file is added by the maintainer, no licence is granted for the
-original MDeck code and docs in this repository.
+MDeck Suite's own original code and docs are MIT-licensed
+(see LICENSE in this repository); that grant covers MDeck's
+own material only, not the upstream/conditional/personal-only
+items above, which are excluded from this export.

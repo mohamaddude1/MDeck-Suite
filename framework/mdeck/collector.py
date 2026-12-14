@@ -52,9 +52,10 @@ class SharedCollector:
                 "refused (lease would be released under the outer scan)")
         if not self.foreground:
             raise DiagnosticsBusy("app not in foreground; not polling")
-        active = self.nbt_aad_active() if callable(self.nbt_aad_active) \
-            else self.nbt_aad_active
-        if active:
+        # Fail closed on a raising detection probe (Phase 13
+        # D-L1), same helper run_write uses: unknown foreign
+        # activity = busy, never an escaping exception.
+        if self._nbt_aad_active():
             raise DiagnosticsBusy(
                 "NBT-AAD active: diagnostics busy, not contending "
                 "(no lease acquire, no nudge; NBT-AAD untouched)")
@@ -85,16 +86,29 @@ class SharedCollector:
 
 
     def _nbt_aad_active(self):
-        return self.nbt_aad_active() if callable(self.nbt_aad_active) \
-            else self.nbt_aad_active
+        if not callable(self.nbt_aad_active):
+            return self.nbt_aad_active
+        try:
+            return self.nbt_aad_active()
+        except Exception:
+            return True   # unknown foreign activity: busy (R3)
 
     def run_write(self, actions, handback_actions=(), gate_check=None):
-        """Bound write-sequence runner (Phase 12 D-M8).
+        """Bound write-sequence runner (Phase 12 D-M8, re-audit R3).
 
         Foreground + lease + per-actuation gate re-check for
-        non-handback actions; hand-back always runs (step-aside,
-        gate loss, exception, NBT-AAD active) and is never gated.
-        NBT-AAD active = busy, no contention, no queueing.
+        non-handback actions.  gate_check is REQUIRED for
+        actuation: without a callable Park/speed-0 witness
+        nothing actuates (the vehicle gate is never defaulted
+        True).  Hand-back always runs (step-aside, gate loss,
+        exception, NBT-AAD active, lease held elsewhere) and is
+        never gated -- decided explicitly (fix2): returning
+        held outputs to auto outweighs contention, hand-back
+        actions are idempotent releases, and the error string
+        names the contention so it is never silent.  NBT-AAD
+        active = busy for actuation, no queueing, NBT-AAD itself
+        untouched (detection-only).  A raising gate/active/lease
+        check fails closed structured, never escapes.
         Returns (replies, handback_replies, error) index-aligned.
         Transport may be exchange(ecu, payload) (sim) or
         exchange(ecu, payload, timeout_s) (HSFZ-shaped)."""
@@ -133,6 +147,14 @@ class SharedCollector:
             return replies, hb, ("diagnostics busy: lease already "
                                  "held; not contending"
                                  + (f"; {err}" if err else ""))
+        if not callable(gate_check):
+            replies = [None] * len(actions)
+            _r, hb, err = run_sequence(
+                transport, [], handback_actions)
+            return replies, hb, (
+                "refused: gate_check witness required for "
+                "actuation (Park/speed-0 never defaulted)"
+                + (f"; {err}" if err else ""))
         if not self.lease.acquire():
             replies = [None] * len(actions)
             _r, hb, err = run_sequence(
@@ -147,7 +169,7 @@ class SharedCollector:
                     return False
                 if self.lease.heartbeat():
                     return False   # waiter/step-aside: hand back
-                return gate_check() if callable(gate_check) else True
+                return gate_check() is True
             return run_sequence(
                 transport, actions, handback_actions,
                 lease_held=True, foreground=True,

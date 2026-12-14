@@ -219,7 +219,7 @@ above does not; the maintainer's go/no-go on the day is unchanged.
 | 2.1 | T+30 | External baseline scan 36 ECUs + gate ident | healthy-f90 | 36/36 ok shape; DME ident distinct and sided | CONTINUE |
 | 2.2 | T+40 | External scan missing ECUs = car-side fault, stop | faulting-hu-canbox | missing gate target named (0x60 in rehearsal) | ABORT_SESSION |
 | 3.1 | T+45 | PASS-SCAN run A as-is (external tool disconnected) | healthy-f90 | gate five + HU self answer positively | CONTINUE |
-| 3.2 | T+55 | PASS-SCAN run B after HU reboot, NBT-AAD unchanged | nbt-aad-active | HSFZ runs with NBT-AAD active; MOST refused, NBT-AAD untouched | CONTINUE |
+| 3.2 | T+55 | PASS-SCAN run B after HU reboot, NBT-AAD unchanged | nbt-aad-active | HSFZ refused busy while NBT-AAD active (no contention), runs once inactive; MOST refused, NBT-AAD untouched | CONTINUE |
 | 3.3 | T+65 | PASS-SCAN run C after sleep/wake (never faked, 2 runs cannot pass) | healthy-f90 | 3/3 independent runs pass; DTC sets identical across runs | CONTINUE |
 | 3.4 | T+80 | Verdict vs f90-profile s6.3; PASS-CLUSTER recorded separately | faulting-hu-canbox | FAIL shape: PASS-SCAN fails naming 0x60, HU self answers; no install on this verdict | FAIL_VERDICT_STOP |
 | 4.1 | T+90 | Touch proof: native RHMI surfaces (tap/swipe/BACK, video) | manual-evidence | per-surface tap/swipe result; video saved | CONTINUE |

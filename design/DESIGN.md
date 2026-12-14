@@ -2,8 +2,10 @@
 
 Mock screens for the maintainer's pre-LCI F90 M5, iDrive 6, **1440 × 540**, **touch and
 iDrive controller both first-class**. Dark M theme, one accent, tri-stripe
-signature only, no BMW logos/photos. Hero car is an original programmatic
-drawing (`src/render2.py`, Pillow, 3× supersampled) — no traced assets, no VIN.
+signature only, no BMW logos/photos. Hero car was originally a
+programmatic drawing (`src/render2.py`, Pillow, 3× supersampled);
+current hero is sourced 2021 LCI lineart, reference-only, labelled
+on screen vs the maintainer's pre-LCI car (Phase 12 note at end, HERO-LICENCE.md).
 Phase-1 mocks kept in `phase1/`; iteration renders in `rounds/r1|r2|r3/`.
 
 | File | Screen | Focused / tap default |
@@ -56,11 +58,16 @@ Pillow is authoritative (headless Chromium refuses on this box, Phase-1 note).
 - Footer on every screen names both inputs: `Tap … · Swipe … · Rotate …
   · Press/Back …`.
 
-## Hero car (3 rounds, `rounds/`)
+## Hero car (3 rounds, `rounds/`) — historical fallback drawing
 
-Original side profile, F90 proportions: wheelbase ≈61% of length, long hood,
-cabin set back, short deck + lip, Hofmeister kink (thick C-pillar), kidney
-sliver at nose, swept pre-LCI headlight with twin corona hint, M gill ahead
+Superseded as the hero by the Phase 12 sourced lineart (note at
+end); this section describes only the programmatic fallback drawn
+when that artwork is absent, and its likeness was later judged a
+stylized grand-tourer profile, not the maintainer's exact pre-LCI F90
+(HERO-JUDGEMENT.md). Original side profile, F90 proportions:
+wheelbase ≈61% of length, long hood, cabin set back, short deck +
+lip, Hofmeister kink (thick C-pillar), kidney sliver at nose,
+swept headlight (intended pre-LCI cue, twin corona hint), M gill ahead
 of front arch, character + haunch creases, quad exhaust hint, double-5-spoke
 wheels with brake disc/caliper.
 - **r1:** slab sides, low/long glass, small wheels, boost address hidden
@@ -229,9 +236,10 @@ assets. Standalone: `hero-car.png`.
   5-spoke wheels with drilled disc + blue caliper. Verified at launcher
   size (`rounds/p3r4/hero-launcher-size.png`): kidney/DRL/gill/kink/
   exhaust all survive at 584px wide.
-- Honest limit (unchanged in kind, narrowed in degree): stylized-but-
-  unmistakable pre-LCI F90 profile, not photo-exact. Photo-exact still
-  needs licensed 3D/photo artwork; the maintainer judges against his car.
+- Honest limit (corrected Phase 12, R-C12-3): stylized grand-tourer
+  profile, not the maintainer's exact pre-LCI F90 and not photo-exact;
+  likeness UNVERIFIED, the maintainer judges against his car. This drawing is
+  now only the fallback when the sourced lineart is absent.
 
 ### Touch-zone rule (manifest §1 cross-check) — layout changed because of it
 
@@ -439,7 +447,7 @@ primary per screen, destructive never default-focused.
 | `16-installer-backup.png` | Backup first (example, not verified yet): rollback Not ready, Start locked until backup verified | Back (default) |
 | `17-installer-progress.png` | 62% (example state), 11 apps 260–270, step list, Back locked while writing | Cancel safely |
 | `18-installer-verify.png` | Example copy verified, not car-proven, 11 apps 260–270, NBT-AAD foreign/foreign untouched, backup kept | Done |
-| `19-installer-rollback.png` | Put it back? 11 apps (260–270) out, replaced folders back, confirm-first, NBT-AAD foreign/foreign untouched | Keep MDeck (focused) |
+| `19-installer-rollback.png` | Put it back? 11 apps (260–270) out, replaced folders back via manual SSH, no confirm screen, NBT-AAD foreign untouched | Keep MDeck (focused) |
 | `20-installer-gate.png` | Fail-closed: found NBTevo_X00000X (example) vs needs W20204I / V20153I, nothing changed, 3 next steps, don't rename files to force it | Close |
 
 Mock data (Phase 4 fix round, `rounds/p4fix/`): allocation now matches
@@ -688,8 +696,8 @@ UNVERIFIED; HealthOwlFS first-open and 0/11 car proof pending.
 
 Supersedes bundle-truth wording in earlier Phase 10 sections above.
 Screens/checker/gallery/guide now carry 9.3.x slim/full truth:
-slim 8.9 MB default-only, full 18.7 MB with personal-only optionals,
-default 11 apps 260-270 = 67.0 MB; exact-36 seed shipped
+slim 8.9 MB default-only, full 18.6 MB with personal-only optionals,
+default 11 apps 260-270 = 66.9 MB; exact-36 seed shipped
 (units.prefs in HealthOwlFS 264, registry presentation still native
 concept); 265 menu text Strobe (parked only), gates OFF;
 271/272/105 personal-only (full only, --allow-personal-only, none in
@@ -777,8 +785,8 @@ docs/phase12-team2-ui.md. Before copies: rounds/p12-before/.
 ## Phase 12 fix2 note (audit C C12-02..06 + lows + NBT-AAD foreign)
 
 Supersedes earlier wording wherever it differs. Bundle truth
-9.3.5-rc1: slim 8,917,300 B (120 entries), full 18,728,569 B
-(215 entries), default 67.0 MB / 106 files; installer rails + 13
+9.3.10-rc1: slim 8,862,743 B (120 entries), full 18,638,237 B
+(215 entries), default 66.9 MB / 106 files; installer rails + 13
 carry the exact version, gallery/current docs exact bytes,
 checker fails on a bump until relabelled.
 Design zone x180..1140 is inferred, NOT proven touch; proven key
@@ -806,3 +814,98 @@ MDeck, no second AA path, no HUD/cluster sender. Checker guards
 all of the above with negative self-tests.
 Detail: docs/phase12-fix2-ui.md. Before copies:
 rounds/p12fix2-before/.
+
+## Phase 12 note (hero artwork: sourced F90 lineart)
+
+Supersedes hero-car wording above where it differs. the maintainer supplied a
+PNGWing F90 M5 black/white lineart set (side/top/front/rear) with
+full creative latitude. Licence: PNGWing grants no redistribution
+licence (user-submitted, downloader bears responsibility) -- artwork
+is reference-only/personal use, excluded from the public GitHub
+export and the slim bundle; full record + bundle decision in
+HERO-LICENCE.md, detail docs/phase12-hero-artwork.md. Source PNGs
+are palette images with baked-in checkerboard, roundel header and
+"2021 BMW F90 M5 COMPETITION" banner; extraction (src/hero_art.py,
+fetch = download + sha256 verify + extract) crops the car only,
+erases on-car roundels, maps darkness to alpha, recolours ink light
+steel + accent glass on a dark blueprint plate (same plate day and
+night, checker day-hero band still PASS). Screens: side = 01
+launcher night+day, 21/25 onboarding (+day), hero-car; top (light-
+zone glows) + front/rear (display-only rail) = 11 strobe (+ready,
++day). Geometry/targets/focus unchanged. Payload resources:
+hero variants live in gitignored hero-art/ (mtools-picture-hero.png
+side + MStrobe-59000-hero.png top); payload-resources/ carries
+original programmatic art only, builder hash-pinned, so hero art
+is out of 9.3.10-rc1 slim/full and the public export; full/personal
+inclusion not added, the maintainer decision pending (Phase 12 integration).
+Without the fetched artwork every render falls back to the original
+programmatic car (src/hero.py), so a public checkout still renders.
+The set depicts a 2021 LCI car; the maintainer's is a 2019 pre-LCI -- stylized
+likeness, UNVERIFIED, the maintainer judges. Before copies:
+rounds/p12hero-before/.
+
+## Phase 12 fix2 re-audit note (R-C12-1/2/3)
+
+Supersedes earlier hero/installer wording wherever it differs;
+stale rows were also corrected in place above. R-C12-1: screens
+drawing the sourced art now label it on screen, adjacent to the
+art -- 01 (night+day) eyebrow "ILLUSTRATION · 2021 LCI LINEART"
++ caption "2021 LCI lineart · your car is pre-LCI · likeness
+unverified", 11 caption under the top-view plate (front/rear/top
+set), 21/25 subtitle + footer, hero-car caption. Caption helpers
+in src/hero_art.py switch to drawn-F90 wording when the lineart
+is absent, so fallback renders stay truthful. Checker guard
+hero_lci_issues() + negative self-test. R-C12-2: derivative
+renders embedding the reference-only lineart (01/11/21/25,
+hero-car, gallery/day contact sheets, day/state variants, plus
+rounds/emulator/hero-judgement copy patterns) are gitignored in
+design/.gitignore; checker derivative_issues() requires every
+pattern and rejects negation un-ignores, with negative
+self-tests. Public export must still exclude or re-render them
+(fallback car); gitignore does not untrack already-tracked
+files. R-C12-3: 19 table row now manual SSH / no confirm screen;
+fallback-drawing hero rows corrected to grand-tourer / intended
+cue; same stale confirm-first wording fixed in SCREEN-SPECS.md.
+Detail: docs/phase12-fix2-ui.md (re-audit section).
+
+## Phase 13 note (touch-zone mitigation, perf, hero guard)
+
+Supersedes geometry wording wherever it differs. Bundle truth
+9.3.10-rc1: slim 8,862,743 B (120 entries), full 18,638,237 B
+(215 entries), default 66.9 MB / 106 files. Touch beyond the
+proven key row x316..1124 stays UNVERIFIED (49/92 HU targets
+extend outside it; design zone x180..1140 inferred). Mitigation:
+floor-size targets 45 -> 36 (05 rows and 12 rows 76 -> 84 tall,
+09 buttons 240x76 -> 264x88; remaining 36 are the 03 grid cells
+at their geometric limit), invisible hit slop +5px/side clamped
+to the design zone/content band (effective floor 0 hit rects
+<=76px tall), checker-enforced touch/controller parity on all
+18 HU screens (no touch-only, no controller-only, BACK declared,
+disabled reasons), and a first-install capture protocol with
+decision rules. The controller is the fallback until capture
+proves touch per element. Checker/render performance: pixel-
+access sampling, one decoded-image cache, one zip open per
+bundle variant, font/canvas caches, render_day --only; renders
+pixel-identical where geometry did not change. Hero 2021 LCI
+lineart (the maintainer's car pre-LCI, likeness UNVERIFIED) is design-only:
+checker now fails if any hero/lineart entry name appears in the
+slim/full bundles, on top of the derivative-gitignore and caption
+guards; never in bundles, never in the public export. Detail:
+phase13-ui.md. Before copies: rounds/p13-before/.
+
+## Phase 13 fix note (audit C)
+
+Bundle truth 9.3.10-rc1: slim 8,862,743 B (120 entries), full
+18,638,237 B (215 entries). Installer state renders re-rendered
+from current source; superseded bundle versions are now banned
+generically against runtime truth in declared words, current
+docs and render/gen sources, and installer bundle rails are
+pixel-checked against a truth reference (OCR-free). Restore
+backup is never blue-filled on any screen/state (state renders
+now inside the primary-fill guard). Footer input hints are a
+plain DISPLAY ONLY legend, not button-styled chips. Touch
+beyond proven key row x316..1124 UNVERIFIED (49/92 outside it),
+controller fallback, capture protocol in phase13-ui.md. Hero
+2021 LCI lineart (pre-LCI car, likeness UNVERIFIED) design-only,
+never in bundles, never in the public export. Detail:
+phase13-fix-ui.md. Before copies: rounds/p13fix-before/.

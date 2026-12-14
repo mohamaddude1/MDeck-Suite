@@ -104,7 +104,7 @@ class InstallerCoreTests(unittest.TestCase):
         checks = {c["gate"]: c for c in r.data["checks"]}
         self.assertFalse(checks["apply-to-car"]["ok"])
         self.assertFalse(checks["qnx-payload"]["ok"])
-        self.assertIn("A=0 B=13 C=1 E=1", checks["qnx-payload"]["detail"])
+        self.assertIn("A=0 B=12 C=1 E=2 (273 ABSENT)", checks["qnx-payload"]["detail"])
         self.assertFalse(self.core.gate(train="NBTevo_Y21432J").ok)
         self.assertFalse(self.core.gate(
             selection=("MDeckTune",)).ok)
@@ -204,7 +204,7 @@ class ReleaseTests(unittest.TestCase):
             manifest = json.loads(z.read("bundle-manifest.json"))
             notice = z.read("NOTICE.txt").decode()
         self.assertEqual(manifest["staging_classes"],
-                         {"A": 0, "B": 13, "C": 1, "D": 0, "E": 1})
+                         {"A": 0, "B": 12, "C": 1, "D": 0, "E": 2})
         for token in ("CalgonDD", "iDriveDeck", "OwlDrive", "GPL-3.0",
                       "PolyForm", "REBUILD FROM", "packages/*.zip",
                       "v1.8.9", "9c947a55", "v2.34"):

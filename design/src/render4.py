@@ -60,7 +60,8 @@ def fullscan():
     im,d=canvas(); header(d,'Home  ›  Fault codes (264)','Example result')
     left_rail(d,'36',['ECUs','34 clear','2 faults'])
     scan_grid(d,'done')
-    focus(d,(196,56,292,132),12)  # default ECU1, spatial order (C12-03)
+    rr(d,(196,56,292,132),12,outline=ACC,width=3)  # default ECU1 ring (no spine: cell text)
+    rr(d,(193,53,295,135),14,outline=ACC,width=2)
     bottom_bar(d,'34 clear · 2 faults (example)','Exact-36 seed shipped · KOMBI cluster · HU head unit · AMP amplifier','Rescan','read-only ›',btn_focus=False)
     rail(d,[('Faults (example)','2 present',FAULT),('Gateway (example)','Free',WARN),('Scan','Read-only',ACC)])
     footer(d,[('Tap','module'),('Rotate','module'),('Press','open'),('Back','home')],
@@ -80,55 +81,58 @@ def scan_progress():
 def settings():
     im,d=canvas(); header(d,'Home  ›  Tools (266)','Accent · M Dark · example',WARN)
     left_rail(d,'M Dark',['accent','Tools 266','day: concept'])
-    rows=[('Accent','M Dark',True),('AirPlay','Full only',False),('Android Auto · NBT-AAD foreign','Detected (ex.)',False),
-          ('Cluster map','Unknown · not AA sender',True),('Diagnostics','Save / pull',True)]
-    for i,(name,val,action) in enumerate(rows):
-        y=64+i*86; box=(196,y,692,y+76)
+    # Phase 13: action rows 84 tall, status strips 64 (layout.py).
+    rows=[('Accent','M Dark',True,56,84),('AirPlay','Full only',False,148,64),
+          ('NBT-AAD foreign','Detected (ex.)',False,220,64),
+          ('Cluster map','Unknown · not AA sender',True,292,84),
+          ('Diagnostics','Save / pull',True,386,84)]
+    for i,(name,val,action,y,h) in enumerate(rows):
+        box=(196,y,692,y+h)
         # status-only rows: flat, no card/chevron, explicit pill (C-10)
         if action:
             rr(d,box,16,fill=PANEL2 if i==0 else PANEL,outline=LINE)
         else:
             # status-only: inset flat strip + amber spine, no card,
             # no chevron — must not mimic tappable rows (C11-05)
-            rr(d,(212,y+6,676,y+70),10,fill=BG,outline=(70,52,16))
-            rr(d,(212,y+6,217,y+70),2,fill=WARN)
-        txt(d,228 if action else 244,y+(14 if not action else 22),name,XB(24),TXT)
+            rr(d,(212,y+6,676,y+h-6),10,fill=BG,outline=(70,52,16))
+            rr(d,(212,y+6,217,y+h-6),2,fill=WARN)
+        txt(d,228 if action else 244,y+(10 if not action else 28),name,XB(24),TXT)
         if not action:
             # AirPlay 271 is a personal-only GPL receiver (full bundle only); this
             # native Settings face only reports it. NBT-AAD foreign, detection-only.
             sub=('271 personal-only GPL · STATUS ONLY — NOT TAPPABLE' if name=='AirPlay'
-                 else 'Via NBTApps · detection/status only — NOT TAPPABLE')
-            txt(d,244,y+46,sub,SB(15),WARN)
+                 else 'Android Auto via NBTApps · detection only — NOT TAPPABLE')
+            txt(d,244,y+40,sub,SB(15),WARN)
             vc=WARN
-            dx=664-tw(d,val,B(18))-26; d.ellipse([dx*S,(y+32)*S,(dx+12)*S,(y+44)*S],fill=vc)
-            txt(d,664,y+26,val,B(18),vc,anchor='ra')
+            dx=664-tw(d,val,B(18))-26; d.ellipse([dx*S,(y+26)*S,(dx+12)*S,(y+38)*S],fill=vc)
+            txt(d,664,y+20,val,B(18),vc,anchor='ra')
         else:
-            txt(d,664,y+26,val+'  ›',B(18),ACC if i==0 else MUT,anchor='ra')
+            txt(d,664,y+32,val+'  ›',B(18),ACC if i==0 else MUT,anchor='ra')
         if i==0: focus(d,box,16)
-    rr(d,(706,64,1140,486),20,fill=PANEL,outline=LINE)
-    txt(d,722,86,'ACCENT',XB(15),ACC,spacing=3)
-    txt(d,722,112,'One accent.',XB(36),TXT)
-    txt(d,722,156,'Tools-owned apps.',XB(36),TXT)
+    rr(d,(706,56,1140,470),20,fill=PANEL,outline=LINE)
+    txt(d,722,78,'ACCENT',XB(15),ACC,spacing=3)
+    txt(d,722,104,'One accent.',XB(36),TXT)
+    txt(d,722,148,'Tools-owned apps.',XB(36),TXT)
     sw=[('M DARK',ML,MDK,MR,True),('GRAPHITE',(70,80,94),(45,54,66),(30,36,46),False),
         ('COPPER',(190,120,80),(140,85,55),(95,58,38),False)]
     for i,(name,c1,c2,c3,sel) in enumerate(sw):
-        x=722+i*134; box=(x,238,x+124,322)
+        x=722+i*134; box=(x,200,x+124,284)
         m=Image.new('L',(124*S,84*S),0)
         ImageDraw.Draw(m).rounded_rectangle([0,0,124*S-1,84*S-1],radius=14*S,fill=255)
         sw_im=Image.new('RGB',(124*S,84*S),c1); sd=ImageDraw.Draw(sw_im)
         sd.rectangle([41*S,0,82*S,84*S],fill=c2); sd.rectangle([82*S,0,124*S,84*S],fill=c3)
-        im.paste(sw_im,(x*S,238*S),m)
+        im.paste(sw_im,(x*S,200*S),m)
         rr(d,box,14,outline=TXT if sel else LINE,width=3 if sel else 1)  # white=selected; blue ring+spine=focus (Accent row)
         if sel:
-            rr(d,(x+52,246,x+116,268),6,fill=(10,14,20,220))
-            txt(d,x+108,250,'SELECTED',XB(15),TXT,anchor='ra')
-        rr(d,(x+8,286,x+8+tw(d,name,XB(15))+16,314),6,fill=(10,14,20,215))
-        txt(d,x+16,292,name,XB(15),TXT)
-    txt(d,722,340,'Tools (266) repaints its own apps only; baked screens stay.',SB(15),MUT)
-    txt(d,722,362,'Selected: inner outline · Focus: blue ring · Day switch TBD',SB(15),WARN)
-    rr(d,(722,386,1114,474),14,fill=PANEL2,outline=LINE)
-    rr(d,(732,404,738,456),3,fill=ACC)  # primary spine, no fill
-    txt(d,746,418,'Apply (restarts iDrive)  ›',B(18),TXT)
+            rr(d,(x+52,208,x+116,230),6,fill=(10,14,20,220))
+            txt(d,x+108,212,'SELECTED',XB(15),TXT,anchor='ra')
+        rr(d,(x+8,248,x+8+tw(d,name,XB(15))+16,276),6,fill=(10,14,20,215))
+        txt(d,x+16,254,name,XB(15),TXT)
+    txt(d,722,300,'Tools (266) repaints its own apps only; baked screens stay.',SB(15),MUT)
+    txt(d,722,322,'Selected: inner outline · Focus: blue ring · Day switch TBD',SB(15),WARN)
+    rr(d,(722,366,1114,454),14,fill=PANEL2,outline=LINE)
+    rr(d,(732,384,738,436),3,fill=ACC)  # primary spine, no fill
+    txt(d,746,398,'Apply (restarts iDrive)  ›',B(18),TXT)
     rail(d,[('AirPlay','Personal-only',WARN),('NBT-AAD foreign','Detection only',WARN),('Preview (example)','Instant',WARN)])
     footer(d,[('Tap','change'),('Rotate','choose'),('Press','change'),('Back','home')],
            'Native concept · status rows not tappable')
@@ -163,8 +167,25 @@ def fault_detail():
     save(im,'07-fault-detail.png')
 
 def hero_standalone():
+    # Phase 12: sourced F90 lineart (side) on blueprint plate;
+    # falls back to the programmatic car when artwork is absent
+    # (public checkout). Source/licence: design/HERO-LICENCE.md.
+    import hero_art
+    from PIL import ImageDraw, ImageFont
     im=Image.new('RGB',(1440,540),(17,23,33))
-    car=render_car(1280); im.paste(car,(80,110),car)
+    used=hero_art.hero_side_paste(im,(220,70,1220,438),1)
+    if not used:
+        car=render_car(1280); im.paste(car,(80,110),car)
+    d=ImageDraw.Draw(im)
+    f=ImageFont.truetype('/usr/share/fonts/truetype/noto/NotoSansDisplay-SemiBold.ttf',16)
+    # R-C12-1: name the LCI-vs-pre-LCI mismatch on the judgement
+    # screen itself; fallback caption when no sourced art is present.
+    d.text((720,478),('2021 LCI F90 lineart · your car is pre-LCI · '
+           'likeness unverified · PNGWing reference-only '
+           '(HERO-LICENCE.md)' if used else
+           'Drawn F90 illustration · your car is pre-LCI · '
+           'likeness unverified (fallback, no sourced art)'),
+           font=f,fill=(167,180,198),anchor='ma')
     im.save(os.path.join(OUT,'hero-car.png')); print('hero-car.png',im.size)
 
 if __name__=='__main__':

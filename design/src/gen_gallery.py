@@ -18,7 +18,7 @@ SHEET_H = TITLE_H + 5 * CELL_H
 # file, title, purpose, input, gate/status
 SCREENS = [
  ('01-launcher.png', 'Launcher (native shell concept, not in bundle)',
-  'Hero illustration (likeness unverified) + 6 tiles, example values; Live Data/Home have no connector',
+  '2021 LCI lineart illustration (your car pre-LCI, likeness unverified) + 6 tiles, example values; Live Data/Home have no connector',
   'Tap tile / rotate+Press; BACK to BMW home',
   'Native design only; bundle 274 is M Apps alternative; status rows only'),
  ('02-boost.png', 'Gauges twin-bank native concept (260 face)',
@@ -58,7 +58,7 @@ SCREENS = [
   'Default focus: selected mode chip (never Arm); tap chip / Arm / Reset; BACK home',
   'Example times; moving locks Arm/chips/Reset, Back default'),
  ('11-strobe.png', 'Strobe (parked only) native gate concept (265)',
-  'Concept gate shown; shipped 265 gates OFF, no interlock',
+  'Concept gate shown; shipped 265 gates OFF, no interlock; front/rear/top art is 2021 LCI lineart, your car pre-LCI',
   'Back is focus; tap Start explains, never starts',
   'Parked discipline is the maintainer\'s until SDP rebuild; example state'),
  ('12-service-tools.png', 'Service (267/268 face; file name keeps -tools)',
@@ -66,7 +66,7 @@ SCREENS = [
   'Tap row; rotate+Press; BACK home',
   'Writes confirm-first parked, never default; example state'),
  ('13-updates.png', 'Updates (273 absent in bundle, future mock)',
-  'Bundle 9.3.5-rc1, no channel, last check never, rollback kept (example); NBT-AAD foreign detection-only',
+  'Bundle 9.3.10-rc1, no channel, last check never, rollback kept (example); NBT-AAD foreign detection-only',
   'Back default; Check now explains only, installs nothing',
   'Not installed in v1; no unsigned update path'),
  ('14-installer-inventory.png', 'Installer plan: check car (concept wizard)',
@@ -74,7 +74,7 @@ SCREENS = [
   'Desktop click: Close / Check again / Review changes',
   'Shipped: installer.py CLI + manual SSH; refusal fails closed to 20'),
  ('15-installer-dryrun.png', 'Installer plan: review plan, choices are CLI flags',
-  'Default 67.0 MB per-app sizes; slim/full, 271/272/105 personal-only, 274 instead, extras',
+  'Default 66.9 MB per-app sizes; slim/full, 271/272/105 personal-only, 274 instead, extras',
   'Desktop click: Back / Print plan (default, CLI prints diff, no printer) / Make backup (manual SSH); optionals are CLI rows, each separate risk, no tick boxes',
   'CLI --dry-run; seed shipped; gateway auto; gates OFF 265; --allow-personal-only'),
  ('16-installer-backup.png', 'Installer plan: backup first (SSH)',
@@ -100,7 +100,7 @@ SCREENS = [
  ('21-onboard-welcome.png', 'First run 1/5: welcome',
   '11 apps 260-270; exact-36 seed shipped; 260 single-bank; 265 gates OFF',
   'Spatial Skip guide then Start (default focus); BACK exits guide',
-  'Guide concept not in bundle; hero illustration, likeness unverified'),
+  'Guide concept not in bundle; 2021 LCI lineart, your car pre-LCI, likeness unverified'),
  ('22-onboard-touch.png', 'First run 2/5: tap or turn the dial',
   'Native concept; touch UNVERIFIED on W20204I, controller proven',
   'Spatial Tap demo, Back, Next (default focus)',
@@ -116,7 +116,7 @@ SCREENS = [
  ('25-onboard-done.png', 'First run 5/5: guide done (example)',
   'Gauges 260 single-bank, Strobe (parked only) gates OFF, manual SSH rollback',
   'Spatial Accent again then Open Gauges (default focus)',
-  'Guide concept not in bundle; illustration likeness unverified'),
+  'Guide concept not in bundle; 2021 LCI lineart, your car pre-LCI, likeness unverified'),
 ]
 assert len(SCREENS) == 25
 
@@ -137,7 +137,8 @@ def contact_sheet():
            '(13 HU 1440x540 · 7 installer 1280x800 · 5 onboarding 1440x540)',
            fill=(244, 247, 251), font=_font(34))
     d.text((28, 56), 'Mocks only: nothing installed on the car. Hero car is a '
-           'drawn stylized profile, likeness UNVERIFIED pending the maintainer.',
+           '2021 LCI lineart (reference-only); the maintainer car is pre-LCI, '
+           'likeness UNVERIFIED pending the maintainer.',
            fill=(167, 180, 198), font=_font(22, bold=False))
     for i, (fn, title, *_rest) in enumerate(SCREENS):
         x = (i % COLS) * CELL_W
@@ -176,11 +177,30 @@ def gallery_md():
         'live in `states/`. Nothing here is installed on the car; '
         'values are mock/example state (green only inside a '
         'headline-labelled example result; rails/headlines amber). '
-        'Hero car is an original drawn stylized pre-LCI F90 profile '
-        '-- likeness UNVERIFIED, the maintainer judges (HERO-JUDGEMENT.md); '
-        'shipped car pictures are neither this hero nor his car.',
+        'Hero car is sourced F90 lineart (PNGWing, reference-only, '
+        'HERO-LICENCE.md) recoloured on a blueprint plate; the set is '
+        'a 2021 LCI car, the maintainer\'s is pre-LCI -- likeness UNVERIFIED, '
+        'the maintainer judges (HERO-JUDGEMENT.md). Artwork is NOT in the slim '
+        'bundle or public export; derivative renders embedding it '
+        '(01/11/21/25, hero-car, day/state variants, contact sheets) '
+        'are gitignored in design/.gitignore (checker-guarded) and '
+        'must be excluded or re-rendered for export; renders fall '
+        'back to the original drawn car when it is absent. Screens '
+        'label the art 2021 LCI vs the maintainer pre-LCI car on screen. '
+        'Phase 13: floor targets 45 -> 36 (05/12 rows 84 tall, '
+        '09 buttons 264x88; 03 grid at its limit), hit slop '
+        '+5px/side clamped to the design zone, touch/controller '
+        'parity checker-enforced, first-install capture protocol '
+        'in phase13-ui.md; controller is the fallback until '
+        'capture proves touch. Phase 13 fix (audit C): footer '
+        'input legend is plain DISPLAY ONLY text (no button-'
+        'styled chips), Restore backup is never blue-filled on '
+        'any screen/state, superseded bundle versions are '
+        'banned generically vs runtime truth and installer '
+        'bundle rails are pixel-checked (OCR-free); detail '
+        'phase13-fix-ui.md.',
         '',
-        'Bundle truth 9.3.5-rc1 (exact version/bytes/entry counts '
+        'Bundle truth 9.3.10-rc1 (exact version/bytes/entry counts '
         'cross-checked against the dist zips by check_ui.py at '
         'runtime; contact sheet proves layout/colour only -- open '
         'screens full-size to read installer text; contrast 36/36 '
@@ -188,10 +208,10 @@ def gallery_md():
         'floor 14px, decision points >=15px, glare/arm-length '
         'UNVERIFIED):',
         '',
-        '- slim 8,917,300 B (8.9 MB) default-only, 120 entries; '
-        'full 18,728,569 B (18.7 MB) with personal-only optionals, '
+        '- slim 8,862,743 B (8.9 MB) default-only, 120 entries; '
+        'full 18,638,237 B (18.6 MB) with personal-only optionals, '
         '215 entries',
-        '- default 11 apps 260-270 = 67.0 MB uncompressed (106 files); '
+        '- default 11 apps 260-270 = 66.9 MB uncompressed (106 files); '
         '264 Fault codes is HealthOwlFS, exact-36 seed shipped via '
         'units.prefs; 265 menu Strobe (parked only), gates OFF; '
         '260 right bank 0x12 only',

@@ -179,7 +179,7 @@ AirPlay GPL notice-only); installable still 0% (no QNX payload).
 Pipeline: `python3 -m release_core.cli pipeline --inventory
 ../fixtures/both-collisions.json --workdir /tmp/mdeck-p9`.
 
-## Phase 10 addendum — 10.0.0-rc1 supersedes as current bundle
+## Phase 10 addendum — 10.0.0-rc1 (HISTORICAL, superseded by Phase 12 addendum below)
 9.0.0-rc1 above is historical and must not be reused: Phase 10
 audit-D logic fixes changed the writeops manifest text, so the
 bundle bytes changed and the version bumped with them. Current
@@ -189,5 +189,75 @@ chain_root `cfd6a1511b876c7c0d0fcc77facf70d816d3b7da28c3a9466eca988647ac9f32`,
 65 entries, UNSIGNED, classes A=0 B=13 C=1 D=0 E=1,
 `simulate_all()` = 41 checks. Pipeline refuses 7.0.0-rc1 and
 9.0.0-rc1 reuse. Installable on a car still 0% from this bundle
-(no QNX payload); the installable candidate is 9.3.0-rc1
-slim/full (`framework/installable-routes/dist/`).
+(no QNX payload); the installable candidate was then 9.3.0-rc1 slim/full
+(then 9.3.7-rc1; now 9.3.9-rc1, FINAL INTEGRATION2
+addendum below).
+
+## Phase 12 addendum — 12.0.0-rc1 host RC bundle (HISTORICAL, superseded by 12.0.1-rc1 below)
+10.0.0-rc1 above is historical and must not be reused: Phase 12
+Fix3 changed the writeops manifest (15 features, 273 ABSENT,
+simulate_all 48 checks) and staging class 273 B->E, so the
+bundle bytes changed and the version bumped with them. Current
+default (`bundle.RC_VERSION`): **12.0.0-rc1**, 36,635 B, sha256
+`f2984bd9891bd6d42e3302321280398d85248bd9145a2b52020b10f28d3a0306`,
+chain_root `fc1494b5b4529a6ad522fe378bcfa88b718ed3f97ab47d99bbd02498a9af47b3`,
+65 entries, UNSIGNED, classes A=0 B=12 C=1 D=0 E=2 (rebuilt +
+verified at Phase 12 integration). Installable on a car still
+0% from this host bundle (no QNX payload); the installable
+candidate is **9.3.7-rc1** slim (8,924,853 B, 120 entries, sha256 `1982d33de1abd5797f0dd191f3e2c5e01c80389f0613f780f619edd9c673f13c`, conditional) + full
+(18,737,065 B, 215 entries, sha256 `d342735c163daedd54b28c3927b6db50e912ec1e89d0898eaabe118453267078`, personal-only) in `framework/installable-routes/dist/`.
+Tests ci.sh **720 tests exit 0** (invariants + native logic **2,839 total / 2,663 unique** + workers **1,189 total / 905 unique** parity vectors gcc/ASan+UBSan) + bundle/installer **127/127** (16+19+20+9+19+16+15+13) = **847**; UI checker **ALL CHECKS PASS** (HU touch 18/18, installer 7/7, dims 26/26, contrast 36/36 night + 36/36 day, focus 25/25, state focus 99/99 +6 redirect +20 N/A = 125, state dims 38/38, hero band, grid/focus-pixel 50/50/primary-fill 56/56/font-floor/terminology/gallery/self-test). Percentages: candidate **11/11**, car-proven **0/11**, MDeck-native QNX **0/15**, overall judgement **60-70%** to car-proven v1 — unchanged band, not raised: Phase 12 closed host-side installer/licence/UI/F90-logic audit findings and parity blind spots, which reduces parked-session failure modes, but added no car proof and no native payload; cap remains 0/11, HealthOwlFS W20204I load unproven, SDP/native 0/15 UNVERIFIED, 273/twin-bank/MStrobe-gates-compiled-in missing, the maintainer decisions (parked session, extras/launcher, tune vendor, AirPlay, hero). Hero artwork: the maintainer-supplied PNGWing F90 lineart implemented design-only (screens 01/11/21/25, hero-car, states/gallery) as reference/personal art — **no redistribution licence**, depicts 2021 **LCI not pre-LCI**, likeness **UNVERIFIED**; source/derived art gitignored (`design/hero-src/`, `design/hero-art/`), **out of slim and full bundles and the public export**, builder hash-pins the original programmatic car picture so hero art cannot enter a bundle silently; full/personal inclusion **not added**, the maintainer decision pending (`design/HERO-LICENCE.md`). NBT-AAD/Android Auto is **foreign via NBTApps, detection-only**: MDeck never installs/updates/removes/renumbers/manages it, ships no second Android Auto path and no HUD/cluster sender, diagnostics HSFZ-only.
+Record `docs/phase12-integration.md`.
+
+## Phase 12 FINAL INTEGRATION2 addendum — 12.0.1-rc1 current host RC bundle
+12.0.0-rc1 above is historical and must not be reused: Phase 12
+Fix2 F90 logic (FLM01 car-proven channel map baked into
+workers/native/adapter, R1-R8 fixes) changed the
+writeops-manifest bytes, so the bundle bytes changed and the
+version bumped with them (pipeline refuses 12.0.0-rc1 reuse).
+Current default (`bundle.RC_VERSION`): **12.0.1-rc1**,
+36,657 B, sha256
+`7f36d671bee9037a476c67676f92db27cf5dd3336bd2c1c773ad338e1e132ff0`,
+chain_root `e4cd2c17bc859868c603fff99fdd226c98c6c1d9aa8f4aa794538cf149f558d2`,
+65 entries, UNSIGNED, classes A=0 B=12 C=1 D=0 E=2 (built
+twice across PYTHONHASHSEED=1/42, byte-identical, verify OK at
+FINAL INTEGRATION2; test pin repinned). Installable on a car
+still 0% from this host bundle (no QNX payload); the
+installable candidate is **9.3.9-rc1** slim (8,931,691 B, 120
+entries, sha256 `fe0b71a6bf40ac5d7588238cb98a2a695117d31dce90cbc22622b9901c291ea1`,
+conditional) + full (18,743,910 B, 215 entries, sha256
+`bdcf3e7884690deed1b4731b806b81c821eca9061e4edc7830e208bd653f090b`,
+personal-only) in `framework/installable-routes/dist/`.
+Tests ci.sh **750 tests exit 0** (invariants + native logic
+**2,839 total / 2,663 unique** + workers **1,261 total / 971
+unique** parity vectors gcc/ASan+UBSan) + bundle/installer
+**137/137** (16+19+20+9+19+16+15+13+10) = **887**; UI checker
+**ALL CHECKS PASS**. Percentages: candidate **11/11**,
+car-proven **0/11**, MDeck-native QNX **0/15**, overall
+judgement **60-70%** to car-proven v1 — unchanged band.
+FLM01 channel map car-proven 2026-12-14 at map tier only (no
+front-indicator FLM channel). Hero artwork design-only
+reference/personal, out of this bundle, slim/full and the
+public export (prepare re-run locally, nothing pushed).
+NBT-AAD/Android Auto foreign via NBTApps, detection-only,
+never installed/updated/removed/renumbered/managed, no second
+AA path, no HUD/cluster sender, HSFZ-only.
+Record `docs/phase12-integration.md`.
+
+## Phase 13 addendum — 13.0.0-rc1 current host RC bundle
+
+Audit-D tier wording changed writeops-manifest bytes, so
+12.0.1-rc1 is never reused (pipeline refuses it). Current
+default (`bundle.RC_VERSION`): **13.0.0-rc1**, 36,937 B,
+sha256 `6e4d873bb16ec9c28e63353507cda0629482e8a0e30d92dd13c6e3f9bccdc0b7`,
+chain_root `1d97d9c067aedbef36ad81f363f3a925ef6bc300703aa301b29d1c349c627ff4`,
+65 entries, UNSIGNED, classes A=0 B=12 C=1 D=0 E=2; test pin
+repinned. Installable candidate is **9.3.10-rc1** slim
+(8,862,743 B, 120 entries, sha256
+`f00c1730000d13ebe9f2429a77e9f69408167f372cee9481e8a3f17ab0c9f6a1`,
+conditional) + full (18,638,237 B, 215 entries, sha256
+`72e8b1f2e6d7af7b7bebf6e3596a848b21220f0df6b8cbddb3ff5ed0e3f0092b`,
+personal-only). Tests ci.sh **791 exit 0** + bundle **147/147**
+= **938**; signing **9/9**; UI checker **ALL CHECKS PASS**.
+Candidate **11/11**, car-proven **0/11**, native QNX **0/15**,
+overall **60-70%** unchanged. Record `docs/phase13-integration.md`.

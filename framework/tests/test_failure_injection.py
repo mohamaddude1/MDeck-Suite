@@ -50,10 +50,12 @@ class ScanEdgeCases(unittest.TestCase):
         rep = ScanEngine(sim.SimTransport(ecus)).scan()
         self.assertEqual(len(rep.by_status("no-answer")), 36)
     def test_pending_exhaustion_is_refusal_not_hang(self):
+        # Phase 12 L1: presence/pending exhaustion is unresolved,
+        # never no-answer/refused-as-absent; bounded, no hang.
         ecus = sim.f90_fixture(); ecus[0x40].pending = 99
         rep = ScanEngine(sim.SimTransport(ecus), max_pending=3).scan(
             mode="single", address=0x40)
-        self.assertEqual(rep.results[0].status, "refused")
+        self.assertEqual(rep.results[0].status, "unresolved")
     def test_malformed_reply(self):
         class Bad(sim.SimTransport):
             def exchange(self, ecu, uds, t):

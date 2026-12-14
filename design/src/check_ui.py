@@ -22,11 +22,13 @@ included), then tight gaps for every non-overlapping pair.
 import itertools, json, re, sys
 sys.path.insert(0, __file__.rsplit('/', 1)[0])
 from layout import (TARGETS, TEXT_PAIRS, WORDS, DESIGN_X0, DESIGN_X1,
-                    KEYROW_X0, KEYROW_X1, MIN_T,
+                    KEYROW_X0, KEYROW_X1, MIN_T, HIT_SLOP, HIT_Y0,
+                    HIT_Y1, hit_targets,
                     MIN_PRIMARY, MIN_GAP, INSTALLER_TARGETS, INSTALLER_WORDS,
                     INSTALLER_W, INSTALLER_H, SCREEN_FILES, FOCUS,
                     DAY_TEXT_PAIRS, STATE_FILES, STATES, STATE_FOCUS,
-                    NEVER_DEFAULT, STATE_NEVER_DEFAULT, STATE_WORDS)
+                    NEVER_DEFAULT, STATE_NEVER_DEFAULT, STATE_WORDS,
+                    STATE_FILL_TARGETS)
 import os, struct
 from bundle_truth import load_bundle_truth
 
@@ -298,8 +300,11 @@ FORBIDDEN_WORDS = ('0-60', 'mph', 'AirPlay Ready', 'MDeck Suite 1.0',
                    'Guide lives', 'one click', 'Found your car',
                    '5 clashes', 'Excluded in v1', 'Mode Read-only',
                    'YOUR CAR M5', 'Step 3 of 5',
-                   # FIX2: pre-9.3 bundle truth is stale everywhere
-                   '9.2.1', '19.4 MB', '67.5 MB', 'seed next bundle',
+                   # FIX2: pre-current bundle truth is stale;
+                   # version tokens are banned generically vs the
+                   # runtime truth (superseded_version_issues,
+                   # C13-01), not by a hand list that goes stale.
+                   '19.4 MB', '67.5 MB', 'seed next bundle',
                    'seed possible', 'learned-skip', 'units.prefs not in',
                    'exact-36 seed possible',
                    # Phase 12 fix2: proven-zone overclaim, AA-managed
@@ -307,10 +312,12 @@ FORBIDDEN_WORDS = ('0-60', 'mph', 'AirPlay Ready', 'MDeck Suite 1.0',
                    'proven x180', 'proven zone', 'proven touch zone',
                    'Android Auto Connected', 'Runs alongside',
                    'runs alongside', 'verify Android Auto',
-                   'Your current apps still work', '9.3.3',
-                   'Snapshot · 2 min ago', 'asks to confirm first')
+                   'Your current apps still work',
+                   'Snapshot · 2 min ago', 'asks to confirm first',
+                   # R-C12-1: hero art is 2021 LCI, not the maintainer's car
+                   'Your car illustration', 'YOUR CAR')
 REQUIRED_WORDS = {
-    '01-launcher': ('illustration likeness unverified', 'Gauges',
+    '01-launcher': ('2021 LCI lineart your car is pre-LCI', 'Gauges',
                     'Fault codes', 'example values', 'Tools',
                     'NBT-AAD foreign detection only',
                     'not shipped menus', 'not tappable'),
@@ -331,6 +338,7 @@ REQUIRED_WORDS = {
                             'Detection only'),
     '10-launch': ('0-100 km/h', '100-200 km/h', 'Example times'),
     '11-strobe': ('Strobe (parked only) 265', 'gates OFF',
+                  '2021 LCI lineart your car is pre-LCI',
                   'menu says parked only'),
     '12-service': ('Home Service', 'extra 105', 'example state'),
     '13-updates': ('273 reserved', 'slim/full',
@@ -340,7 +348,7 @@ REQUIRED_WORDS = {
                            'Strobe (parked only)',
                            'right bank 0x12 only', 'gates OFF',
                            'not in bundle',
-                           'illustration likeness unverified'),
+                           '2021 LCI lineart your car pre-LCI'),
     '22-onboard-touch': ('touch UNVERIFIED', 'design zone x180',
                          'proven key row x316',
                          'controller is the proven'),
@@ -348,7 +356,7 @@ REQUIRED_WORDS = {
                         'extra 105 personal-only'),
     '24-onboard-accent': ('its own apps only', 'selected', 'focus'),
     '25-onboard-done': ('gates OFF', 'manual SSH',
-                        'illustration likeness unverified'),
+                        '2021 LCI lineart your car pre-LCI'),
 }
 REQUIRED_STATE_WORDS = {
     'states/01-launcher-day': ('10:43', 'switch trigger TBD', 'example'),
@@ -449,18 +457,115 @@ FORBIDDEN_DOC_TERMS = ('0.5.0-phase5', '271 AirPlay notice-only',
                        '274 launcher reserved',
                        # FIX2: latest Phase-10 section + gallery must
                        # not carry pre-9.3 truth
-                       '9.2.1', '19.4 MB', '67.5 MB', 'seed next bundle',
+                       '19.4 MB', '67.5 MB', 'seed next bundle',
                        'possible in the next bundle', 'learned-skip',
                        # Phase 12 fix2 current docs
-                       'proven x180', 'proven zone', '9.3.3',
+                       'proven x180', 'proven zone',
                        'Android Auto Connected', 'Runs alongside',
                        'runs alongside', 'verify Android Auto',
                        'Your current apps still work',
-                       'asks to confirm first')
+                       'asks to confirm first',
+                       # R-C12-3: stale DESIGN/specs rows (19 is
+                       # manual SSH, no confirm screen; fallback
+                       # drawing is not an unmistakable pre-LCI)
+                       'unmistakable pre-LCI',
+                       'swept pre-LCI headlight',
+                       'replaced folders back, confirm-first',
+                       'restore is confirm-first via 19',
+                       'Confirm-first: this screen changes nothing',
+                       'explicit confirm naming what returns')
+
+
+# C13-01: superseded bundle versions are banned GENERICALLY against
+# the runtime bundle truth, not by a hand list (the hand list omitted
+# the then-superseded version and two stale state PNGs passed). Any
+# bundle-shaped version token (x.y.z-rcN, or 9.y.z family) in current
+# declared words / design docs / render+gen sources that is not the
+# exact runtime truth fails, including a future bump before relabel.
+# OCR-free: declared words + sources are checked as text, and the
+# installer bundle rail is pixel-checked against a reference render
+# (bundle_rail_issues below), so a PNG that was not re-rendered after
+# a relabel fails without OCR. docs/user-guide.md is excluded: it
+# legitimately lists superseded versions as refused/superseded.
+_VERSION_TOKEN = re.compile(r'\b(?:\d+\.\d+\.\d+-rc\d+|9\.\d+\.\d+)\b')
+
+def superseded_version_issues(truth, texts):
+    if truth is None:
+        return ['bundle version guard: no bundle truth']
+    issues = []
+    for where, text in texts.items():
+        for tok in sorted(set(_VERSION_TOKEN.findall(text or ''))):
+            if tok != truth['version']:
+                issues.append(
+                    f'{where}: superseded bundle version {tok!r} '
+                    f"(runtime truth {truth['version']!r}, C13-01)")
+    return issues
+
+# C13-03: footer input legend must be plain DISPLAY ONLY text in
+# both footer implementations (render2 night/day-swap + render7
+# states/day), never filled/outline chips that read as dead taps.
+# Declared HU words must say so too.
+def footer_legend_issues(source_text=None, words=None,
+                         state_words=None):
+    words = WORDS if words is None else words
+    state_words = STATE_WORDS if state_words is None else state_words
+    issues = []
+    for screen, text in words.items():
+        if 'display only' not in text.lower() or \
+                'footer legend' not in text.lower():
+            issues.append(f'{screen}: footer legend not declared '
+                          'DISPLAY ONLY (C13-03)')
+    for screen, text in state_words.items():
+        if screen[7:9] in ('14', '15', '16', '17', '18', '19', '20'):
+            continue  # installer desktop: no HU footer legend
+        if 'display only' not in text.lower() or \
+                'footer legend' not in text.lower():
+            issues.append(f'{screen}: footer legend not declared '
+                          'DISPLAY ONLY (C13-03)')
+    if source_text is not None:
+        bodies = []
+        for m in re.finditer(r'(?m)^def footer\(', source_text):
+            end = source_text.find('\ndef ', m.start() + 1)
+            bodies.append(source_text[m.start():end if end >= 0
+                                      else len(source_text)])
+        if len(bodies) < 2:
+            issues.append(f'render sources: {len(bodies)} footer '
+                          'definitions, want 2 (render2 + render7, '
+                          'C13-03)')
+        for i, body in enumerate(bodies):
+            if 'DISPLAY ONLY' not in body:
+                issues.append(f'footer definition {i + 1}: missing '
+                              'DISPLAY ONLY legend label (C13-03)')
+            if 'rr(' in body or 'PANEL2' in body or 'panel2' in body:
+                issues.append(f'footer definition {i + 1}: chip '
+                              'styling (rr/fill) in footer legend; '
+                              'legend must be plain text, not '
+                              'button-styled dead taps (C13-03)')
+    return issues
+
+# C13-02 (source half): Restore backup is destructive and must
+# never be drawn as the blue-filled primary in any render source.
+# Pixel half: STATE_FILL_TARGETS sampled in main().
+def restore_fill_source_issues(source_text):
+    issues = []
+    for m in re.finditer(r'Restore backup', source_text):
+        before = source_text[max(0, m.start() - 40):m.start()]
+        # this i_btn call only: stop at the next i_btn (a following
+        # Done/Close primary must not incriminate a dark Restore)
+        window = source_text[m.start():m.start() + 180]
+        nxt = window.find('i_btn(', 1)
+        if nxt >= 0:
+            window = window[:nxt]
+        if 'i_btn' in before and ("'primary'" in window or
+                                  '"primary"' in window):
+            issues.append('render sources: Restore backup drawn '
+                          'blue-filled primary; destructive restore '
+                          'is never filled (C13-02)')
+    return issues
 
 def bundle_issues(truth, words=None, installer_words=None,
                   gallery_text=None, guide_text=None, source_text=None,
-                  doc_texts=None):
+                  doc_texts=None, state_words=None):
     """Cross-check screens/gallery/guide against the dist bundle
     manifests read at runtime (bundle_truth.load_bundle_truth).
     Phase 12 fix2: installer rails + 13 carry the exact version;
@@ -473,6 +578,7 @@ def bundle_issues(truth, words=None, installer_words=None,
     words = WORDS if words is None else words
     installer_words = (INSTALLER_WORDS if installer_words is None
                        else installer_words)
+    state_words = STATE_WORDS if state_words is None else state_words
     issues = []
     fam = truth['family']
     def need(where, text, reqs):
@@ -541,6 +647,25 @@ def bundle_issues(truth, words=None, installer_words=None,
                       'gates-OFF warnings')
     if not truth['updates_absent']:
         issues.append('bundle: 273 no longer absent; relabel Updates')
+    # C13-01: installer state/day renders draw the same bundle rail;
+    # their declared words must carry it (14-nocar/17-error omitted
+    # it and stale PNGs passed).
+    for screen, text in state_words.items():
+        if screen[7:9] in ('14', '15', '16', '17', '18', '19', '20'):
+            need(screen, text, (f"Bundle {truth['version']}",
+                                f"slim {truth['slim_mb'].split()[0]}",
+                                f"full {truth['full_mb']}",
+                                f"{truth['slim_entries']} entries",
+                                f"{truth['full_entries']} entries"))
+    _version_texts = dict(words)
+    _version_texts.update(installer_words)
+    _version_texts.update(state_words)
+    if gallery_text is not None:
+        _version_texts['GALLERY.md'] = gallery_text
+    if source_text is not None:
+        _version_texts['render sources'] = source_text
+    _version_texts.update(doc_texts or {})
+    issues += superseded_version_issues(truth, _version_texts)
     if gallery_text is not None:
         need('GALLERY.md', gallery_text,
              (truth['version'], f"{truth['slim_bytes']:,}",
@@ -562,7 +687,7 @@ def bundle_issues(truth, words=None, installer_words=None,
             if stale in guide_text:
                 issues.append(f'docs/user-guide.md: stale {stale!r}')
     if source_text is not None:
-        for stale in ('9.2.1', '9.3.3', '19.4 MB', '67.5 MB',
+        for stale in ('19.4 MB', '67.5 MB',
                       'next bundle', 'learned-skip'):
             if stale in source_text:
                 issues.append(f'render sources: stale {stale!r}')
@@ -678,10 +803,200 @@ def decision_font_issues(source_text):
     return issues
 
 
+# R-C12-1: sourced hero set depicts a 2021 LCI car; the maintainer's is a
+# 2019 pre-LCI. Every screen drawing the art (01/11/21/25 + day/
+# ready variants, hero-car via render source) must label that on
+# screen, adjacent to the art -- docs-only honesty is the defect.
+HERO_LCI_SCREENS = ('01-launcher', '11-strobe',
+                    '21-onboard-welcome', '25-onboard-done')
+HERO_LCI_STATES = ('states/01-launcher-day', 'states/11-strobe-ready')
+HERO_LCI_BANNED = ('YOUR CAR \u00b7 ILLUSTRATION',
+                   'Your car pre-LCI \u00b7 lineart',
+                   'Your car illustration')
+
+def hero_lci_issues(words=None, state_words=None, source_text=None):
+    words = WORDS if words is None else words
+    state_words = STATE_WORDS if state_words is None else state_words
+    issues = []
+    for screen in HERO_LCI_SCREENS:
+        text = words.get(screen, '')
+        for req in ('2021 LCI lineart', 'your car', 'pre-LCI'):
+            if req not in text:
+                issues.append(f'{screen}: hero caption missing {req!r} '
+                              '(art is 2021 LCI, the maintainer car pre-LCI, '
+                              'R-C12-1)')
+    for screen in HERO_LCI_STATES:
+        text = state_words.get(screen, '')
+        if '2021 LCI lineart' not in text:
+            issues.append(f'{screen}: hero caption missing '
+                          "'2021 LCI lineart' (R-C12-1)")
+    for where, text in (('words', ' '.join(words.values())),
+                        ('state words', ' '.join(state_words.values())),
+                        ('render sources', source_text or '')):
+        for bad in HERO_LCI_BANNED:
+            if bad in text:
+                issues.append(f'{where}: hero implied to be the maintainer '
+                              f'pre-LCI car {bad!r} (R-C12-1)')
+    if source_text is not None:
+        for req in ('2021 LCI lineart', 'your car is pre-LCI',
+                    'hero_art.caption', 'hero_art.eyebrow',
+                    'hero_art.art_short', 'hero_art.footer_caption'):
+            if req not in source_text:
+                issues.append(f'render sources: hero LCI caption '
+                              f'missing {req!r} (R-C12-1)')
+        # 01 night+day, 11, 21, 25, hero-car each draw a caption
+        uses = sum(source_text.count(k) for k in
+                   ('hero_art.caption', 'hero_art.eyebrow',
+                    'hero_art.art_short', 'hero_art.footer_caption'))
+        if uses < 8:
+            issues.append(f'render sources: only {uses} hero caption '
+                          'uses, want >=8 (01 night+day/11/21/25 caption '
+                          'helpers; hero-car literal, R-C12-1)')
+    return issues
+
+
+# R-C12-2: renders embedding the reference-only PNGWing lineart
+# must be gitignored mechanically, not by export procedure alone.
+DERIVATIVE_GITIGNORE = (
+    'hero-src/', 'hero-art/',
+    '/01-launcher.png', '/11-strobe.png',
+    '/21-onboard-welcome.png', '/25-onboard-done.png',
+    '/hero-car.png', '/gallery-contact-sheet.png',
+    '/states/01-launcher-day.png', '/states/11-strobe-day.png',
+    '/states/11-strobe-ready.png',
+    '/states/21-onboard-welcome-day.png',
+    '/states/25-onboard-done-day.png',
+    '/states/day-contact-sheet.png',
+    'rounds/**/01-launcher*.png', 'rounds/**/11-strobe*.png',
+    'rounds/**/21-onboard-welcome*.png',
+    'rounds/**/25-onboard-done*.png', 'rounds/**/hero-car*.png',
+    'rounds/**/gallery-contact-sheet.png',
+    'rounds/**/day-contact-sheet.png',
+    'emulator-phase9/**/01-launcher*.png',
+    'emulator-phase9/**/11-strobe*.png',
+    'emulator-phase9/**/21-onboard-welcome*.png',
+    'emulator-phase9/**/25-onboard-done*.png',
+    'emulator-phase9/**/13-launcher.png',
+    'emulator-phase9/**/06-welcome.png',
+    'emulator-phase9/**/12-done.png',
+    'emulator-phase9/contact-*.png',
+    'hero-judgement/contact-*.png',
+)
+
+def derivative_issues(gitignore_text):
+    """design/.gitignore must carry every derivative-render pattern
+    and no negation (!) that un-ignores one (R-C12-2)."""
+    if gitignore_text is None:
+        return ['design/.gitignore: missing (derivative renders '
+                'embedding reference-only hero art, R-C12-2)']
+    lines = [ln.strip() for ln in gitignore_text.splitlines()
+             if ln.strip() and not ln.strip().startswith('#')]
+    issues = [f'design/.gitignore: missing derivative pattern {pat!r} '
+              '(render embeds reference-only hero art, R-C12-2)'
+              for pat in DERIVATIVE_GITIGNORE if pat not in lines]
+    for ln in lines:
+        if ln.startswith('!') and any(
+                stem in ln for stem in
+                ('01-launcher', '11-strobe', '21-onboard',
+                 '25-onboard', 'hero-car', 'contact-sheet',
+                 'hero-src', 'hero-art')):
+            issues.append(f'design/.gitignore: negation {ln!r} '
+                          'un-ignores a derivative render (R-C12-2)')
+    return issues
+
+
+# Phase 13: touch-zone UNVERIFIED mitigation. Hit slop enlarges the
+# effective tap rect by <=5px/side (layout.hit_targets); the checker
+# proves hit rects contain the visible rect, stay in the design zone
+# + content band, never overlap each other, and cover exactly the
+# controller element set (focusable + disabled-with-reason), so
+# there is no touch-only and no controller-only element and the
+# iDrive controller is a complete fallback if touch beyond the
+# proven key row does not work on W20204I. None of this is touch
+# proof: capture protocol in phase13-ui.md decides on first install.
+def hit_issues(targets, hits=None):
+    hits = hit_targets(targets) if hits is None else hits
+    issues = []
+    if [n for n, _r, _k in hits] != [n for n, _r, _k in targets]:
+        issues.append('hit rects != touch targets (names/order)')
+        return issues
+    for (n, r, _k), (_hn, hr, _hk) in zip(targets, hits):
+        if not (hr[0] <= r[0] and hr[1] <= r[1]
+                and hr[2] >= r[2] and hr[3] >= r[3]):
+            issues.append(f'{n}: hit rect {hr} does not contain {r}')
+        if (r[0] - hr[0] > HIT_SLOP or r[1] - hr[1] > HIT_SLOP
+                or hr[2] - r[2] > HIT_SLOP or hr[3] - r[3] > HIT_SLOP):
+            issues.append(f'{n}: hit slop >{HIT_SLOP}px {r} -> {hr}')
+        if hr[0] < DESIGN_X0 or hr[2] > DESIGN_X1 \
+                or hr[1] < HIT_Y0 or hr[3] > HIT_Y1:
+            issues.append(f'{n}: hit rect {hr} outside design zone '
+                          f'x{DESIGN_X0}..{DESIGN_X1} y{HIT_Y0}..{HIT_Y1}')
+    overlaps, _gaps = pair_issues(hits)
+    issues += [f'hit rects overlap: {o}' for o in overlaps]
+    return issues
+
+def parity_issues(screen, targets, spec, hits=None):
+    """Touch/controller parity: one element set, both input paths.
+    Every touch target is focusable or disabled-with-reason; every
+    focusable element is a touch target with a hit rect; default is
+    reachable both ways; BACK is declared (controller escape)."""
+    issues = []
+    touch = {n for n, _r, _k in targets}
+    ctrl = set(spec['order']) | set(spec['disabled'])
+    if touch - ctrl:
+        issues.append(f'{screen}: touch-only {sorted(touch - ctrl)} '
+                      '(no controller path)')
+    if ctrl - touch:
+        issues.append(f'{screen}: controller-only '
+                      f'{sorted(ctrl - touch)} (no touch target)')
+    hits = hit_targets(targets) if hits is None else hits
+    if {n for n, _r, _k in hits} != touch:
+        issues.append(f'{screen}: hit rects != touch targets')
+    if spec['default'] not in touch or spec['default'] not in ctrl:
+        issues.append(f"{screen}: default {spec['default']!r} not "
+                      'reachable by both tap and controller')
+    if not spec['back']:
+        issues.append(f'{screen}: no BACK (controller trap)')
+    for n, reason in spec['disabled'].items():
+        if not reason:
+            issues.append(f'{screen}: disabled {n!r} tap would be '
+                          'silent (no reason)')
+    return issues
+
+# Phase 13 hero guard: reference-only LCI lineart is design-only.
+# The dist bundles are read (never written) by bundle_truth; any
+# hero/lineart entry name in slim or full fails the checker.
+HERO_BUNDLE_BANNED = ('hero-src', 'hero-art', 'pngwing', 'lineart',
+                      'mtools-picture-hero', 'mstrobe-59000-hero')
+
+def hero_bundle_issues(truth):
+    if truth is None:
+        return ['hero bundle check: no bundle truth']
+    return [f'hero artwork in bundle entry {name!r} '
+            '(reference-only LCI lineart is design-only, '
+            'never in bundles/public export)'
+            for name in truth.get('hero_entries', [])]
+
+PHASE13_REQUIRED = ('capture protocol', 'controller is the fallback',
+                    'hit slop', 'UNVERIFIED', '49/92',
+                    'never in bundles', 'never in the public export',
+                    '2021 LCI', 'pre-LCI', 'first install',
+                    'proven key row x316..1124',
+                    'design zone x180..1140')
+
+def phase13_doc_issues(doc_texts):
+    if not doc_texts or 'phase13-ui.md' not in doc_texts:
+        return []
+    text = doc_texts['phase13-ui.md']
+    return [f'phase13-ui.md: missing {req!r} (Phase 13 touch/'
+            'capture/hero contract)'
+            for req in PHASE13_REQUIRED if req not in text]
+
 def terminology_issues(words=None, installer_words=None,
                        gallery_text=None, gallery_dims=None,
                        doc_texts=None, state_words=None,
-                       source_text=None, truth=None, guide_text=None):
+                       source_text=None, truth=None, guide_text=None,
+                       gitignore_text=None):
     words = WORDS if words is None else words
     installer_words = (INSTALLER_WORDS if installer_words is None
                        else installer_words)
@@ -766,14 +1081,22 @@ def terminology_issues(words=None, installer_words=None,
     issues += aa_issues(_texts, required_in=tuple(
         w for w in ('GALLERY.md', 'DESIGN.md', 'SCREEN-SPECS.md',
                     'BINDING-CONTRACTS.md') if w in _texts))
+    issues += hero_lci_issues(words, state_words, source_text)
+    if gitignore_text is not None:
+        issues += derivative_issues(gitignore_text)
+    issues += footer_legend_issues(source_text, words, state_words)
     if source_text is not None:
         issues += mock_green_issues(source_text)
         issues += concept_button_issues(source_text)
         issues += decision_font_issues(source_text)
+        issues += restore_fill_source_issues(source_text)
+    issues += phase13_doc_issues(doc_texts)
     if truth is not None:
         issues += bundle_issues(truth, words, installer_words,
                                 gallery_text, guide_text, source_text,
-                                doc_texts=doc_texts)
+                                doc_texts=doc_texts,
+                                state_words=state_words)
+        issues += hero_bundle_issues(truth)
     return issues
 
 
@@ -813,19 +1136,31 @@ def ring_counts(im, rect, accent, outline):
     Night: tap focus = accent ring, primary focus = white outline.
     Day: tap focus = day-accent ring, primary focus = dark outline.
     Selected swatch (white/dark outline, tap kind) must not count."""
+    # Phase 13 perf: pixel-access object + inline channel diff.
+    # Same sampled points/thresholds as before; getpixel()+sum(abs())
+    # over ~500k points was the checker hot spot (profiled).
     x0, y0, x1, y1 = [int(v) for v in rect]
+    px = im.load()
+    ar, ag, ab = accent
+    orr, og, ob = outline
     a = o = 0
     for inset in range(3):
-        pts = ([(x, y0 + inset) for x in range(x0 + 10, x1 - 10)] +
-               [(x, y1 - 1 - inset) for x in range(x0 + 10, x1 - 10)] +
-               [(x0 + inset, y) for y in range(y0 + 10, y1 - 10)] +
-               [(x1 - 1 - inset, y) for y in range(y0 + 10, y1 - 10)])
-        for x, y in pts:
-            p = im.getpixel((x, y))
-            if sum(abs(i - j) for i, j in zip(p, accent)) < 90:
-                a += 1
-            if sum(abs(i - j) for i, j in zip(p, outline)) < 60:
-                o += 1
+        rows = ((y0 + inset, x0 + 10, x1 - 10),
+                (y1 - 1 - inset, x0 + 10, x1 - 10))
+        for y, xa, xb in rows:
+            for x in range(xa, xb):
+                r, g, b = px[x, y][:3]
+                if abs(r - ar) + abs(g - ag) + abs(b - ab) < 90:
+                    a += 1
+                if abs(r - orr) + abs(g - og) + abs(b - ob) < 60:
+                    o += 1
+        for x in (x0 + inset, x1 - 1 - inset):
+            for y in range(y0 + 10, y1 - 10):
+                r, g, b = px[x, y][:3]
+                if abs(r - ar) + abs(g - ag) + abs(b - ab) < 90:
+                    a += 1
+                if abs(r - orr) + abs(g - og) + abs(b - ob) < 60:
+                    o += 1
     return a, o
 
 def focus_rendered(kind, counts, filled=False):
@@ -856,9 +1191,17 @@ FILL_EXCEPTIONS = {
     ('16-installer-backup', 'Start install'): 'locked until backup verified',
     ('17-installer-progress', 'Cancel safely'): 'escape while writing',
     ('19-installer-rollback', 'Restore backup'): 'destructive, never promoted',
+    ('states/17-installer-error', 'Restore backup'):
+        'destructive, never promoted (C13-02)',
+    ('states/18-installer-firstopen', 'Restore backup'):
+        'destructive, never promoted (C13-02)',
 }
 
 def expected_fill(screen, name):
+    # C13-02 one rule everywhere: destructive Restore backup is
+    # never blue-filled, base screen or state render.
+    if name.startswith('Restore backup'):
+        return 'none'
     if (screen, name) in FILL_EXCEPTIONS:
         return 'none'
     return 'filled' if screen in INSTALLER_TARGETS else 'none'
@@ -867,12 +1210,16 @@ def fill_fraction(im, rect, accent):
     """Accent-close fraction of the button's top interior strip
     (above the label, clear of spine/focus ring at the edges)."""
     x0, y0, x1, y1 = [int(v) for v in rect]
-    pts = [(x, y) for y in range(y0 + 6, y0 + 13)
-           for x in range(x0 + 24, x1 - 24)]
-    hit = sum(1 for x, y in pts
-              if sum(abs(i - j) for i, j in
-                     zip(im.getpixel((x, y)), accent)) < 90)
-    return hit / max(1, len(pts))
+    px = im.load()
+    ar, ag, ab = accent
+    hit = total = 0
+    for y in range(y0 + 6, y0 + 13):
+        for x in range(x0 + 24, x1 - 24):
+            r, g, b = px[x, y][:3]
+            total += 1
+            if abs(r - ar) + abs(g - ag) + abs(b - ab) < 90:
+                hit += 1
+    return hit / max(1, total)
 
 def fill_issues(screen, name, frac, want=None):
     want = expected_fill(screen, name) if want is None else want
@@ -892,6 +1239,71 @@ def rail_green_issues(screen, circle_cols, ok_col):
             f'(previous != verified)'
             for i, c in enumerate(circle_cols)
             if sum(abs(a - b) for a, b in zip(c, ok_col)) < 90]
+
+
+# C13-01 pixel half (OCR-free): the installer bundle rail text is
+# re-rendered here from the runtime truth with the exact font/size/
+# position render6.i_shell uses (80,552 B16 / 80,578+604 SB16 at 2x,
+# Lanczos to 1280x800) and pixel-compared with every night installer
+# base + state PNG. A PNG not re-rendered after a relabel differs in
+# the version glyphs (measured: stale digit = 73 px at diff>60,
+# current render = 0 px) and fails; threshold 10 px.
+BUNDLE_RAIL_IMAGES = (
+    '14-installer-inventory', '15-installer-dryrun',
+    '16-installer-backup', '17-installer-progress',
+    '18-installer-verify', '19-installer-rollback',
+    '20-installer-gate', 'states/14-installer-nocar',
+    'states/17-installer-error', 'states/18-installer-firstopen',
+    'states/20-installer-foreign')
+_BUNDLE_RAIL_CROP = (76, 548, 324, 628)
+
+def bundle_rail_reference(truth):
+    from PIL import Image, ImageDraw, ImageFont
+    scale = 2
+    font_dir = '/usr/share/fonts/truetype/noto/'
+    bold = ImageFont.truetype(
+        font_dir + 'NotoSansDisplay-Bold.ttf', 16 * scale)
+    semi = ImageFont.truetype(
+        font_dir + 'NotoSansDisplay-SemiBold.ttf', 16 * scale)
+    im = Image.new('RGB', (1280 * scale, 800 * scale), (17, 23, 33))
+    d = ImageDraw.Draw(im)
+    d.text((80 * scale, 552 * scale), f"Bundle {truth['version']}",
+           font=bold, fill=(244, 247, 251))
+    d.text((80 * scale, 578 * scale),
+           f"slim {truth['slim_mb']} \u00b7 {truth['slim_entries']} entries",
+           font=semi, fill=(167, 180, 198))
+    d.text((80 * scale, 604 * scale),
+           f"full {truth['full_mb']} \u00b7 {truth['full_entries']} entries",
+           font=semi, fill=(167, 180, 198))
+    return im.resize((1280, 800), Image.LANCZOS).crop(
+        _BUNDLE_RAIL_CROP)
+
+def bundle_rail_diff(image, reference):
+    crop = image.crop(_BUNDLE_RAIL_CROP)
+    return sum(1 for a, b in zip(crop.getdata(),
+                                 reference.getdata())
+               if sum(abs(a[i] - b[i]) for i in range(3)) > 60)
+
+def bundle_rail_issues(truth, images):
+    """images: {stem: PIL RGB image 1280x800}. Missing = issue."""
+    if truth is None:
+        return ['bundle rail pixel check: no bundle truth']
+    reference = bundle_rail_reference(truth)
+    issues = []
+    for stem in BUNDLE_RAIL_IMAGES:
+        image = images.get(stem)
+        if image is None:
+            issues.append(f'{stem}: bundle rail render missing '
+                          '(C13-01)')
+            continue
+        diff = bundle_rail_diff(image, reference)
+        if diff > 10:
+            issues.append(
+                f'{stem}: bundle rail pixels differ from runtime '
+                f"truth {truth['version']} reference by {diff}px "
+                '(stale render not re-rendered after relabel, '
+                'C13-01)')
+    return issues
 
 def self_test():
     """Negative self-test: known-bad geometry MUST be flagged, known-good
@@ -1096,6 +1508,30 @@ def self_test():
     _mut_counts = copy.deepcopy(_truth) if _truth else None
     if _mut_counts:
         _mut_counts['slim_entries'] = 999
+    # C13-01/02/03 self-test fixtures: rail reference images built
+    # from a synthetic truth; stale rail = superseded version glyphs.
+    _rail_truth = {'version': '9.3.10-rc1', 'slim_mb': '8.9 MB',
+                   'full_mb': '18.6 MB', 'slim_entries': 120,
+                   'full_entries': 215}
+    def _rail_images(version):
+        from PIL import Image as _Im
+        ref = bundle_rail_reference({**_rail_truth,
+                                     'version': version})
+        images = {}
+        for stem in BUNDLE_RAIL_IMAGES:
+            canvas = _Im.new('RGB', (1280, 800), (17, 23, 33))
+            canvas.paste(ref, _BUNDLE_RAIL_CROP[:2])
+            images[stem] = canvas
+        return images
+    _footer_clean = (
+        "def footer(d, hints, right=''):\n"
+        "    txt(d, 38, 502, 'DISPLAY ONLY', XB(15), WARN)\n"
+        "def footer(d, p, hints, right=''):\n"
+        "    txt(d, 38, 502, 'DISPLAY ONLY', XB(15), p['warn'])\n")
+    _footer_chip = _footer_clean.replace(
+        "txt(d, 38, 502, 'DISPLAY ONLY', XB(15), WARN)",
+        "rr(d, (38, 498, 90, 524), 7, fill=PANEL2, outline=LINE)\n"
+        "    txt(d, 38, 502, 'DISPLAY ONLY', XB(15), WARN)")
     p11_cases = [
         ('grid 36 complete clean',
          grid_issues(_r2.ECUS, TARGETS['03-fullscan'], _reg), False),
@@ -1183,10 +1619,107 @@ def self_test():
         ('concept button without equivalent flagged',
          concept_button_issues("i_btn(d, SEC, 'Print plan', focused=True)"),
          True),
+        ('hero LCI caption clean', hero_lci_issues(), False),
+        ('hero LCI caption missing flagged',
+         hero_lci_issues(words={**WORDS, '01-launcher':
+                                'Your car illustration'}), True),
+        ('derivative gitignore clean',
+         derivative_issues('\n'.join(DERIVATIVE_GITIGNORE)), False),
+        ('derivative gitignore missing pattern flagged',
+         derivative_issues('hero-src/\nhero-art/\n'), True),
+        ('derivative gitignore negation flagged',
+         derivative_issues('\n'.join(DERIVATIVE_GITIGNORE)
+                           + '\n!/01-launcher.png\n'), True),
         ('concept button with equivalent clean',
          concept_button_issues("i_btn(d, SEC, 'Print plan', "
                                "sub='CLI prints diff · no printer')"),
          False),
+        # Phase 13 negatives: hit slop + parity + hero-in-bundle
+        ('hit slop clean', hit_issues(_t), False),
+        ('hit slop overlap flagged',
+         hit_issues(_t, [('A', (191, 59, 430, 145), 'tap'),
+                         ('B', (415, 59, 629, 145), 'tap')]), True),
+        ('hit slop outside zone flagged',
+         hit_issues(_t, [('A', (170, 59, 405, 145), 'tap'),
+                         ('B', (415, 59, 629, 145), 'tap')]), True),
+        ('hit slop too wide flagged',
+         hit_issues(_t, [('A', (180, 48, 420, 160), 'tap'),
+                         ('B', (430, 59, 629, 145), 'tap')]), True),
+        ('hit rect missing element flagged',
+         hit_issues(_t, [('A', (191, 59, 405, 145), 'tap')]), True),
+        ('parity clean', parity_issues('self-test', _t, _good), False),
+        ('parity touch-only flagged',
+         parity_issues('self-test', _t,
+                       {**_good, 'order': ['A']}), True),
+        ('parity controller-only flagged',
+         parity_issues('self-test', _t,
+                       {**_good, 'order': ['A', 'B', 'C']}), True),
+        ('parity silent disabled flagged',
+         parity_issues('self-test', _t,
+                       {'order': ['A'], 'default': 'A',
+                        'back': 'home', 'disabled': {'B': ''}}), True),
+        ('hero in bundle flagged',
+         hero_bundle_issues({'hero_entries':
+                             ['apps/x/hero-art/side-lineart.png']}),
+         True),
+        ('hero absent from bundle clean',
+         hero_bundle_issues({'hero_entries': []}), False),
+        ('phase13 doc missing capture flagged',
+         phase13_doc_issues({'phase13-ui.md': 'hit slop only'}), True),
+        # C13-01: generic superseded-version ban (no hand list)
+        ('superseded 9.3.7-rc1 flagged',
+         superseded_version_issues(
+             _rail_truth, {'states/17-installer-error':
+                           'Bundle 9.3.7-rc1 slim 8.9 MB'}), True),
+        ('superseded plain 9.3.4 flagged',
+         superseded_version_issues(
+             _rail_truth, {'doc': 'bundle 9.3.4'}), True),
+        ('future bump before relabel flagged',
+         superseded_version_issues(
+             _rail_truth, {'doc': 'Bundle 9.4.0-rc1'}), True),
+        ('current bundle version clean',
+         superseded_version_issues(
+             _rail_truth, {'doc': 'Bundle 9.3.10-rc1 slim/full'}),
+         False),
+        ('bundle rail current render clean',
+         bundle_rail_issues(_rail_truth, _rail_images('9.3.10-rc1')),
+         False),
+        ('bundle rail stale 9.3.7 render flagged',
+         bundle_rail_issues(_rail_truth, _rail_images('9.3.7-rc1')),
+         True),
+        # C13-02: state-render primary fill + Restore rule
+        ('state Restore unfilled clean',
+         fill_issues('states/17-installer-error', 'Restore backup',
+                     0.0), False),
+        ('state Restore blue fill flagged',
+         fill_issues('states/17-installer-error', 'Restore backup',
+                     0.99), True),
+        ('state installer primary filled clean',
+         fill_issues('states/14-installer-nocar', 'Check again',
+                     0.99, want='filled'), False),
+        ('state installer primary unfilled flagged',
+         fill_issues('states/14-installer-nocar', 'Check again',
+                     0.0, want='filled'), True),
+        ('Restore primary in source flagged',
+         restore_fill_source_issues(
+             "i_btn(d, SEC, 'Restore backup', kind='primary')"),
+         True),
+        ('Restore dark in source clean',
+         restore_fill_source_issues(
+             "i_btn(d, SEC, 'Restore backup', "
+             "sub='manual SSH restore')"), False),
+        # C13-03: footer legend plain DISPLAY ONLY, no chips
+        ('footer legend plain clean',
+         footer_legend_issues(_footer_clean, {}, {}), False),
+        ('footer chip styling flagged',
+         footer_legend_issues(_footer_chip, {}, {}), True),
+        ('footer legend label missing flagged',
+         footer_legend_issues(
+             _footer_clean.replace('DISPLAY ONLY', 'Tap'),
+             {}, {}), True),
+        ('footer legend undeclared flagged',
+         footer_legend_issues(None, {'01-launcher': 'Tap open'},
+                              {}), True),
     ]
     for label, iss, want_bad in p11_cases:
         good = bool(iss) == want_bad
@@ -1261,6 +1794,34 @@ def main():
           f'{_outside_keyrow}/{len(_all_hu)} HU targets extend outside '
           f'it (design zone is inferred, touch beyond key row '
           f'UNVERIFIED, C12-02)')
+
+    # Phase 13: hit-slop + touch/controller parity census (HU only;
+    # installer is a desktop mouse surface, no slop model).
+    print('\n## Hit slop + touch/controller parity (Phase 13, '
+          'touch beyond key row UNVERIFIED)')
+    hit_pass = parity_pass = 0
+    _eff_floor = 0
+    for screen, targets in TARGETS.items():
+        hits = hit_targets(targets)
+        h_iss = hit_issues(targets, hits)
+        p_iss = parity_issues(screen, targets, FOCUS[screen], hits)
+        hit_pass += not h_iss
+        parity_pass += not p_iss
+        if h_iss:
+            fails.append(screen + ' hit-slop')
+        if p_iss:
+            fails.append(screen + ' parity')
+        _eff_floor += sum(1 for _n, r, _k in hits
+                          if r[3] - r[1] <= MIN_T)
+        print(f'- {screen}: {len(targets)} targets, effective min '
+              f"{min(r[2]-r[0] for _n, r, _k in hits)}x"
+              f"{min(r[3]-r[1] for _n, r, _k in hits)} "
+              f'| hit {"; ".join(h_iss) or "PASS"} '
+              f'| parity {"; ".join(p_iss) or "PASS"}')
+    print(f'- effective floor: {_eff_floor} HU hit rects <= {MIN_T}px '
+          f'tall (visible floor targets get +{HIT_SLOP}px slop/side, '
+          'clamped; controller is the fallback, capture on first '
+          'install decides touch truth)')
 
     print('\n## Dimensions (final PNGs in design/, exact pixels)')
     design_dir = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..')
@@ -1348,8 +1909,20 @@ def main():
 
     print('\n## Day hero band (opaque paint regression, sampled pixels)')
     from PIL import Image
+    # Phase 13 perf: decode each PNG once and share it across the
+    # band / focus-pixel / primary-fill sections (was 102 opens +
+    # converts for 50 files). Same pixels, same thresholds.
+    _img_cache = {}
+    def _load_rgb(path):
+        im = _img_cache.get(path)
+        if im is None:
+            raw = Image.open(path)
+            im = raw if raw.mode == 'RGB' else raw.convert('RGB')
+            im.load()
+            _img_cache[path] = im
+        return im
     def _band_mean(rel):
-        im = Image.open(os.path.join(design_dir, rel)).convert('RGB')
+        im = _load_rgb(os.path.join(design_dir, rel))
         px = [im.getpixel((x, y)) for x in range(300, 501, 10)
               for y in range(285, 306, 5)]
         return tuple(round(sum(c[i] for c in px) / len(px))
@@ -1393,7 +1966,7 @@ def main():
                 fails.append(f'{screen} {mode} focus-pixel missing')
                 print(f'- {screen} {mode}: missing render | FAIL')
                 continue
-            im = Image.open(path).convert('RGB')
+            im = _load_rgb(path)
             # 17 Cancel safely is an unfilled escape button (accent
             # ring). Phase 12: only installer primaries are filled;
             # HU/onboarding primaries are dark + spine (accent ring).
@@ -1422,7 +1995,7 @@ def main():
                 else os.path.join('states', stem + '-day.png'))
             if not os.path.exists(path):
                 continue
-            im = Image.open(path).convert('RGB')
+            im = _load_rgb(path)
             for n, r, k in targets:
                 if k != 'primary':
                     continue
@@ -1442,9 +2015,27 @@ def main():
                 if iss:
                     fails.append(f'{screen} {mode} step-rail')
                     print(f'- {screen} {mode}: {iss[0]} | FAIL')
+    # C13-02: rendered state variants sampled too (was base only;
+    # 17-error Restore was blue-filled outside the guard).
+    for stem, name, rect, want in STATE_FILL_TARGETS:
+        path = os.path.join(design_dir, stem + '.png')
+        pf_total += 1
+        if not os.path.exists(path):
+            fails.append(f'{stem} state primary-fill missing')
+            print(f'- {stem} {name}: missing render | FAIL')
+            continue
+        iss = fill_issues(stem, name,
+                          fill_fraction(_load_rgb(path), rect,
+                                        (63, 169, 245)),
+                          want=want)
+        pf_pass += not iss
+        if iss:
+            fails.append(f'{stem} state primary-fill')
+            print(f'- {stem} {name}: {iss[0]} | FAIL')
     print(f'- primary-fill/rail {pf_pass}/{pf_total} '
           f'(HU dark+spine, installer filled except safety '
-          f'exceptions, rail never green) | '
+          f'exceptions, Restore never filled incl. states, '
+          f'rail never green) | '
           f'{"PASS" if pf_pass == pf_total else "FAIL"}')
 
     print('\n## Terminology/allocation + delivery gallery (Phase 7)')
@@ -1462,7 +2053,7 @@ def main():
             _gallery_dims = struct.unpack('>II', _head[16:24])
     _doc_texts = {}
     for _dn in ('DESIGN.md', 'SCREEN-SPECS.md', 'BINDING-CONTRACTS.md',
-                'GALLERY.md'):
+                'GALLERY.md', 'phase13-ui.md'):
         _dp = os.path.join(design_dir, _dn)
         if os.path.exists(_dp):
             with open(_dp) as fh:
@@ -1471,10 +2062,14 @@ def main():
             # in an old phase section still misleads an implementer,
             # so phase sections are corrected/superseded in place.
             _doc_texts[_dn] = _t
+        elif _dn == 'phase13-ui.md':
+            _doc_texts[_dn] = ''  # missing Phase 13 doc must FAIL
     _src_text = ''
     for _rn in ('render2.py', 'render3.py', 'render4.py', 'render5.py',
                 'render6.py', 'render7.py', 'render_day.py',
-                'render_states11.py'):
+                'render_states11.py', 'hero_art.py', 'gen_gallery.py',
+                'layout.py', 'gen_screen_specs.py',
+                'gen_walkthrough.py'):
         _rp = os.path.join(os.path.dirname(os.path.abspath(__file__)), _rn)
         if os.path.exists(_rp):
             with open(_rp) as fh:
@@ -1485,11 +2080,17 @@ def main():
     if os.path.exists(_guide_path):
         with open(_guide_path) as fh:
             _guide_text = fh.read()
+    _gitignore_text = None
+    _gip = os.path.join(design_dir, '.gitignore')
+    if os.path.exists(_gip):
+        with open(_gip) as fh:
+            _gitignore_text = fh.read()
     term_issues = terminology_issues(gallery_text=_gallery_text,
                                      gallery_dims=_gallery_dims,
                                      doc_texts=_doc_texts,
                                      source_text=_src_text,
-                                     truth=_truth, guide_text=_guide_text)
+                                     truth=_truth, guide_text=_guide_text,
+                                     gitignore_text=_gitignore_text)
     term_issues = list(_truth_issues) + term_issues
     font_iss = font_floor_issues(_src_text)
     if font_iss:
@@ -1516,6 +2117,22 @@ def main():
           f'{GALLERY_DIMS}, allocation terms checked | '
           f'{"; ".join(term_issues) if term_issues else "PASS"}')
 
+    print('\n## Bundle rail pixels vs runtime truth (C13-01, OCR-free)')
+    _rail_images = {}
+    for _stem in BUNDLE_RAIL_IMAGES:
+        _path = os.path.join(design_dir, _stem + '.png')
+        if os.path.exists(_path):
+            _rail_images[_stem] = _load_rgb(_path)
+    rail_iss = bundle_rail_issues(_truth, _rail_images)
+    rail_pass = len(BUNDLE_RAIL_IMAGES) - len(rail_iss)
+    if rail_iss:
+        fails.append('bundle rail pixels')
+    print(f'- bundle-rail {rail_pass}/{len(BUNDLE_RAIL_IMAGES)} '
+          f'(installer base+state rails pixel-match '
+          f"{_truth['version'] if _truth else 'no truth'} reference; "
+          f'stale render = glyph diff) | '
+          f'{"; ".join(rail_iss) if rail_iss else "PASS"}')
+
     print('\n## Word counts (HU 18 + installer 7 screens, adversarial: fewer words)')
     for s, w in list(WORDS.items()) + list(INSTALLER_WORDS.items()):
         print(f'- {s}: {len(w.split())} words')
@@ -1539,9 +2156,12 @@ def main():
           f' day contrast {day_pass}/{len(DAY_TEXT_PAIRS)},'
           f' state dims {state_pass}/{len(STATE_FILES)},'
           f' terminology/gallery {"FAIL" if term_issues else "PASS"},'
+          f' hit-slop {hit_pass}/{len(TARGETS)},'
+          f' parity {parity_pass}/{len(TARGETS)},'
           f' grid {"FAIL" if grid_iss else "PASS"},'
           f' focus-pixel {fp_pass}/{fp_total},'
           f' primary-fill/rail {pf_pass}/{pf_total},'
+          f' bundle-rail {rail_pass}/{len(BUNDLE_RAIL_IMAGES)},'
           f' font-floor {"FAIL" if font_iss else "PASS"},'
           f' self-test {"PASS" if ok else "FAIL"})')
     return 1 if fails else 0

@@ -39,8 +39,8 @@ car set a the maintainer-approved threshold (manifest §5.1;
 
 | DID | Quantity | Scaling candidates | Status |
 |---|---|---|---|
-| 4205 | Boost abs | iDD dme8ff_l/r raw×2/256 kPa (`dme_signal_table.h:34-35`) = raw/128 kPa; OwlDrive raw×20/256 hPa — identical | **Corroborated**, F90-unproven |
-| 586F | Oil pressure | iDD raw×0.001 bar; OwlDrive s16 hPa — identical | **Corroborated**, F90-unproven; signedness differs in form, verify at low pressure |
+| 4205 | Boost abs | iDD dme8ff_l/r raw×2/256 kPa (`dme_signal_table.h:34-35`) = raw/128 kPa; OwlDrive raw×20/256 hPa — same value | Upstream form used, raw 2560–57600 only, sentinel rejected; F90-unproven |
+| 586F | Oil pressure | iDD raw×0.001 bar (unsigned); OwlDrive s16 hPa — **not identical** (differ at sentinel/high raw 0xFFFF/0x8000) | Upstream unsigned form used, 0–20000, sentinel rejected; F90-unproven, low-pressure signedness UNVERIFIED, verify vs ProTool |
 | 4201 | Ambient | iDD raw/256 kPa | Unproven |
 | 5889 | AFR/lambda | iDD raw×16/65536 | Unproven; conflicts with 5640/4704 |
 | 5640 / 4704 | AFR act/tgt | OwlDrive raw×1470/4096 | Unproven |

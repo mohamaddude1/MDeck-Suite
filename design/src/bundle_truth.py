@@ -23,13 +23,19 @@ def mb(nbytes):
     return f'{nbytes / 1e6:.1f} MB'
 
 
-def _manifest(zip_path):
-    with zipfile.ZipFile(zip_path) as z:
-        return json.loads(z.read('bundle-manifest.json'))
+# Phase 13: reference-only hero lineart must never appear in a
+# bundle entry name (design-only; checker hero_bundle_issues).
+_HERO_BANNED = ('hero-src', 'hero-art', 'pngwing', 'lineart',
+                'mtools-picture-hero', 'mstrobe-59000-hero')
 
-def _entries(zip_path):
+def _manifest_and_entries(zip_path):
+    # One open per zip (was two: manifest + namelist).
     with zipfile.ZipFile(zip_path) as z:
-        return len(z.namelist())
+        names = z.namelist()
+        manifest = json.loads(z.read('bundle-manifest.json'))
+    hero = [n for n in names
+            if any(b in n.lower() for b in _HERO_BANNED)]
+    return manifest, len(names), hero
 
 
 def load_bundle_truth(dist=DIST):
@@ -50,7 +56,8 @@ def load_bundle_truth(dist=DIST):
     ver = max(pairs)
     paths = by_version[ver]
     version = f'{ver[0]}.{ver[1]}.{ver[2]}' + (f'-rc{ver[3]}' if ver[3] else '')
-    slim_m, full_m = _manifest(paths['slim']), _manifest(paths['full'])
+    slim_m, slim_n, slim_hero = _manifest_and_entries(paths['slim'])
+    full_m, full_n, full_hero = _manifest_and_entries(paths['full'])
     for variant, man in (('slim', slim_m), ('full', full_m)):
         if man.get('variant') != variant:
             issues.append(f'{variant} manifest variant={man.get("variant")!r}')
@@ -94,8 +101,9 @@ def load_bundle_truth(dist=DIST):
         'full_mb': mb(os.path.getsize(paths['full'])),
         'default_mb': mb(sum(a['bytes'] for a in default)),
         'default_files': sum(len(a['files']) for a in default),
-        'slim_entries': _entries(paths['slim']),
-        'full_entries': _entries(paths['full']),
+        'slim_entries': slim_n,
+        'full_entries': full_n,
+        'hero_entries': slim_hero + full_hero,
         'default_apps': [(a['connector'], a['menu_text'], a['folder'],
                           mb(a['bytes'])) for a in default],
         'airplay_mb': mb(by_conn[271][0]['bytes']) if 271 in by_conn else None,

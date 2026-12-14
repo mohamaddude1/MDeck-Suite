@@ -20,13 +20,16 @@ MOVING = VehicleGate(t=NOW, park=False, speed_kmh=30,
 
 
 def record(items):
-    return bytes([1, 1, 0x07, 0xE8, 0, 0, 0, 0, 0, 1] + [0] * 7
-                 + [1, items] + [1, 1, 0, 0, 0, 0, 0, 0] * items)
+    codes = [1, 4, 11, 16] + list(range(20, 20 + items))
+    body = b"".join(bytes([codes[i], 1, 0, 0, 0, 0, 0, 0])
+                    for i in range(items))
+    return bytes([1, 1, 0x07, 0xE8, 0, 0, 0, 0, 0, 1] + list(b"BMW\x00\x00\x00\x00")
+                 + [1, items]) + body
 
 
 def clear_flow():
     f = ClearFlow()
-    f.record_snapshot(0x12, [("138104", 0x2F)], NOW)
+    f.record_snapshot_reply(0x12, bytes.fromhex("59020c1381042f"), NOW)
     assert f.request_clear(0x12, GATE, NOW)[0]
     assert f.confirm(0x12, ["138104"], GATE, NOW)[0]
     return f
@@ -34,7 +37,7 @@ def clear_flow():
 
 def running_strobe():
     s = StrobeGate()
-    assert s.start(GATE, NOW, confirm=True)[0]
+    assert s.start(GATE, NOW, confirm="strobe:start")[0]
     for ecu in (f90logic.BDC, f90logic.FLM_LEFT, f90logic.FLM_RIGHT):
         assert s.open_session(ecu, GATE, NOW)[0]
     return s
@@ -45,15 +48,15 @@ class TestH1History(unittest.TestCase):
         for items, ln in ((1, 27), (4, 51), (13, 123)):
             rec = record(items)
             self.assertEqual(len(rec), ln)
+            # Standalone add/erase refused; sequence required.
             st, acts = w.history_plan(0, rec, 1, 0, 0, 1,
                                       backup_saved=1, preview=rec)
-            self.assertEqual(st, w.OK)
-            self.assertEqual(acts[0].ecu, 0x63)
-            self.assertEqual(acts[0].data,
-                             b"\x31\x01\xa0\x81" + rec)
+            # 13 items cannot be a new entry (4 known codes).
+            self.assertEqual((st, acts),
+                             (w.UNRESOLVED if items <= 4
+                              else w.INVALID, []))
         st, acts = w.history_plan(1, b"", 1, 0, 0, 1, backup_saved=1)
-        self.assertEqual([(a.ecu, a.data) for a in acts],
-                         [(0x63, b"\x31\x01\xa0\x80")])
+        self.assertEqual((st, acts), (w.UNRESOLVED, []))
 
     def test_invalid_shapes_refused(self):
         for bad in (b"", b"\xaa", b"\xaa" * 26, b"\xaa" * 28,
@@ -130,7 +133,7 @@ class TestH3ClearCompletion(unittest.TestCase):
             # Advanced to re-read only; never to info erase.
             self.assertEqual([a.payload for a in f.pending_actions],
                              [b"\x19\x02\x0c"], bad)
-            f.record_reread(0x12, [], NOW)
+            f.record_reread_reply(0x12, b"\x59\x02\x0c", NOW)
             self.assertEqual(f.state, "not-verified", bad)
 
     def test_pending_nrc_advances_nothing(self):
@@ -145,7 +148,7 @@ class TestH3ClearCompletion(unittest.TestCase):
 
     def test_no_fabricated_step_replies(self):
         f = clear_flow()
-        ok, msg = f.record_reread(0x12, [], NOW)
+        ok, msg = f.record_reread_reply(0x12, b"\x59\x02\x0c", NOW)
         self.assertFalse(ok)
         self.assertEqual(f.state, "sequence-incomplete")
         self.assertEqual(f._seq.state, 1)   # nothing fabricated
@@ -153,7 +156,7 @@ class TestH3ClearCompletion(unittest.TestCase):
         # Feeding the real replies recovers to verified.
         f.clear_reply(0x12, b"\x54", NOW)
         f.clear_reply(0x12, b"\x71\x01\x0f\x06", NOW)
-        ok, _ = f.record_reread(0x12, [], NOW)
+        ok, _ = f.record_reread_reply(0x12, b"\x59\x02\x0c", NOW)
         self.assertTrue(ok)
         self.assertEqual(f.state, "verified")
 
@@ -162,10 +165,13 @@ class TestH4TimedAllowlist(unittest.TestCase):
     def test_allowlist_only(self):
         s = running_strobe()
         for fn in sorted(w.TIMED_ALLOWLIST):
-            if fn == 0x03:
-                continue    # dipped: end only
+            if fn in (0x03, 0x0C, 0x0D):
+                continue    # dipped end-only; brake pair-only
             ok, why, acts = s.timed_function(fn, 50, GATE, NOW)
             self.assertTrue(ok, (hex(fn), why))
+        self.assertFalse(s.timed_function(0x0C, 50, GATE, NOW)[0])
+        self.assertTrue(s.brake(50, GATE, NOW)[0])
+        self.assertFalse(s.timed_function(0x12, 161, GATE, NOW)[0])
         for fn in (0x00, 0x02, 0x06, 0x07, 0x08, 0x10, 0x11,
                    0x15, 0x1D, 0x1E, 0xFF):
             ok, _, acts = s.timed_function(fn, 50, GATE, NOW)
@@ -191,15 +197,15 @@ class TestMediums(unittest.TestCase):
     def test_m3_pending_overwrite_refused(self):
         flap = writeops.ExhaustFlap(variant=2)
         self.assertTrue(flap.set_mode("open", GATE, NOW,
-                                      confirm=True)[0])
+                                      confirm="flap:open")[0])
         self.assertFalse(flap.set_mode("closed", GATE, NOW,
-                                       confirm=True)[0])
+                                       confirm="flap:closed")[0])
         self.assertEqual(flap.pending_mode, "open")
 
         xd = writeops.XDrive()
         xd.capability(b"\x62\xdb\xe1\x01")
-        self.assertTrue(xd.set_mode(0, GATE, NOW, confirm=True)[0])
-        self.assertFalse(xd.set_mode(1, GATE, NOW, confirm=True)[0])
+        self.assertTrue(xd.set_mode(0, GATE, NOW, confirm="xdrive:0")[0])
+        self.assertFalse(xd.set_mode(1, GATE, NOW, confirm="xdrive:1")[0])
         # Caller-supplied target cannot override stored target.
         ok, msg = xd.readback(b"\x62\xdb\xe1\x00", 1)
         self.assertFalse(ok)
@@ -211,24 +217,24 @@ class TestMediums(unittest.TestCase):
         twin = {1: {0x12: b"\x2e\x01", 0x13: b"\x2e\x01"},
                 2: {0x12: b"\x2e\x02", 0x13: b"\x2e\x02"}}
         ts.identify("mhd", twin, 1)
-        ts.set_slot(2, GATE, NOW, confirm=True)
+        ts.set_slot(2, GATE, NOW, confirm="tune:2")
         self.assertFalse(ts.readback(None)[0])
         self.assertTrue(ts.unresolved)
-        self.assertFalse(ts.set_slot(1, GATE, NOW, confirm=True)[0])
-        self.assertTrue(ts.readback(2)[0])
+        self.assertFalse(ts.set_slot(1, GATE, NOW, confirm="tune:1")[0])
+        self.assertTrue(ts.readback({0x12: 2, 0x13: 2})[0])
 
         at = writeops.AccentTools()
-        at.apply_accent("copper", True, GATE, NOW, confirm=True)
+        at.apply_accent("copper", True, GATE, NOW, confirm="accent:copper")
         at.ack(False)
         self.assertTrue(at.unresolved)
         self.assertFalse(at.apply_accent("blue", True, GATE, NOW,
-                                         confirm=True)[0])
+                                         confirm="accent:blue")[0])
 
         la = writeops.LaunchArm()
-        la.arm(GATE, NOW, confirm=True, speed_kmh=0)
+        la.arm(GATE, NOW, confirm="launch:arm", speed_kmh=0)
         la.ack(False)
         self.assertTrue(la.unresolved)
-        self.assertFalse(la.arm(GATE, NOW, confirm=True,
+        self.assertFalse(la.arm(GATE, NOW, confirm="launch:arm",
                                 speed_kmh=0)[0])
         self.assertTrue(la.disarm())
         self.assertFalse(la.unresolved)
@@ -265,24 +271,30 @@ class TestMediums(unittest.TestCase):
                                     confirm_item=0x01)[0])
         before = writeops.cbs_bound_state(0x01, 0x12, 6, 80, 3, 300,
                                           NOW)
-        self.assertTrue(sr.request(0x01, 6, before, GATE, NOW,
-                                   confirm_item=0x01)[0])
+        self.assertFalse(sr.request(0x01, 6, before, GATE, NOW,
+                                    confirm_item=0x01)[0])
         # Unbound/plausible-looking after-state cannot confirm.
         self.assertFalse(sr.verify({"avail": 999, "count": 0,
                                     "value": 0})[0])
-        self.assertTrue(sr.unresolved)
+        self.assertFalse(sr.unresolved)
         after = writeops.cbs_bound_state(0x01, 0x12, 6, 100, 4,
                                          1500, NOW)
-        self.assertTrue(sr.verify(after, NOW)[0])
+        self.assertFalse(sr.verify(after, NOW)[0])
         # Actual-reply parser binds the item from the list.
         item = bytes([0x01, 0x05, 0xDC, 0x01, 3, 0x50, 0xFF, 6, 27,
                       0xFF, 0, 0])
         st = writeops.cbs_state_from_reply(
-            0x01, 0x12, 6, b"\x62\x10\x01" + item, NOW)
+            0x01, 0x12, bytes.fromhex("62f1500f2422"),
+            b"\x62\x10\x01" + item, NOW)
         self.assertEqual((st["avail"], st["count"], st["value"]),
                          (0x50, 3, 1500))
         self.assertIsNone(writeops.cbs_state_from_reply(
-            0x02, 0x29, 6, b"\x62\x10\x01" + item, NOW))
+            0x02, 0x29, bytes.fromhex("62f1500f2100"),
+            b"\x62\x10\x01" + item, NOW))
+        # Cluster reply labelled as DME proves nothing.
+        self.assertIsNone(writeops.cbs_state_from_reply(
+            0x01, 0x12, bytes.fromhex("62f1500f2270"),
+            b"\x62\x10\x01" + item, NOW))
 
     def test_m6_type_domain(self):
         self.assertFalse(w.gate_ok(True, False, False))
@@ -309,22 +321,27 @@ class TestMediums(unittest.TestCase):
 
     def test_m7_flap_twin_completion(self):
         flap = writeops.ExhaustFlap()
-        flap.set_mode("open", GATE, NOW, confirm=True)
-        flap.probe_reply(0, GATE, NOW)
-        flap.probe_reply(1, GATE, NOW)
-        flap.probe_reply(0, GATE, NOW)
-        self.assertEqual(flap.mode, "auto")   # twin acks outstanding
-        flap.ack(0x13, True)
-        flap.ack(0x13, True)
-        self.assertEqual(flap.mode, "auto")
-        flap.ack(0x13, True)
+        flap.set_mode("open", GATE, NOW, confirm="flap:open")
+        flap.probe_reply(b"\x6f\x60\xfd", GATE, NOW)
+        flap.ack_reply(0x13, b"\x6f\x60\xfd", GATE, NOW)
+        flap.probe_reply(b"\x7f\x2f\x13", GATE, NOW)
+        flap.ack_reply(0x13, b"\x7f\x2f\x13", GATE, NOW)
+        flap.probe_reply(b"\x6f\x60\xfd", GATE, NOW)
+        self.assertEqual(flap.mode, "auto")   # twin reply outstanding
+        flap.ack_reply(0x13, b"\x6f\x60\xfd", GATE, NOW)
         self.assertEqual(flap.mode, "open")
-        # Hand-back pending deduped per ECU.
+        # Boolean ack refused (NRC class lost).
+        self.assertFalse(flap.ack(0x13, True))
         flap2 = writeops.ExhaustFlap()
         flap2.handback(NOW, "exit", always=True)
         self.assertEqual(flap2.pending_handback, [0x12, 0x13])
-        flap2.handback_result(0x12, True)
-        self.assertFalse(flap2.handback_result(0x13, True) is False)
+        flap2.handback_reply(0x12, b"\x6f\x60\xfd")
+        ok, _, acts = flap2.handback_reply(0x13, b"\x6f\x60\xfd")
+        # Unknown variant: 611E also released after positive 60FD.
+        self.assertTrue(acts)
+        flap2.handback_reply(0x12, b"\x6f\x61\x1e")
+        ok, _, _ = flap2.handback_reply(0x13, b"\x6f\x61\x1e")
+        self.assertTrue(ok)
 
     def test_m8_widening_refused_at_construction(self):
         with self.assertRaises(ValueError):

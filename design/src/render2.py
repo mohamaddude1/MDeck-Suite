@@ -8,7 +8,17 @@ S=3; W,H=1440,540
 OUT=os.path.join(os.path.dirname(__file__),'..')
 ROUND=sys.argv[1] if len(sys.argv)>1 else 'final'
 F='/usr/share/fonts/truetype/noto/'
-def font(n,s): return ImageFont.truetype(F+n,int(s*S))
+# Phase 13 perf: cache fonts (every txt() call re-opened the TTF)
+# and the glow canvas base (rebuilt+blended at 3x per screen).
+# Keyed by pixel size / (W,H,S,BG), so HU/installer/day geometry
+# cannot cross-contaminate; output pixels are unchanged.
+_font_cache = {}
+def font(n,s):
+    key = (n, int(s*S))
+    f = _font_cache.get(key)
+    if f is None:
+        f = _font_cache[key] = ImageFont.truetype(F+n, key[1])
+    return f
 XB=lambda s:font('NotoSansDisplay-ExtraBold.ttf',s)
 B =lambda s:font('NotoSansDisplay-Bold.ttf',s)
 SB=lambda s:font('NotoSansDisplay-SemiBold.ttf',s)
@@ -19,12 +29,18 @@ TXT=(244,247,251); MUT=(167,180,198); DIM=(140,155,175)
 ACC=(63,169,245); OK=(53,217,154); FAULT=(255,120,135); WARN=(255,178,36)  # QA r7 fault lightened 5.3->6.5:1
 ML=(81,167,213); MDK=(36,86,200); MR=(226,39,57)
 
+_canvas_cache = {}
 def canvas():
-    im=Image.new('RGB',(W*S,H*S),BG)
-    glow=Image.new('RGB',(W*S,H*S),(0,0,0)); g=ImageDraw.Draw(glow)
-    g.ellipse([(W-420)*S,-260*S,(W+180)*S,240*S],fill=(10,26,44))
-    g.ellipse([-300*S,(H-180)*S,320*S,(H+260)*S],fill=(8,20,36))
-    im=Image.blend(im,Image.composite(glow,im,glow.convert('L').point(lambda v:min(255,v*3))),0.9)
+    key = (W, H, S, BG)
+    base = _canvas_cache.get(key)
+    if base is None:
+        im=Image.new('RGB',(W*S,H*S),BG)
+        glow=Image.new('RGB',(W*S,H*S),(0,0,0)); g=ImageDraw.Draw(glow)
+        g.ellipse([(W-420)*S,-260*S,(W+180)*S,240*S],fill=(10,26,44))
+        g.ellipse([-300*S,(H-180)*S,320*S,(H+260)*S],fill=(8,20,36))
+        base = Image.blend(im,Image.composite(glow,im,glow.convert('L').point(lambda v:min(255,v*3))),0.9)
+        _canvas_cache[key] = base
+    im = base.copy()
     return im,ImageDraw.Draw(im,'RGBA')
 def rr(d,box,r,fill=None,outline=None,width=1):
     d.rounded_rectangle([c*S for c in box],radius=r*S,fill=fill,outline=outline,width=int(width*S))
@@ -50,11 +66,17 @@ def header(d,crumb,status,dot=WARN,clock='20:43 ex.'):
     txt(d,W-124-w,20,status,B(15),TXT)
     txt(d,W-38,20,clock,B(15),DIM,anchor='ra')  # example clock, labelled
 def footer(d,hints,right=''):
+    # C13-03: input legend, NOT controls -- plain DISPLAY ONLY text,
+    # no filled/outline chips (chips read as dead tap targets below
+    # the 76px floor and outside the design zone). Keys bold, values
+    # muted, dot-separated; nothing here is in TARGETS.
     x=38
-    for k,v in hints:
-        w=tw(d,k,B(15))+18; rr(d,(x,H-42,x+w,H-16),7,fill=PANEL2,outline=LINE)
-        txt(d,x+w/2,H-39,k,B(15),TXT,anchor='ma'); x+=w+9
-        txt(d,x,H-38,v,SB(15),MUT); x+=tw(d,v,SB(15))+24
+    txt(d,x,H-38,'DISPLAY ONLY',XB(15),WARN); x+=tw(d,'DISPLAY ONLY',XB(15))+18
+    for i,(k,v) in enumerate(hints):
+        txt(d,x,H-38,k,B(15),TXT); x+=tw(d,k,B(15))+8
+        txt(d,x,H-38,v,SB(15),MUT); x+=tw(d,v,SB(15))
+        if i<len(hints)-1:
+            txt(d,x,H-38,'  ·  ',SB(15),DIM); x+=tw(d,'  ·  ',SB(15))
     if right: txt(d,W-38,H-38,right,SB(15),MUT,anchor='ra')
 def focus(d,box,r=18):
     rr(d,(box[0]-3,box[1]-3,box[2]+3,box[3]+3),r+3,outline=ACC+(70,),width=7)
@@ -382,10 +404,11 @@ def status_busy():
     txt(d,720,152,'Diagnostics busy',XB(44),TXT,anchor='ma')
     txt(d,720,216,'Foreign NBT-AAD (via NBTApps) holds the car link.',SB(19),MUT,anchor='ma')
     txt(d,720,248,'Detection only — MDeck never fights it. No queue; retry when free.',SB(19),MUT,anchor='ma')
-    rr(d,(470,308,710,384),16,fill=PANEL2,outline=LINE)
-    txt(d,590,332,'Back',XB(24),TXT,anchor='ma'); focus(d,(470,308,710,384),16)
-    rr(d,(730,308,970,384),16,fill=PANEL,outline=LINE)
-    txt(d,850,332,'Retry later',XB(24),TXT,anchor='ma')
+    # Phase 13: 264x88 targets (was 240x76); Back stays default focus.
+    rr(d,(446,300,710,388),16,fill=PANEL2,outline=LINE)
+    txt(d,578,328,'Back',XB(24),TXT,anchor='ma'); focus(d,(446,300,710,388),16)
+    rr(d,(730,300,994,388),16,fill=PANEL,outline=LINE)
+    txt(d,862,328,'Retry later',XB(24),TXT,anchor='ma')
     footer(d,[('Tap','choose'),('Rotate','choose'),('Press','choose'),('Back','home')],'Example state · no queue · lease holder never fought')
     save(im,'09-diagnostics-busy.png')
 EXTRA=[scan_progress,fault_detail,boost_warning,status_busy]

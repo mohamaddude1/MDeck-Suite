@@ -294,7 +294,7 @@ class F90ScanRegistry(unittest.TestCase):
 
     def test_strobe_unhashable_and_bdc_session(self):
         s = F.StrobeGate()
-        self.assertTrue(s.start(GATE, 100, confirm=True)[0])
+        self.assertTrue(s.start(GATE, 100, confirm="strobe:start")[0])
         # No sessions open: BDC held outputs refused, nothing emitted.
         self.assertFalse(s.rear_indicator("left", True, GATE, 100)[0])
         s.open_session(F.FLM_LEFT, GATE, 100)

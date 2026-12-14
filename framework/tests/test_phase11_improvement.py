@@ -197,21 +197,15 @@ class TestCbsRefusalRouting(unittest.TestCase):
             self.assertNotEqual(st, w.OK)
 
     def test_writeops_refusal_needs_cluster_version(self):
+        # Legacy caller-asserted request refused; the sequence
+        # emits the cluster refusal read itself (fix3 H3).
         gate = VehicleGate(t=1000.0, park=True, speed_kmh=0)
         before = writeops.cbs_bound_state(0x01, 0x12, 6, 0x50, 3,
                                           300, 1000.0)
         sr = writeops.ServiceReset()
-        self.assertTrue(sr.request(0x01, 6, before, gate, 1000.0,
-                                   confirm_item=0x01)[0])
+        self.assertFalse(sr.request(0x01, 6, before, gate, 1000.0,
+                                    confirm_item=0x01)[0])
         self.assertEqual(sr.refusal_read_action(), [])
-        sr2 = writeops.ServiceReset()
-        self.assertTrue(sr2.request(0x01, 6, before, gate, 1000.0,
-                                    confirm_item=0x01,
-                                    cluster_version=6)[0])
-        acts = sr2.refusal_read_action()
-        self.assertEqual([(a.ecu, a.payload) for a in acts],
-                         [(0x60, b"\x22\x10\x02")])
-
 
 class TestPresentationRoutes(unittest.TestCase):
     def test_exact36_tiles_and_primary_gap(self):

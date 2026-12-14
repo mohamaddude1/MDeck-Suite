@@ -66,7 +66,7 @@ int mw_witness_read_plan(mdeck_plan *plan) {
     plan_init(plan, MW_OK);
     plan_add(plan, 0x18, MW_DIAG, da2e, 3);
     plan_add(plan, DME_R, MW_DIAG, sel, 3);
-    return MW_OK;
+    return plan->status; /* R4: truncation never silent OK */
 }
 int mw_da2e_calibration(const int samples[12], int out[4]) {
     int i, distinct = 1;
@@ -261,7 +261,10 @@ static int launch_running(mw_launch *t, int64_t now_ms, int64_t kph) {
 int mw_launch_update(mw_launch *t, int64_t now_ms, int64_t mkph) {
     int64_t start, finish, kph, prev_ms, prev_kph;
     int ev;
+    /* Input domain mirrors workers.py (R4): bounded ms/mkph so
+     * crossing interpolation cannot overflow int64. */
     if (t == NULL || t->mode < 0 || t->mode >= 8 || now_ms < 0 ||
+        now_ms > 1000000000000LL || mkph < -1000 || mkph > 400000 ||
         (t->last_ms >= 0 && now_ms <= t->last_ms)) return 0;
     kph = mkph >= 0 ? mkph / 1000 : -1;
     prev_ms = t->last_ms; prev_kph = t->last_kph;
@@ -315,6 +318,7 @@ static int in_registry(int ecu) {
 }
 int mw_scan_plan(int mode, int group, int address, int *out, int *n) {
     int i;
+    if (out == NULL || n == NULL) return MW_INVALID;
     *n = 0;
     if (mode == 0 || mode == 1 || mode == 2) {
         for (i = 0; i < 36; i++) {
@@ -332,6 +336,7 @@ int mw_scan_plan(int mode, int group, int address, int *out, int *n) {
 }
 
 void mw_clear_init(mw_clear *c) {
+    if (c == NULL) return;
     c->ecu = -1; c->state = 0; c->extended = 0; c->reread_fails = 0;
     c->erase_ok = c->info_ok = c->session_ok = c->session_needed = 0;
 }
@@ -339,9 +344,10 @@ static int clear_reread(mw_clear *c, mdeck_plan *plan, int64_t *delay_ms) {
     static const unsigned char reread[] = {0x19, 0x02, 0x0C};
     c->state = 6;
     plan_init(plan, MW_OK);
-    plan_add(plan, c->ecu, MW_DIAG, reread, 3);
+    /* Mandatory re-read is hand-back class: ungated (D-H1). */
+    plan_addf(plan, c->ecu, MW_DIAG, reread, 3, 1, 0, 0);
     *delay_ms = 500;
-    return MW_OK;
+    return plan->status; /* R4: truncation never silent OK */
 }
 int mw_clear_start(mw_clear *c, int ecu, int64_t fault_count, int park,
                    int64_t speed_mkph, int64_t age_ms, int confirm,
@@ -349,6 +355,8 @@ int mw_clear_start(mw_clear *c, int ecu, int64_t fault_count, int park,
                    int ignition_on, int engine_on,
                    mdeck_plan *plan, int64_t *delay_ms) {
     static const unsigned char erase[] = {0x14, 0xFF, 0xFF, 0xFF};
+    if (c == NULL || plan == NULL || delay_ms == NULL)
+        return MW_INVALID;   /* R4: guard before any deref/store */
     *delay_ms = 0;
     if ((ecu != DME_R && ecu != DME_L) || fault_count <= 0 ||
         snapshot_count != fault_count ||
@@ -367,9 +375,11 @@ int mw_clear_start(mw_clear *c, int ecu, int64_t fault_count, int park,
     c->erase_ok = c->info_ok = c->session_ok = c->session_needed = 0;
     plan_init(plan, MW_OK);
     plan_add(plan, ecu, MW_DIAG, erase, 4);
-    return MW_OK;
+    return plan->status; /* R4: truncation never silent OK */
 }
 int mw_clear_retry_reread(mw_clear *c, mdeck_plan *plan, int64_t *delay_ms) {
+    if (c == NULL || plan == NULL || delay_ms == NULL)
+        return MW_INVALID;
     *delay_ms = 0;
     if (c->state != 8) { plan_init(plan, MW_INVALID); return MW_INVALID; }
     c->reread_fails = 0;
@@ -381,31 +391,35 @@ static int clear_finish(mw_clear *c, int verified, mdeck_plan *plan) {
     plan_init(plan, verified ? MW_OK : MW_UNRESOLVED);
     if (c->extended) {
         c->extended = 0;
-        plan_add(plan, c->ecu, MW_DIAG, def, 2);
+        /* Session restore is hand-back: ungated (D-H1). */
+        plan_addf(plan, c->ecu, MW_DIAG, def, 2, 1, 0, 0);
     }
-    return verified ? MW_OK : MW_UNRESOLVED;
+    return plan->status; /* R4 */
 }
 int mw_clear_reply(mw_clear *c, int code, mdeck_plan *plan, int64_t *delay_ms) {
     static const unsigned char erase[] = {0x14, 0xFF, 0xFF, 0xFF};
     static const unsigned char info[] = {0x31, 0x01, 0x0F, 0x06};
     static const unsigned char ext[] = {0x10, 0x03};
-    int e = c->ecu;
+    int e;
+    if (c == NULL || plan == NULL || delay_ms == NULL)
+        return MW_INVALID;
+    e = c->ecu;
     *delay_ms = 0;
     if (c->state == 1 || c->state == 2 || c->state == 4) {
         if (code == 0) {
             c->erase_ok = 1;
             c->state = 5; plan_init(plan, MW_OK);
-            plan_add(plan, e, MW_DIAG, info, 4); return MW_OK;
+            plan_add(plan, e, MW_DIAG, info, 4); return plan->status; /* R4: truncation never silent OK */
         }
         if (c->state == 1 && code == 1) {
             c->state = 2; plan_init(plan, MW_OK);
             plan_add(plan, e, MW_DIAG, erase, 4); *delay_ms = 350;
-            return MW_OK;
+            return plan->status; /* R4: truncation never silent OK */
         }
         if (c->state != 4 && code == 2) {
             c->session_needed = 1;
             c->state = 3; plan_init(plan, MW_OK);
-            plan_add(plan, e, MW_DIAG, ext, 2); return MW_OK;
+            plan_add(plan, e, MW_DIAG, ext, 2); return plan->status; /* R4: truncation never silent OK */
         }
         return clear_reread(c, plan, delay_ms);
     }
@@ -413,7 +427,7 @@ int mw_clear_reply(mw_clear *c, int code, mdeck_plan *plan, int64_t *delay_ms) {
         if (code == 0) {
             c->session_ok = 1;
             c->extended = 1; c->state = 4; plan_init(plan, MW_OK);
-            plan_add(plan, e, MW_DIAG, erase, 4); return MW_OK;
+            plan_add(plan, e, MW_DIAG, erase, 4); return plan->status; /* R4: truncation never silent OK */
         }
         return clear_reread(c, plan, delay_ms);
     }
@@ -441,6 +455,25 @@ int mw_clear_reply(mw_clear *c, int code, mdeck_plan *plan, int64_t *delay_ms) {
     return MW_INVALID;
 }
 
+static void flap_pair(mdeck_plan *plan, const unsigned char *d, int len,
+                      int handback, int unverified) {
+    /* 0x12 sendable now; 0x13 conditional until primary answers. */
+    plan_addf(plan, DME_R, MW_DIAG, d, len, handback, unverified, 0);
+    plan_addf(plan, DME_L, MW_DIAG, d, len, handback, unverified, 1);
+}
+int mw_flap_reply_class(const unsigned char *reply, int len,
+                        int hi, int lo) {
+    if (reply == NULL || len < 0) return 4;
+    if (len >= 3 && reply[0] == 0x6F && reply[1] == hi &&
+        reply[2] == lo) return 0;
+    if (len == 3 && reply[0] == 0x7F && reply[1] == 0x2F) {
+        if (reply[2] == 0x13) return 1;
+        if (reply[2] == 0x22 || reply[2] == 0x31) return 2;
+        if (reply[2] == 0x78) return 4;
+        return 3;
+    }
+    return 4;
+}
 int mw_flap_actions(int mode, int variant, int owner, int park,
                     int64_t speed_mkph, int64_t age_ms, int confirm,
                     mdeck_plan *plan) {
@@ -454,25 +487,36 @@ int mw_flap_actions(int mode, int variant, int owner, int park,
          {0x2F,0x60,0xC1,0x03,0xFF,0x01,0xFE,0xFF}}
     };
     static const int force_len[5] = {0, 6, 7, 6, 8};
-    int ecus[2] = {DME_R, DME_L};
-    int i;
+    if (plan == NULL) return MW_INVALID;
     if (mode < 0 || mode > 2 || variant < 0 || variant > 4 ||
         owner < 0 || owner > 2) {
         plan_init(plan, MW_INVALID); return MW_INVALID;
     }
     if (mode == 0) {
-        int ids[3][2] = {{0x60, 0xFD}, {0x61, 0x1E}, {0x60, 0xC1}};
-        int nids = variant == 0 ? 3 : 1, j;
-        if (variant == 3) { ids[0][0] = 0x61; ids[0][1] = 0x1E; }
-        if (variant == 4) { ids[0][0] = 0x60; ids[0][1] = 0xC1; }
+        /* Reply-conditional identifier chain (upstream): later
+         * identifiers conditional, second bank conditional. */
+        static const int seq_unknown[3][2] = {{0x60,0xFD},{0x61,0x1E},
+                                              {0x60,0xC1}};
+        static const int seq_reg[4][2] = {{0x61,0x1E},{0x60,0xFD},
+                                          {0x61,0x1E},{0x60,0xC1}};
+        static const int seq_vac[1][2] = {{0x60,0xC1}};
+        const int (*seq)[2] = variant == 3 ? seq_reg :
+                              variant == 4 ? seq_vac : seq_unknown;
+        int nids = variant == 3 ? 4 : variant == 4 ? 1 : 3, j;
         plan_init(plan, MW_OK);
-        for (j = 0; j < nids; j++)
-            for (i = 0; i < 2; i++) {
-                unsigned char d[4] = {0x2F, (unsigned char)ids[j][0],
-                                      (unsigned char)ids[j][1], 0x00};
-                plan_add(plan, ecus[i], MW_DIAG, d, 4);
+        for (j = 0; j < nids; j++) {
+            unsigned char d[4] = {0x2F, (unsigned char)seq[j][0],
+                                  (unsigned char)seq[j][1], 0x00};
+            if (j == 0) {
+                flap_pair(plan, d, 4, 1, variant == 4);
+            } else {
+                plan_addf(plan, DME_R, MW_DIAG, d, 4, 1,
+                          variant == 4, 1);
+                plan_addf(plan, DME_L, MW_DIAG, d, 4, 1,
+                          variant == 4, 1);
             }
-        return MW_OK;
+        }
+        return plan->status; /* R4: truncation never silent OK */
     }
     if (owner == 2) { plan_init(plan, MW_OWNER); return MW_OWNER; }
     if (!confirm_ok(confirm)) { plan_init(plan, MW_CONFIRM); return MW_CONFIRM; }
@@ -482,14 +526,13 @@ int mw_flap_actions(int mode, int variant, int owner, int park,
     if (variant == 0) {
         static const unsigned char probe[] = {0x2F, 0x60, 0xFD, 0x00};
         plan_init(plan, MW_PROBE);
-        for (i = 0; i < 2; i++) plan_add(plan, ecus[i], MW_DIAG, probe, 4);
+        flap_pair(plan, probe, 4, 0, 0);
         return MW_PROBE;
     }
     plan_init(plan, MW_OK);
-    for (i = 0; i < 2; i++)
-        plan_add(plan, ecus[i], MW_DIAG, force[variant][mode - 1],
-                 force_len[variant]);
-    return MW_OK;
+    flap_pair(plan, force[variant][mode - 1], force_len[variant],
+              0, variant == 4);
+    return plan->status; /* R4: truncation never silent OK */
 }
 int mw_flap_variant(int stage, int reply) {
     if (reply < 0 || reply > 3) return 0;
@@ -514,8 +557,8 @@ int mw_flap_variant(int stage, int reply) {
 int mw_flap_probe_actions(int next_step, int mode, int owner, int park,
                           int64_t speed_mkph, int64_t age_ms, int confirm,
                           int *stage_sent, mdeck_plan *plan) {
-    int ecus[2] = {DME_R, DME_L};
-    int i, variant;
+    int variant;
+    if (plan == NULL || stage_sent == NULL) return MW_INVALID;
     *stage_sent = -1;
     if ((mode != 1 && mode != 2) || owner < 0 || owner > 2) {
         plan_init(plan, MW_INVALID); return MW_INVALID;
@@ -530,8 +573,8 @@ int mw_flap_probe_actions(int next_step, int mode, int owner, int park,
         if (next_step == -1) { d[1] = 0x61; d[2] = 0x1E; }
         *stage_sent = next_step == -1 ? 1 : 5;
         plan_init(plan, MW_OK);
-        for (i = 0; i < 2; i++) plan_add(plan, ecus[i], MW_DIAG, d, 4);
-        return MW_OK;
+        flap_pair(plan, d, 4, 0, 0);
+        return plan->status; /* R4: truncation never silent OK */
     }
     variant = next_step == -2 ? 1 : next_step == -3 ? 2 :
               next_step == -4 ? 3 : next_step == -6 ? 4 : 0;
@@ -552,8 +595,9 @@ int mw_strobe_step(int mask, int pwm, int ticks, int park,
                    int64_t speed_mkph, int64_t age_ms, int confirm,
                    int session_mask, mdeck_plan *plan) {
     int bit;
+    if (plan == NULL) return MW_INVALID;
     if ((mask & ~0xFF) || (session_mask & ~0xFF) || pwm < 0 ||
-        pwm > 100 || ticks < 1 || ticks > 0xFFFF ||
+        pwm > 100 || ticks < 1 || ticks > 12000 /* R7 host renew bound */ ||
         (mask & (1 << 6))) {
         plan_init(plan, MW_INVALID); return MW_INVALID;
     }
@@ -572,72 +616,287 @@ int mw_strobe_step(int mask, int pwm, int ticks, int park,
     for (bit = 0; bit < 8; bit++) {
         if (!(mask & (1 << bit))) continue;
         if (bit < 4) {
-            unsigned char d[6] = {0x2F, 0x45, 0x01, 0x03,
-                                  (unsigned char)HELD_OUT[bit], 100};
-            plan_add(plan, BDC, MW_DIAG, d, 6);
+            /* pwm drives held outputs (Phase 13 D-M2): pwm=0
+             * is per-output hand-back, never held-on at 100;
+             * intermediates carry the unverified label. */
+            if (pwm == 0) {
+                unsigned char d[6] = {0x2F, 0x45, 0x01, 0x00,
+                                      (unsigned char)HELD_OUT[bit],
+                                      0x00};
+                plan_addf(plan, BDC, MW_DIAG, d, 6, 1, 0, 0);
+            } else {
+                unsigned char d[6] = {0x2F, 0x45, 0x01, 0x03,
+                                      (unsigned char)HELD_OUT[bit],
+                                      (unsigned char)pwm};
+                plan_addf(plan, BDC, MW_DIAG, d, 6, 0,
+                          pwm < 100, 0);
+            }
         } else if (bit < 6) {
+            /* Whole-side = ON elements only (car-proven map):
+             * low CH2/3/9 and none CH8/11/12 forced 0. */
+            static const int on_ch[7] = {1, 10, 5, 7, 6, 4, 0};
             unsigned char d[28];
             int i;
             d[0] = 0x31; d[1] = 0x01; d[2] = 0x30; d[3] = 0x00;
             for (i = 0; i < 12; i++) {
                 d[4 + 2 * i] = 0x32;
-                d[5 + 2 * i] = (unsigned char)pwm;
+                d[5 + 2 * i] = 0;
             }
-            plan_add(plan, bit == 4 ? FLM_L : FLM_R, MW_DIAG, d, 28);
+            if (pwm == 0) {
+                /* Dark step: routine stop hand-back, never an
+                 * all-zero frame (Phase 13 D-M2/D-L3). */
+                static const unsigned char stop[] =
+                    {0x31, 0x02, 0x30, 0x00};
+                plan_addf(plan, bit == 4 ? FLM_L : FLM_R,
+                          MW_DIAG, stop, 4, 1, 0, 0);
+            } else {
+                for (i = 0; on_ch[i]; i++)
+                    d[5 + 2 * (on_ch[i] - 1)] =
+                        (unsigned char)pwm;
+                plan_addf(plan, bit == 4 ? FLM_L : FLM_R,
+                          MW_DIAG, d, 28, 0, 0, 0);
+            }
         } else {
             unsigned char d[7] = {0x2E, 0xD5, 0x42, 0x00,
                                   (unsigned char)TIMED_FN[bit - 6],
                                   (unsigned char)(ticks >> 8),
                                   (unsigned char)(ticks & 0xFF)};
-            plan_add(plan, BDC, MW_DIAG, d, 7);
+            plan_addf(plan, BDC, MW_DIAG, d, 7, ticks == 1, 0, 0);
         }
     }
-    return MW_OK;
+    return plan->status; /* R4: truncation never silent OK */
 }
-static int strobe_stop_mask(int mask, mdeck_plan *plan) {
-    int bit;
+static const int TIMED_ALLOWLIST[14] = {
+    0x01, 0x03, 0x04, 0x05, 0x09, 0x0A, 0x0C, 0x0D,
+    0x0E, 0x0F, 0x12, 0x13, 0x14, 0x19
+};
+static int timed_allowlisted(int fn) {
+    int i;
+    for (i = 0; i < 14; i++) if (TIMED_ALLOWLIST[i] == fn) return 1;
+    return 0;
+}
+int mw_strobe_timed_action(int fn, int ticks, mdeck_plan *plan) {
+    unsigned char d[7];
+    if (plan == NULL) return MW_INVALID;
+    if (!timed_allowlisted(fn) || ticks < 1 || ticks > 12000 /* R7 host renew bound */ ||
+        (fn == 0x03 && ticks != 1) ||
+        (fn == 0x12 && ticks > 160) ||
+        ((fn == 0x0C || fn == 0x0D) && ticks != 1)) {
+        plan_init(plan, MW_INVALID); return MW_INVALID;
+    }
+    d[0] = 0x2E; d[1] = 0xD5; d[2] = 0x42; d[3] = 0x00;
+    d[4] = (unsigned char)fn;
+    d[5] = (unsigned char)(ticks >> 8);
+    d[6] = (unsigned char)(ticks & 0xFF);
     plan_init(plan, MW_OK);
-    for (bit = 6; bit < 8; bit++) {
-        if (mask & (1 << bit)) {
-            unsigned char d[7] = {0x2E, 0xD5, 0x42, 0x00,
-                                  (unsigned char)TIMED_FN[bit - 6],
-                                  0x00, 0x01};
-            plan_add(plan, BDC, MW_DIAG, d, 7);
-        }
+    plan_addf(plan, BDC, MW_DIAG, d, 7, ticks == 1,
+              fn == 0x19 && ticks != 1, 0);
+    return plan->status; /* R4: truncation never silent OK */
+}
+int mw_strobe_brake_actions(int ticks, mdeck_plan *plan) {
+    int fn;
+    if (plan == NULL) return MW_INVALID;
+    if (ticks < 1 || ticks > 12000 /* R7 host renew bound */) {
+        plan_init(plan, MW_INVALID); return MW_INVALID;
     }
-    for (bit = 3; bit >= 0; bit--) {
-        if (mask & (1 << bit)) {
-            unsigned char d[6] = {0x2F, 0x45, 0x01, 0x00,
-                                  (unsigned char)HELD_OUT[bit], 0x00};
-            plan_add(plan, BDC, MW_DIAG, d, 6);
-        }
+    plan_init(plan, MW_OK);
+    for (fn = 0x0C; fn <= 0x0D; fn++) {
+        unsigned char d[7] = {0x2E, 0xD5, 0x42, 0x00,
+                              (unsigned char)fn,
+                              (unsigned char)(ticks >> 8),
+                              (unsigned char)(ticks & 0xFF)};
+        plan_addf(plan, BDC, MW_DIAG, d, 7, ticks == 1, 0, 0);
     }
-    for (bit = 4; bit < 6; bit++) {
-        if (mask & (1 << bit)) {
-            static const unsigned char stop[] = {0x31, 0x02, 0x30, 0x00};
-            plan_add(plan, bit == 4 ? FLM_L : FLM_R, MW_DIAG, stop, 4);
-        }
+    return plan->status; /* R4: truncation never silent OK */
+}
+int mw_strobe_held_action(int output, int value, mdeck_plan *plan) {
+    unsigned char d[6];
+    int i, allowed = 0;
+    if (plan == NULL) return MW_INVALID;
+    for (i = 0; i < 4; i++) if (HELD_OUT[i] == output) allowed = 1;
+    if (output < 0 || output > 0xFF || value < 0 || value > 100 ||
+        output == 0x0D || output == 0x0E || output == 0xFE ||
+        (value > 0 && !allowed)) {
+        plan_init(plan, MW_INVALID); return MW_INVALID;
     }
+    d[0] = 0x2F; d[1] = 0x45; d[2] = 0x01; d[3] = 0x03;
+    d[4] = (unsigned char)output; d[5] = (unsigned char)value;
+    plan_init(plan, MW_OK);
+    plan_addf(plan, BDC, MW_DIAG, d, 6, value == 0,
+              value > 0 && value < 100, 0);
+    return plan->status; /* R4: truncation never silent OK */
+}
+
+/* FLM01 car-proven channel map (see header).  Element channel
+ * sets, 1-based CHn; low/none forced 0 in composed frames. */
+static const int FLM_EL_CH[7][4] = {
+    {1, 10, 0, 0}, {2, 3, 9, 0}, {5, 7, 0, 0}, {6, 0, 0, 0},
+    {4, 0, 0, 0}, {0, 0, 0, 0}, {8, 11, 12, 0}
+};
+static int flm_ecu_ok(int ecu) { return ecu == FLM_L || ecu == FLM_R; }
+static void flm_frame(unsigned char d[28], const int levels[12]) {
+    int i;
+    d[0] = 0x31; d[1] = 0x01; d[2] = 0x30; d[3] = 0x00;
+    for (i = 0; i < 12; i++) {
+        int ch = i + 1;
+        int v = levels[i];
+        if (ch == 2 || ch == 3 || ch == 9 || ch == 8 ||
+            ch == 11 || ch == 12) v = 0;  /* low/none forced 0 */
+        d[4 + 2 * i] = 0x32;
+        d[5 + 2 * i] = (unsigned char)v;
+    }
+}
+int mw_flm_element_plan(int ecu, int element, int pwm,
+                        mdeck_plan *plan) {
+    int levels[12] = {0}, i, any = 0;
+    unsigned char d[28];
+    if (plan == NULL) return MW_INVALID;
+    if (!flm_ecu_ok(ecu) || element < 0 || element > 6 ||
+        pwm <= 0 || pwm > 100 || element == 5 ||
+        element == 1 || element == 6) {
+        /* pwm=0: all-zero frame invalid, stop is the only
+         * off (Phase 13 D-L3). */
+        plan_init(plan, MW_INVALID); return MW_INVALID;
+    }
+    for (i = 0; i < 4 && FLM_EL_CH[element][i]; i++)
+        levels[FLM_EL_CH[element][i] - 1] = pwm;
+    flm_frame(d, levels);
+    for (i = 0; i < 12; i++) if (d[5 + 2 * i]) any = 1;
+    if (!any) { plan_init(plan, MW_INVALID); return MW_INVALID; }
+    plan_init(plan, MW_OK);
+    plan_addf(plan, ecu, MW_DIAG, d, 28, 0, 0, 0);
+    return plan->status;
+}
+int mw_flm_channel_plan(int ecu, int channel, int pwm,
+                        mdeck_plan *plan) {
+    int levels[12] = {0};
+    unsigned char d[28];
+    if (plan == NULL) return MW_INVALID;
+    if (!flm_ecu_ok(ecu) || channel < 1 || channel > 12 ||
+        pwm <= 0 || pwm > 100 ||
+        channel == 2 || channel == 3 ||
+        channel == 9 || channel == 8 ||
+        channel == 11 || channel == 12) {
+        /* pwm=0 invalid (D-L3); low/none refused on. */
+        plan_init(plan, MW_INVALID); return MW_INVALID;
+    }
+    levels[channel - 1] = pwm;
+    flm_frame(d, levels);
+    plan_init(plan, MW_OK);
+    plan_addf(plan, ecu, MW_DIAG, d, 28, 0, 0, 0);
+    return plan->status;
+}
+static int flm_idx(int ecu) {
+    return ecu == FLM_L ? 0 : ecu == FLM_R ? 1 : -1;
+}
+void mw_flm_pacer_init(mw_flm_pacer *p, int64_t min_toggle_ms,
+                       int64_t cooldown_ms) {
+    int i;
+    if (p == NULL) return;
+    p->min_toggle_ms = min_toggle_ms < 0 ? 250 : min_toggle_ms;
+    p->cooldown_ms = cooldown_ms < 0 ? 1000 : cooldown_ms;
+    for (i = 0; i < 2; i++) {
+        p->last_ms[i] = -1;
+        p->cooldown_until_ms[i] = 0;
+        p->timeouts[i] = 0;
+    }
+}
+int mw_flm_pace_check(mw_flm_pacer *p, int ecu, int64_t now_ms,
+                      int handback, int64_t *wait_ms) {
+    int idx;
+    int64_t wait = 0;
+    if (wait_ms != NULL) *wait_ms = 0;
+    if (handback) return 1;
+    idx = flm_idx(ecu);
+    if (p == NULL || idx < 0 || now_ms < 0) {
+        if (wait_ms != NULL)
+            *wait_ms = p != NULL ? p->min_toggle_ms : 250;
+        return 0;
+    }
+    if (now_ms < p->cooldown_until_ms[idx])
+        wait = p->cooldown_until_ms[idx] - now_ms;
+    if (p->last_ms[idx] >= 0) {
+        if (now_ms < p->last_ms[idx]) {
+            if (wait_ms != NULL) *wait_ms = p->min_toggle_ms;
+            return 0;
+        }
+        if (now_ms - p->last_ms[idx] < p->min_toggle_ms &&
+            p->min_toggle_ms - (now_ms - p->last_ms[idx]) > wait)
+            wait = p->min_toggle_ms - (now_ms - p->last_ms[idx]);
+    }
+    if (wait_ms != NULL) *wait_ms = wait;
+    return wait == 0;
+}
+void mw_flm_pace_record(mw_flm_pacer *p, int ecu, int64_t now_ms) {
+    int idx = flm_idx(ecu);
+    /* Monotonic: backwards record never reopens window (D-L2). */
+    if (p != NULL && idx >= 0 && now_ms >= 0 &&
+        now_ms > p->last_ms[idx])
+        p->last_ms[idx] = now_ms;
+}
+int64_t mw_flm_pace_timeout(mw_flm_pacer *p, int ecu,
+                            int64_t now_ms, mdeck_plan *plan) {
+    static const unsigned char stop[] = {0x31, 0x02, 0x30, 0x00};
+    int idx = flm_idx(ecu), mult;
+    if (p == NULL || idx < 0 || now_ms < 0 || plan == NULL)
+        return -1;
+    p->timeouts[idx]++;
+    mult = p->timeouts[idx] < 4 ? p->timeouts[idx] : 4;
+    /* Monotonic: earlier-stamped timeout must not move the
+     * cooldown or last-toggle backwards (Phase 13 D-L2). */
+    if (now_ms < p->last_ms[idx]) now_ms = p->last_ms[idx];
     {
-        static const unsigned char def[] = {0x10, 0x01};
-        if (mask & 0xCF) plan_add(plan, BDC, MW_DIAG, def, 2);
-        if (mask & 0x10) plan_add(plan, FLM_L, MW_DIAG, def, 2);
-        if (mask & 0x20) plan_add(plan, FLM_R, MW_DIAG, def, 2);
+        int64_t backoff = p->cooldown_ms > INT64_MAX / mult
+            ? INT64_MAX : p->cooldown_ms * mult;
+        int64_t until = now_ms > INT64_MAX - backoff
+            ? INT64_MAX : now_ms + backoff;
+        if (until > p->cooldown_until_ms[idx])
+            p->cooldown_until_ms[idx] = until;
     }
-    return MW_OK;
+    p->last_ms[idx] = now_ms;
+    plan_init(plan, MW_OK);
+    plan_addf(plan, ecu, MW_DIAG, stop, 4, 1, 0, 0);
+    return p->cooldown_until_ms[idx];
+}
+void mw_flm_pace_success(mw_flm_pacer *p, int ecu) {
+    int idx = flm_idx(ecu);
+    if (p != NULL && idx >= 0) p->timeouts[idx] = 0;
+}
+
+int mw_strobe_stop_all(mdeck_plan *plan) {
+    /* Canonical STOP: all 14 timed ends + held hand-backs + FLM
+     * stops + default sessions = 23, never gated (D-M6). */
+    int i;
+    static const unsigned char flm_stop[] = {0x31, 0x02, 0x30, 0x00};
+    static const unsigned char def[] = {0x10, 0x01};
+    if (plan == NULL) return MW_INVALID;
+    plan_init(plan, MW_OK);
+    for (i = 0; i < 14; i++) {
+        unsigned char d[7] = {0x2E, 0xD5, 0x42, 0x00,
+                              (unsigned char)TIMED_ALLOWLIST[i],
+                              0x00, 0x01};
+        plan_addf(plan, BDC, MW_DIAG, d, 7, 1, 0, 0);
+    }
+    for (i = 3; i >= 0; i--) {
+        unsigned char d[6] = {0x2F, 0x45, 0x01, 0x00,
+                              (unsigned char)HELD_OUT[i], 0x00};
+        plan_addf(plan, BDC, MW_DIAG, d, 6, 1, 0, 0);
+    }
+    plan_addf(plan, FLM_L, MW_DIAG, flm_stop, 4, 1, 0, 0);
+    plan_addf(plan, FLM_R, MW_DIAG, flm_stop, 4, 1, 0, 0);
+    plan_addf(plan, BDC, MW_DIAG, def, 2, 1, 0, 0);
+    plan_addf(plan, FLM_L, MW_DIAG, def, 2, 1, 0, 0);
+    plan_addf(plan, FLM_R, MW_DIAG, def, 2, 1, 0, 0);
+    return plan->status;
 }
 int mw_strobe_stop(int mask, mdeck_plan *plan) {
-    /* FIX2 D-M4: alias of stop-all; mask ignored so an incomplete
-     * caller mask can never strand a held output. */
-    (void)mask;
-    return strobe_stop_mask(0xFF, plan);
-}
-int mw_strobe_stop_all(mdeck_plan *plan) {
-    return strobe_stop_mask(0xFF, plan);
+    (void)mask;   /* mask ignored: incomplete mask strands nothing */
+    return mw_strobe_stop_all(plan);
 }
 int mw_strobe_sessions(int mask, int park, int64_t speed_mkph, int64_t age_ms,
                        int confirm, mdeck_plan *plan) {
     static const unsigned char ext[] = {0x10, 0x03};
+    if (plan == NULL) return MW_INVALID;
     if ((mask & ~0xFF) || (mask & (1 << 6))) {
         plan_init(plan, MW_INVALID); return MW_INVALID;
     }
@@ -649,20 +908,23 @@ int mw_strobe_sessions(int mask, int park, int64_t speed_mkph, int64_t age_ms,
     if (mask & 0xCF) plan_add(plan, BDC, MW_DIAG, ext, 2);
     if (mask & 0x10) plan_add(plan, FLM_L, MW_DIAG, ext, 2);
     if (mask & 0x20) plan_add(plan, FLM_R, MW_DIAG, ext, 2);
-    return MW_OK;
+    return plan->status; /* R4: truncation never silent OK */
 }
 
 int mw_accent_plan(int64_t rgb, int backup_verified, int probation_armed,
                    int park, int64_t speed_mkph, int64_t age_ms, int confirm,
                    mdeck_plan *plan) {
     static const unsigned char restart[] = {0x03};
-    int gated = confirm_ok(confirm) && gate3(park, speed_mkph, age_ms);
+    int gated;
+    if (plan == NULL) return MW_INVALID;
+    gated = confirm_ok(confirm) && gate3(park, speed_mkph, age_ms);
     if (rgb == 0) {
         static const unsigned char restore[] = {0x02, 0, 0, 0};
         plan_init(plan, MW_OK);
-        plan_add(plan, 0, MW_FILE_OP, restore, 4);
-        if (gated) plan_add(plan, 0, MW_RESTART, restart, 1);
-        return MW_OK;
+        plan_addf(plan, 0, MW_FILE_OP, restore, 4, 1, 0, 0);
+        if (gated)
+            plan_addf(plan, 0, MW_RESTART, restart, 1, 1, 0, 1);
+        return plan->status; /* R4: truncation never silent OK */
     }
     if (rgb < 0 || rgb > 0xFFFFFF) {
         plan_init(plan, MW_INVALID); return MW_INVALID;
@@ -680,30 +942,32 @@ int mw_accent_plan(int64_t rgb, int backup_verified, int probation_armed,
                               (unsigned char)rgb};
         plan_init(plan, MW_OK);
         plan_add(plan, 0, MW_FILE_OP, d, 4);
-        plan_add(plan, 0, MW_RESTART, restart, 1);
+        plan_addf(plan, 0, MW_RESTART, restart, 1, 0, 0, 1);
     }
-    return MW_OK;
+    return plan->status; /* R4: truncation never silent OK */
 }
 int mw_effect_plan(int effect, mdeck_plan *plan) {
     unsigned char d[1];
+    if (plan == NULL) return MW_INVALID;
     if (effect < 0 || effect > 3) {
         plan_init(plan, MW_INVALID); return MW_INVALID;
     }
     d[0] = (unsigned char)effect;
     plan_init(plan, MW_OK);
-    plan_add(plan, 0, MW_EFFECT, d, 1);
-    return MW_OK;
+    plan_addf(plan, 0, MW_EFFECT, d, 1, effect == 0, 0, 0);
+    return plan->status; /* R4: truncation never silent OK */
 }
 int mw_restart_plan(int park, int64_t speed_mkph, int64_t age_ms, int confirm,
                     mdeck_plan *plan) {
     static const unsigned char restart[] = {0x03};
+    if (plan == NULL) return MW_INVALID;
     if (!confirm_ok(confirm)) { plan_init(plan, MW_CONFIRM); return MW_CONFIRM; }
     if (!gate3(park, speed_mkph, age_ms)) {
         plan_init(plan, MW_GATE); return MW_GATE;
     }
     plan_init(plan, MW_OK);
     plan_add(plan, 0, MW_RESTART, restart, 1);
-    return MW_OK;
+    return plan->status; /* R4: truncation never silent OK */
 }
 
 int mw_cbs_owner(int item) {
@@ -713,7 +977,7 @@ int mw_cbs_owner(int item) {
 }
 int mw_cbs_parse_item(const unsigned char *raw, int len, int64_t out[8]) {
     int month, year;
-    if (raw == NULL || len != 12) return 0;
+    if (raw == NULL || out == NULL || len != 12) return 0;
     month = raw[7] & 0x0F; year = raw[8] & 0x3F;
     out[0] = raw[0];
     out[1] = (raw[1] << 8) | raw[2];
@@ -736,24 +1000,28 @@ static int cbs_offered(int item) {
 int mw_cbs_reset_plan(int item, int version, int park, int64_t speed_mkph,
                       int64_t age_ms, int confirm, int before_saved,
                       mdeck_plan *plan) {
-    unsigned char d[15] = {0x2E,0x10,0x01,0x01,0,0x64,0x1F,0x80,0x00,
-                           0x0F,0xFF,0,0,0xFF,0x00};
-    if (!cbs_offered(item) || (version != 5 && version != 6)) {
+    /* Legacy standalone plan REFUSED (D-H3): caller-asserted
+     * version/before_saved is not provenance; the evidence
+     * sequence (F150/all-module/poll/save) is canonical in
+     * workers.CbsSequence.  F90 owners are CBS 6; version 5 is
+     * unrepresentable here. */
+    if (plan == NULL) return MW_INVALID;
+    if (!cbs_offered(item) || version != 6) {
         plan_init(plan, MW_INVALID); return MW_INVALID;
     }
     if (!confirm_ok(confirm)) { plan_init(plan, MW_CONFIRM); return MW_CONFIRM; }
     if (!gate3(park, speed_mkph, age_ms) || before_saved != 1) {
         plan_init(plan, MW_GATE); return MW_GATE;
     }
-    d[4] = (unsigned char)item;
-    d[11] = version == 6 ? 0x0F : 0xFF;
-    d[12] = version == 6 ? 0x3F : 0xFF;
-    plan_init(plan, MW_OK);
-    plan_add(plan, mw_cbs_owner(item), MW_DIAG, d, 15);
-    return MW_OK;
+    plan_init(plan, MW_UNRESOLVED);
+    return MW_UNRESOLVED;
 }
 int mw_cbs_reset_took(const int64_t before[8], const int64_t after[8]) {
-    if (before[5] < 0 || before[5] > 100 || after[5] < 0 ||
+    if (before == NULL || after == NULL ||
+        before[0] < 0 || before[0] > 0xFF ||
+        after[0] < 0 || after[0] > 0xFF ||
+        !cbs_offered((int)before[0]) ||
+        !cbs_offered((int)after[0]) || before[5] < 0 || before[5] > 100 || after[5] < 0 ||
         after[5] > 100 || before[4] < 0 || before[4] > 31 ||
         after[4] < 0 || after[4] > 31 || before[1] < 0 ||
         before[1] > 0xFFFF || after[1] < 0 || after[1] > 0xFFFF)
@@ -762,42 +1030,96 @@ int mw_cbs_reset_took(const int64_t before[8], const int64_t after[8]) {
     return (after[5] == 0x64 || after[4] > before[4] ||
             after[1] > before[1]) ? 1 : 0;
 }
+int mw_cbs_family_version(int ecu, const unsigned char *reply, int len,
+                          int *index_out) {
+    /* F90 families only (KOMB_G11/DME8FF_R/DSC_G11, all CBS 6):
+     * any other index/ECU pairing fails closed.  Full upstream
+     * table is in workers.py CBS_FAMILIES. */
+    static const struct { int index; int ecu; } f90[] = {
+        {0x0F2270, KOMBI}, {0x0F2280, KOMBI}, {0x0F2360, KOMBI},
+        {0x0F24C0, KOMBI}, {0x0F2540, KOMBI},
+        {0x0F2422, DME_R}, {0x0F2424, DME_R}, {0x0F2426, DME_R},
+        {0x0F2429, DME_R}, {0x0F26B4, DME_R}, {0x0F2428, DME_R},
+        {0x0F242A, DME_R}, {0x0F242C, DME_R}, {0x0F242E, DME_R},
+        {0x0F25A0, DME_R}, {0x0F25A2, DME_R}, {0x0F26E0, DME_R},
+        {0x0F2100, DSC}
+    };
+    int index;
+    size_t i;
+    if (index_out != NULL) *index_out = 0;
+    if (reply == NULL || len != 6 || reply[0] != 0x62 ||
+        reply[1] != 0xF1 || reply[2] != 0x50) return -1;
+    index = (reply[3] << 16) | (reply[4] << 8) | reply[5];
+    for (i = 0; i < sizeof f90 / sizeof f90[0]; i++) {
+        if (f90[i].index == index && f90[i].ecu == ecu) {
+            if (index_out != NULL) *index_out = index;
+            return 6;
+        }
+    }
+    return -1;
+}
 int mw_cbs_refusal_plan(int item, int cluster_version, mdeck_plan *plan) {
     /* Phase 11: upstream reads 22 10 02 at the cluster 0x60, CBS 6
      * clusters only (mservice_worker.c do_cbs_reset) -- never at
      * the item owner. Unknown/5 version offers no read. */
     static const unsigned char req[] = {0x22, 0x10, 0x02};
+    if (plan == NULL) return MW_INVALID;
     if (!cbs_offered(item)) { plan_init(plan, MW_INVALID); return MW_INVALID; }
     if (cluster_version != 6) { plan_init(plan, MW_GATE); return MW_GATE; }
     plan_init(plan, MW_OK);
     plan_add(plan, KOMBI, MW_DIAG, req, 3);
-    return MW_OK;
+    return plan->status; /* R4: truncation never silent OK */
 }
 int mw_cbs_before_plan(int item, mdeck_plan *plan) {
     static const unsigned char req[] = {0x22, 0x10, 0x01};
+    if (plan == NULL) return MW_INVALID;
     if (!cbs_offered(item)) { plan_init(plan, MW_INVALID); return MW_INVALID; }
     plan_init(plan, MW_OK);
     plan_add(plan, mw_cbs_owner(item), MW_DIAG, req, 3);
-    return MW_OK;
+    return plan->status; /* R4: truncation never silent OK */
 }
-static int history_record_valid(const unsigned char *r, int len) {
-    /* CalgonDD sh_request.h/.c: 19-byte head + 8/item, 1-13
-     * items (27..123), count byte r[18] agrees, head/item fields
-     * in upstream ranges. */
-    int count, i, year;
+static int days_in_month(int year, int month) {
+    static const int days[12] = {31,28,31,30,31,30,31,31,30,31,30,31};
+    if (month == 2 &&
+        (year % 4 == 0 && (year % 100 != 0 || year % 400 == 0)))
+        return 29;
+    return days[month - 1];
+}
+int mw_history_record_valid(const unsigned char *r, int len,
+                            int new_entry) {
+    int count, i, year, seen_nul = 0;
+    int codes[13];
     if (r == NULL || len < 27 || len > 123 || (len - 19) % 8)
         return 0;
     count = (len - 19) / 8;
     if (r[18] != count) return 0;
     year = (r[2] << 8) | r[3];
-    if (r[0] < 1 || r[0] > 31 || r[1] < 1 || r[1] > 12 ||
-        year < 2000 || r[9] > 1 || r[17] < 1 || r[17] > 3)
+    if (r[1] < 1 || r[1] > 12 || year < 2000 ||
+        (new_entry && year > 2100) ||
+        r[0] < 1 || r[0] > days_in_month(year, r[1]) ||
+        r[9] > 1 || r[17] < 1 || r[17] > 3)
         return 0;
-    for (i = 10; i < 17; i++)
-        if (r[i] && (r[i] < 0x20 || r[i] > 0x7E)) return 0;
+    {
+        int dealer_nonempty = 0;
+        for (i = 10; i < 17; i++) {
+            if (r[i] == 0) seen_nul = 1;
+            else if (seen_nul) return 0;  /* bytes after NUL */
+            else if (r[i] < 0x20 || r[i] > 0x7E) return 0;
+            else if (r[i] != 0x20) dealer_nonempty = 1;
+        }
+        if (new_entry && !dealer_nonempty) return 0; /* R6 */
+    }
     for (i = 0; i < count; i++) {
         const unsigned char *item = r + 19 + i * 8;
+        int j;
         if (item[0] == 0 || item[1] < 1 || item[1] > 3) return 0;
+        codes[i] = item[0];
+        if (new_entry) {
+            if (item[0] != 1 && item[0] != 4 && item[0] != 11 &&
+                item[0] != 16) return 0;
+            for (j = 0; j < i; j++)
+                if (codes[j] == item[0]) return 0;
+        }
     }
     return 1;
 }
@@ -805,10 +1127,12 @@ int mw_history_plan(int op, const unsigned char *record, int record_len,
                     int park, int64_t speed_mkph, int64_t age_ms, int confirm,
                     int backup_saved, const unsigned char *preview,
                     int preview_len, mdeck_plan *plan) {
-    /* Add/erase at HU 0x63 (SH_ECU), never KOMBI. Erase carries
-     * no record (record_len must be 0, never negative). */
+    /* Legacy standalone erase/add REFUSED (D-H1): upstream never
+     * sends a lone erase/add; HistoryChange sequence (copy/
+     * marker/lease/rewrite/file-verify) is canonical. */
+    if (plan == NULL) return MW_INVALID;
     if ((op != 0 && op != 1) || record_len < 0 ||
-        (op == 0 && !history_record_valid(record, record_len)) ||
+        (op == 0 && !mw_history_record_valid(record, record_len, 1)) ||
         (op == 1 && record_len != 0)) {
         plan_init(plan, MW_INVALID); return MW_INVALID;
     }
@@ -820,17 +1144,8 @@ int mw_history_plan(int op, const unsigned char *record, int record_len,
                     memcmp(preview, record, (size_t)record_len) != 0)) {
         plan_init(plan, MW_INVALID); return MW_INVALID;
     }
-    plan_init(plan, MW_OK);
-    if (op == 1) {
-        static const unsigned char erase[] = {0x31, 0x01, 0xA0, 0x80};
-        plan_add(plan, HU, MW_DIAG, erase, 4);
-    } else {
-        unsigned char d[127];
-        d[0] = 0x31; d[1] = 0x01; d[2] = 0xA0; d[3] = 0x81;
-        memcpy(d + 4, record, (size_t)record_len);
-        plan_add(plan, HU, MW_DIAG, d, 4 + record_len);
-    }
-    return MW_OK;
+    plan_init(plan, MW_UNRESOLVED);
+    return MW_UNRESOLVED;
 }
 
 int mw_savediag_plan(int64_t free_bytes, int64_t existing,
@@ -838,23 +1153,26 @@ int mw_savediag_plan(int64_t free_bytes, int64_t existing,
     const int64_t cap = 3072LL * 1024LL, floor_b = 102400LL * 1024LL;
     int64_t budget = cap - 1024, used = 0;
     int stopped = 0, i;
+    if (out == NULL) return MW_INVALID;
     out[0] = out[1] = out[2] = out[3] = 0;
-    if (free_bytes < 0 || existing < 0 || n_sizes < 0 ||
+    if (free_bytes < 0 || existing < 0 || existing > 64 ||
+        n_sizes < 0 ||
         (n_sizes > 0 && section_sizes == NULL)) return MW_INVALID;
     for (i = 0; i < n_sizes; i++)
         if (section_sizes[i] < 0) return MW_INVALID;
     if (free_bytes < floor_b) return MW_GATE;
     for (i = 0; i < n_sizes; i++) {
-        if (used + section_sizes[i] > budget) { stopped = 1; break; }
+        if (section_sizes[i] > budget - used) { stopped = 1; break; }
         used += section_sizes[i];
     }
-    out[0] = existing + 1 - 5 > 0 ? existing + 1 - 5 : 0;
+    out[0] = existing - 4 > 0 ? existing - 4 : 0;
     out[1] = budget; out[2] = used; out[3] = stopped;
     return MW_OK;
 }
 uint32_t mw_fnv1a(const unsigned char *data, size_t len) {
     uint32_t h = 2166136261u;
     size_t i;
+    if (data == NULL) return len == 0 ? h : 0;
     for (i = 0; i < len; i++) {
         h ^= data[i];
         h = h * 16777619u;
@@ -864,6 +1182,7 @@ uint32_t mw_fnv1a(const unsigned char *data, size_t len) {
 
 void mw_sport_channel(int64_t did, int64_t raw, int64_t out[2]) {
     int64_t v;
+    if (out == NULL) return;
     if (did == 0x4205) {
         v = mw_decode_4205_milli_kpa(raw);
         out[0] = v != MW_UNKNOWN ? 1 : 0;
@@ -877,19 +1196,25 @@ void mw_sport_channel(int64_t did, int64_t raw, int64_t out[2]) {
     }
 }
 
-void mw_xdrive_init(mw_xdrive *x) { x->state = 0; x->target = 1; x->tries = 0; x->polls = 0; }
+void mw_xdrive_init(mw_xdrive *x) {
+    if (x == NULL) return;
+    x->state = 0; x->target = 1; x->tries = 0; x->polls = 0;
+}
 int mw_xdrive_status_plan(mdeck_plan *plan) {
     static const unsigned char cap[] = {0x22, 0xDB, 0xE1};
     static const unsigned char split[] = {0x22, 0xA1, 0x55};
+    if (plan == NULL) return MW_INVALID;
     plan_init(plan, MW_OK);
     plan_add(plan, DSC, MW_DIAG, cap, 3);
-    plan_add(plan, DSC, MW_DIAG, split, 3);
-    return MW_OK;
+    plan_addf(plan, DSC, MW_DIAG, split, 3, 0, 1, 0); /* A155 UNVERIFIED */
+    return plan->status; /* R4: truncation never silent OK */
 }
 int mw_xdrive_start(mw_xdrive *x, int target, int capability, int park,
                     int64_t speed_mkph, int64_t age_ms, int confirm,
                     mdeck_plan *plan, int64_t *delay_ms) {
     unsigned char d[4] = {0x2E, 0xDB, 0xE1, 0};
+    if (x == NULL || plan == NULL || delay_ms == NULL)
+        return MW_INVALID;
     *delay_ms = 0;
     if ((target != 0 && target != 1) ||
         (capability != 0 && capability != 1 && capability != -1)) {
@@ -902,26 +1227,28 @@ int mw_xdrive_start(mw_xdrive *x, int target, int capability, int park,
     if (capability == -1) {
         plan_init(plan, MW_UNRESOLVED); return MW_UNRESOLVED;
     }
+    if (!confirm_ok(confirm)) { plan_init(plan, MW_CONFIRM); return MW_CONFIRM; }
+    if (!gate3(park, speed_mkph, age_ms)) {
+        plan_init(plan, MW_GATE); return MW_GATE;
+    }
     if (capability == target) {
         static const unsigned char cap[] = {0x22, 0xDB, 0xE1};
         x->target = target; x->polls = 0; x->state = 3;
         plan_init(plan, MW_OK);
         plan_add(plan, DSC, MW_DIAG, cap, 3);
-        return MW_OK;
-    }
-    if (!confirm_ok(confirm)) { plan_init(plan, MW_CONFIRM); return MW_CONFIRM; }
-    if (!gate3(park, speed_mkph, age_ms)) {
-        plan_init(plan, MW_GATE); return MW_GATE;
+        return plan->status; /* R4: truncation never silent OK */
     }
     x->target = target; x->tries = 1; x->polls = 0; x->state = 2;
     d[3] = (unsigned char)target;
     plan_init(plan, MW_OK);
-    plan_add(plan, DSC, MW_DIAG, d, 4);
-    return MW_OK;
+    plan_addf(plan, DSC, MW_DIAG, d, 4, 0, 1, 0);
+    return plan->status; /* R4: truncation never silent OK */
 }
 int mw_xdrive_reply(mw_xdrive *x, int code, int readback,
                     mdeck_plan *plan, int64_t *delay_ms) {
     static const unsigned char cap[] = {0x22, 0xDB, 0xE1};
+    if (x == NULL || plan == NULL || delay_ms == NULL)
+        return MW_INVALID;
     *delay_ms = 0;
     if (x->state == 2) {
         if (code == 1 && x->tries < 6) {
@@ -929,22 +1256,22 @@ int mw_xdrive_reply(mw_xdrive *x, int code, int readback,
                                   (unsigned char)x->target};
             x->tries++;
             plan_init(plan, MW_OK);
-            plan_add(plan, DSC, MW_DIAG, d, 4);
+            plan_addf(plan, DSC, MW_DIAG, d, 4, 0, 1, 0);
             *delay_ms = 500;
-            return MW_OK;
+            return plan->status; /* R4: truncation never silent OK */
         }
         if (code == 2) {
-            x->state = 4; plan_init(plan, MW_OK); return MW_OK;
+            x->state = 4; plan_init(plan, MW_OK); return plan->status; /* R4: truncation never silent OK */
         }
         x->state = 3;
         plan_init(plan, MW_OK);
         plan_add(plan, DSC, MW_DIAG, cap, 3);
         *delay_ms = 250;
-        return MW_OK;
+        return plan->status; /* R4: truncation never silent OK */
     }
     if (x->state == 3) {
         if (readback == x->target) {
-            x->state = 4; plan_init(plan, MW_OK); return MW_OK;
+            x->state = 4; plan_init(plan, MW_OK); return plan->status; /* R4: truncation never silent OK */
         }
         if (readback == -1 || (readback != 0 && readback != 1)) {
             /* Mirror Python MAX_POLLS=8 (Phase 11 H2): the 8th
@@ -958,7 +1285,7 @@ int mw_xdrive_reply(mw_xdrive *x, int code, int readback,
             plan_init(plan, MW_OK);
             plan_add(plan, DSC, MW_DIAG, cap, 3);
             *delay_ms = 250;
-            return MW_OK;
+            return plan->status; /* R4: truncation never silent OK */
         }
         x->state = 4;
         plan_init(plan, MW_UNRESOLVED);
@@ -967,19 +1294,22 @@ int mw_xdrive_reply(mw_xdrive *x, int code, int readback,
     plan_init(plan, MW_INVALID);
     return MW_INVALID;
 }
-int mw_xdrive_restore_plan(mdeck_plan *plan) {
+int mw_xdrive_restore_plan(mw_xdrive *x, mdeck_plan *plan) {
+    /* Stateful hand-back: supersedes pending write/read-back,
+     * judged against AWD; read-back via mw_xdrive_reply. */
     static const unsigned char awd[] = {0x2E, 0xDB, 0xE1, 0x01};
-    static const unsigned char cap[] = {0x22, 0xDB, 0xE1};
+    if (x == NULL || plan == NULL) return MW_INVALID;
+    x->target = 1; x->tries = 1; x->polls = 0; x->state = 2;
     plan_init(plan, MW_OK);
-    plan_add(plan, DSC, MW_DIAG, awd, 4);
-    plan_add(plan, DSC, MW_DIAG, cap, 3);
-    return MW_OK;
+    plan_addf(plan, DSC, MW_DIAG, awd, 4, 1, 1, 0);
+    return plan->status; /* R4: truncation never silent OK */
 }
 
 int mw_tune_plan(int vendor, int installed_vendor, int change, int value,
                  int flap_owner, int park, int64_t speed_mkph, int64_t age_ms,
                  int confirm, mdeck_plan *plan) {
     static const unsigned char readback[] = {0x00, 0x00};
+    if (plan == NULL) return MW_INVALID;
     if (vendor < 0 || vendor > 3 || installed_vendor < 0 ||
         installed_vendor > 3 || change < 0 || change > 2 ||
         value < 0 || value > 255 || flap_owner < 0 ||
@@ -992,7 +1322,7 @@ int mw_tune_plan(int vendor, int installed_vendor, int change, int value,
     if (change == 0) {
         plan_init(plan, MW_OK);
         plan_add(plan, 0, MW_PLACEHOLDER, readback, 2);
-        return MW_OK;
+        return plan->status; /* R4: truncation never silent OK */
     }
     if (change == 2 && flap_owner == 1) {
         plan_init(plan, MW_OWNER); return MW_OWNER;
@@ -1005,8 +1335,8 @@ int mw_tune_plan(int vendor, int installed_vendor, int change, int value,
         unsigned char d[2] = {(unsigned char)change,
                               (unsigned char)value};
         plan_init(plan, MW_OK);
-        plan_add(plan, 0, MW_PLACEHOLDER, d, 2);
-        plan_add(plan, 0, MW_PLACEHOLDER, readback, 2);
+        plan_addf(plan, 0, MW_PLACEHOLDER, d, 2, 0, 1, 0);
+        plan_addf(plan, 0, MW_PLACEHOLDER, readback, 2, 0, 1, 1);
     }
-    return MW_OK;
+    return plan->status; /* R4: truncation never silent OK */
 }

@@ -515,7 +515,7 @@ Elements (tap = Press):
 Refresh/tick: Static; check progress on tick if ever enabled. Nothing installs while driving, ever.
 
 States:
-- loading: bundle version read on entry (packaging version, current bundle 7.0.0-rc1; never an invented 1.0/Stable)
+- loading: bundle version read on entry (packaging version, current bundle 9.3.10-rc1; never an invented 1.0/Stable)
 - stale: no check in v1: last check renders never; a future check must carry its age, never shown as current when old
 - error: check fail -> rollback kept, current version named
 - busy: check running -> Check now inert, Back allowed
@@ -627,7 +627,7 @@ States:
 - stale: old verify result labelled with time
 - error: verify fail -> error state (17 error layout), restore offered
 - busy: verifying: Done inert
-- gate: restore is confirm-first via 19
+- gate: restore is manual SSH via 19, no confirm screen
 
 ### 19-installer-rollback — Installer: put it back?
 
@@ -641,14 +641,14 @@ Elements (tap = Press):
 - **Keep MDeck**: close, no restore (default focus)
 - **Restore backup**: manual SSH restore, no confirm screen
 
-Refresh/tick: Confirm-first: this screen changes nothing. Destructive path is never default focus.
+Refresh/tick: Static: this screen changes nothing; restore itself is manual SSH with no confirm screen. Destructive path is never default focus.
 
 States:
 - loading: backup contents read before Restore enables
 - stale: backup age shown; old backup still restorable, labelled
 - error: restore fail -> journal recovery state named, backup kept
 - busy: restoring progress (17 layout), Cancel safely rules
-- gate: explicit confirm naming what returns; park/head-unit-on shown
+- gate: manual SSH restore, no confirm screen; park/head-unit-on shown
 
 ### 20-installer-gate — Installer: fail-closed train gate
 
@@ -897,13 +897,13 @@ and forbids unqualified blue-fill claims. Installer step rail:
 previous steps are panel2, never green -- example screens have not
 verified anything (R-CD-2; 18 Verify is now the active step).
 Bundle truth at runtime then: slim 120 entries / full 215 entries,
-default 67.0 MB / 106 files (superseded by fix2 note below).
+default 66.9 MB / 106 files (superseded by fix2 note below).
 Detail: docs/phase12-team2-ui.md. Before copies: rounds/p12-before/.
 
 ## Phase 12 fix2 note (audit C C12-02..06 + lows + NBT-AAD)
 
-Bundle truth 9.3.5-rc1: slim 8,917,300 B (8.9 MB, 120 entries),
-full 18,728,569 B (18.7 MB, 215 entries), default 67.0 MB / 106
+Bundle truth 9.3.10-rc1: slim 8,862,743 B (8.9 MB, 120 entries),
+full 18,638,237 B (18.6 MB, 215 entries), default 66.9 MB / 106
 files. Installer rails + 13 carry the exact version; gallery and
 current design docs carry exact bytes; checker fails on a bump
 until relabelled wherever design states it.
@@ -941,3 +941,49 @@ bans AA-managed wording and requires the foreign phrases in
 gallery/specs/design/binding docs.
 Detail: docs/phase12-fix2-ui.md. Before copies:
 rounds/p12fix2-before/.
+
+## Phase 13 note (touch-zone mitigation, perf, hero guard)
+
+Bundle truth 9.3.10-rc1: slim 8,862,743 B (120 entries), full
+18,638,237 B (215 entries), default 66.9 MB / 106 files.
+Touch beyond proven key row x316..1124 UNVERIFIED (49/92 HU
+targets outside it; design zone x180..1140 inferred). Floor-size
+targets 45 -> 36: 05 rows 84 tall, 09 buttons 264x88, 12 rows
+84 tall; remaining 36 are 03 grid cells at their limit. Hit slop
++5px/side clamped to zone/content band (layout.hit_targets,
+checker hit_issues); touch/controller parity checker-enforced
+(parity_issues, no touch-only/controller-only element); first-
+install capture protocol + decision rules in phase13-ui.md; the
+controller is the fallback until capture proves touch. Checker
+and render performance work (pixel-access sampling, image/font/
+canvas caches, render_day --only) with pixel-identical renders
+where geometry did not change. Hero 2021 LCI lineart (the maintainer car
+pre-LCI, likeness UNVERIFIED) design-only, never in bundles,
+never in the public export; checker censuses bundle entry names.
+NBT-AAD foreign via NBTApps, detection-only, never
+installed/updated/removed/renumbered by MDeck, no second AA
+path, no HUD/cluster sender. Before copies: rounds/p13-before/.
+
+## Phase 13 fix note (audit C: stale state renders, Restore fill, footer legend)
+
+Bundle truth 9.3.10-rc1: slim 8,862,743 B (120 entries), full
+18,638,237 B (215 entries), default 66.9 MB / 106 files.
+Installer state/day declared words carry the bundle rail line;
+any superseded bundle-version token in declared words, current
+design docs or render/gen sources fails generically against the
+runtime truth (no hand list), and night installer base+state
+bundle rails are pixel-compared with a reference render of the
+truth (OCR-free), so a render not refreshed after a relabel
+fails. Restore backup is never blue-filled on any screen or
+state render and never default focus; primary-fill sampling
+covers rendered state variants. Footer input hints are a plain
+DISPLAY ONLY legend (bold key, muted value, dot-separated), not
+button-styled chips and not tap targets. Touch beyond proven
+key row x316..1124 remains UNVERIFIED (49/92 outside it; design
+zone x180..1140 inferred); controller is the fallback; capture
+protocol in phase13-ui.md. Hero 2021 LCI lineart (the maintainer car
+pre-LCI, likeness UNVERIFIED) design-only, never in bundles,
+never in the public export. NBT-AAD foreign via NBTApps,
+detection-only, never installed/updated/removed/renumbered by
+MDeck, no second AA path, no HUD/cluster sender. Detail:
+phase13-fix-ui.md. Before copies: rounds/p13fix-before/.

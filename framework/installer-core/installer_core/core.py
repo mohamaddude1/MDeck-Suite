@@ -241,8 +241,8 @@ def _plan_data(plan):
         status = ("add" if app.name in add_names else
                   "keep" if app.name in keep_names else
                   "conditional" if app.name == "MDeckTune" else
-                  # Phase 9: 273 Updates is a staged write feature,
-                  # not reserved; only 274 launcher is reserved.
+                  # Phase 12: 273 Updates is ABSENT/reserved in
+                  # canonical bundles; 274 launcher also reserved.
                   "optional-not-selected")
         table.append({"connector": app.connector, "name": app.name,
                       "display_name": DISPLAY_NAMES[app.name],
@@ -255,7 +255,8 @@ def _plan_data(plan):
             "default_selection": list(installer.DEFAULT_SELECTION),
             "not_in_default": [t for t in table
                                if t["status"] not in ("add", "keep")],
-            "reserved": [{"connector": 274, "name": "launcher"}],
+            "reserved": [{"connector": 273, "name": "updates-absent"},
+                         {"connector": 274, "name": "launcher"}],
             "dry_run": True, "nothing_changed": True,
             "framework": installer.ACCEPTED_TRAINS[plan.train],
             "add": [{"name": n, "connector": c,
@@ -707,7 +708,7 @@ class InstallerCore:
                        "ok": False,
                        "detail": "no QNX plugin/worker built (no SDP); "
                                  "staging is placeholder rehearsal, "
-                                 "payload classes A=0 B=13 C=1 E=1"})
+                                 "payload classes A=0 B=12 C=1 E=2 (273 ABSENT)"})
         ok = all(c["ok"] for c in checks[:4])
         data = _gate_data(train, sel, tune_vendor_confirmed)
         data["checks"] = checks
@@ -876,8 +877,8 @@ def _rows_for(screen, result):
                  else "",
                  "Not installed"),
             _row("reserved-not-installed", "Reserved, not installed",
-                 "274 launcher only \u00b7 OwlDrive / "
-                 "NBT-AAD untouched", "Reserved", "accent")]
+                 "273 Updates ABSENT + 274 launcher \u00b7 "
+                 "NBT-AAD foreign via NBTApps, detection-only", "Reserved", "accent")]
     if screen == "16-installer-backup":
         total = d.get("total_bytes")
         return [

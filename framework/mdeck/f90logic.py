@@ -34,10 +34,14 @@ Rules encoded (docs/f90-profile.md, docs/v1-manifest.md ss5):
   MSTROBE_GATES 0; MDeck compiles it in, no track bypass). Extended
   session per module, per-output hand-back (bulk FE refused on
   BDC_G11), STOP always hands back and is never gated, timeout auto
-  hand-back, FLM01 whole-side routine vs BDC virtual outputs (front
+  hand-back, FLM01 routine vs BDC virtual outputs (front
   indicators are NOT BDC held 0x0D/0x0E, NOT timed fn 0x06/0x07,
   FLM02 DID D6DC never sent), refuse while moving/unknown, never
   auto-resume after step-aside.
+  FLM01 channel map car-proven 2026-12-14 (map only): DRL CH1+10,
+  low CH2+3+9 (never on), high CH5+7, cornering CH6, side CH4,
+  nothing CH8+11+12, NO indicator channel (mirror route); FLM
+  toggles paced 250 ms/side, timeout cooldown + stop hand-back.
 """
 import math
 from dataclasses import dataclass, field
@@ -90,6 +94,12 @@ class Action:
     unverified: bool = False
     condition: str = ""
     confirm_target: str = ""
+
+    @property
+    def data(self):
+        """Canonical-shape alias for payload (R3): one runner
+        contract for workers.Action and this adapter Action."""
+        return self.payload
 
     @property
     def sendable(self):
@@ -440,16 +450,25 @@ class ScanPlan:
                 "diagnostics busy: gateway lease 127.0.0.1:42861 held "
                 "by another app; try again (no queueing)")
             return False, self.refusal
+        if nbt_aad_active:
+            # One v1 coexistence rule (Phase 13 D-L1), same as
+            # SharedCollector: NBT-AAD actively using the gateway
+            # = diagnostics busy, no contention, no queueing.
+            # (NBT-AAD merely present/inactive does not block;
+            # detection-only either way, never managed.)
+            self.state, self.refusal = "refused", (
+                "diagnostics busy: NBT-AAD active (foreign, "
+                "detection-only, never managed by MDeck); not "
+                "contending, try again (no queueing, HSFZ-only, "
+                "no second Android Auto path, no HUD/cluster "
+                "sender)")
+            self.nbt_aad_active = True
+            return False, self.refusal
         self.state = "running"
         self.lease_held = True
-        self.nbt_aad_active = bool(nbt_aad_active)  # HSFZ coexists
+        self.nbt_aad_active = False
         self.generation += 1
-        return True, ("running over HSFZ"
-                      + ("; NBT-AAD detected/active (foreign, "
-                         "detection-only): HSFZ-only diagnostics, "
-                         "no second Android Auto path, no "
-                         "HUD/cluster sender"
-                         if nbt_aad_active else ""))
+        return True, "running over HSFZ"
 
     def accept_reply(self, expected_addr, reply_addr, generation=None):
         """Late-reply guard: a reply is attributable only to the ECU
@@ -698,9 +717,18 @@ class ClearFlow:
     def record_snapshot(self, address, dtcs, t):
         """Fresh read in this session, before any clear is discussed.
         The snapshot is the evidence record (screenshot/record first)."""
-        if self.state == "awaiting-reread":
-            raise ValueError("clear sent and re-read outstanding; "
-                             "snapshot would erase the evidence")
+        if self.state in ("awaiting-reread", "sequence-incomplete",
+                          "reread-unknown"):
+            # Phase 13 D-M3: a snapshot for ANY ECU (incl. the
+            # other bank) must not abandon an outstanding clear
+            # sequence / pending step / session restore.
+            # Recovery is the step replies or
+            # resolve_unresolved_reply, never a fresh snapshot.
+            raise ValueError(
+                f"clear sequence outstanding ({self.state} on "
+                f"0x{self._addr:02X}); snapshot would abandon "
+                "the in-flight sequence evidence/restore -- "
+                "feed step replies or resolve_unresolved_reply")
         details = fault_details(address, dtcs)
         self._addr, self._snapshot = address, (t, tuple(details))
         self._snapshot_reply_parsed = False
@@ -716,9 +744,18 @@ class ClearFlow:
         """Snapshot from the actual 59 02 reply bytes, bound to
         this ECU and mask echo.  Only this provenance can arm a
         clear send."""
-        if self.state == "awaiting-reread":
-            raise ValueError("clear sent and re-read outstanding; "
-                             "snapshot would erase the evidence")
+        if self.state in ("awaiting-reread", "sequence-incomplete",
+                          "reread-unknown"):
+            # Phase 13 D-M3: a snapshot for ANY ECU (incl. the
+            # other bank) must not abandon an outstanding clear
+            # sequence / pending step / session restore.
+            # Recovery is the step replies or
+            # resolve_unresolved_reply, never a fresh snapshot.
+            raise ValueError(
+                f"clear sequence outstanding ({self.state} on "
+                f"0x{self._addr:02X}); snapshot would abandon "
+                "the in-flight sequence evidence/restore -- "
+                "feed step replies or resolve_unresolved_reply")
         dtcs = parse_dtc_reply(address, reply, mask)
         if dtcs is None:
             raise ValueError("malformed/wrong-mask/duplicate DTC "
@@ -906,7 +943,10 @@ class ClearFlow:
         self.state = "awaiting-reread"
         self.pending_actions = [
             Action("clear-sequence", a.ecu, a.data,
-                   f"canonical step, delay {delay} ms") for a in acts]
+                   f"canonical step, delay {delay} ms",
+                   handback=a.handback, unverified=a.unverified,
+                   confirm_target=a.confirm_target)
+            for a in acts]
         if reply is None:
             self._log(t, "clear-ambiguous", address,
                       "no reply: possibly delivered, never retransmit")
@@ -972,7 +1012,8 @@ class ClearFlow:
                 _st, _state, acts, delay = self._seq.reply(4)
                 self.pending_actions = [
                     Action("clear-sequence", a.ecu, a.data,
-                           f"re-read again, delay {delay} ms")
+                           f"re-read again, delay {delay} ms",
+                           handback=True)
                     for a in acts]
             self._log(t, "reread-failed", address,
                       "clear outcome unknown; do not claim cleared; "
@@ -998,7 +1039,8 @@ class ClearFlow:
         _st, _state, acts, _d = self._seq.reply(code)
         self.pending_actions = [
             Action("clear-session-restore", a.ecu, a.data,
-                   "restore default session (hand-back)")
+                   "restore default session (hand-back)",
+                   handback=True)
             for a in acts]
         before = {d.code for d in self._snapshot[1]}
         after = {d.code for d in remaining}
@@ -1132,13 +1174,19 @@ class StrobeGate:
         self.log = []
         self._started = None
         self._last_step = None
+        # FLM01 car-proven map + pacing (2026-12-14).
+        self._flm_pacer = workers.FlmPacer()
+        self._flm_levels = {FLM_LEFT: [0] * 12,
+                            FLM_RIGHT: [0] * 12}
+        self._flm_last_frame = {FLM_LEFT: None, FLM_RIGHT: None}
 
     def _note(self, msg):
         self.log.append(msg)
 
     # -- start / step -------------------------------------------------
     def start(self, gate, now, confirm=False):
-        if confirm is not True and confirm != "strobe:start":
+        if confirm != "strobe:start":
+            # Named confirm only (R7): legacy boolean True retired.
             return False, ("explicit confirm required to start "
                            "strobe (confirm='strobe:start')")
         if self.state == "running":
@@ -1188,81 +1236,218 @@ class StrobeGate:
                                         a.data)]
 
     # -- outputs --------------------------------------------------------
-    def flm_whole_side(self, side, pwm, gate, now):
-        """FLM01 routine, whole side labelled as such: channel map is
-        incomplete (ch10/11 unreachable in the original app), so no
-        per-element names until the maintainer's mapping session. Frame:
-        31 01 30 00 + 12 x (32 <PWM>) = 28 bytes (profile s5.1)."""
-        ecu = {"left": FLM_LEFT, "right": FLM_RIGHT}.get(side) \
+    # -- FLM01 (car-proven map 2026-12-14, paced) ----------------
+    def _flm_ecu(self, side):
+        return {"left": FLM_LEFT, "right": FLM_RIGHT}.get(side) \
             if isinstance(side, str) else None
-        if ecu is None:
-            return False, f"bad side {side!r}", []
-        if not _finite(pwm) or not 0 <= pwm <= 100 or int(pwm) != pwm:
-            return False, f"PWM {pwm!r} not an integer 0-100", []
-        if int(pwm) == 0:
-            # OFF/hand-back direction: always emitted, never gated
-            # by running state, gate witness, or session (FIX2 D-M4).
-            # Tracked awaiting confirmation even when direct/untracked
-            # before (Phase 11 M4): zero_held stays False until the
-            # worker reports it.
-            self.flm_active.discard(ecu)
-            if ecu not in self.awaiting_flm:
-                self.awaiting_flm.append(ecu)
-            # Routine stop, not whole-side PWM 0: PWM 0 does not
-            # restore prior FLM levels (profile s5.3, D-M6).
-            a = workers.flm_stop_action(ecu)
-            return True, "hand-back: FLM01 routine stop (ungated)", [
-                Action("flm01-stop", a.ecu, a.data,
-                       "routine stop (hand-back, ungated); prior "
-                       "FLM levels restoration UNVERIFIED",
-                       handback=True, unverified=True)]
+
+    def _flm_stop(self, ecu, reason="hand-back"):
+        self.flm_active.discard(ecu)
+        self._flm_levels[ecu] = [0] * 12
+        self._flm_last_frame[ecu] = None
+        if ecu not in self.awaiting_flm:
+            self.awaiting_flm.append(ecu)
+        a = workers.flm_stop_action(ecu)
+        return Action("flm01-stop", a.ecu, a.data,
+                      f"{reason}: FLM01 routine stop (ungated, "
+                      "never paced); prior FLM levels restoration "
+                      "UNVERIFIED",
+                      handback=True, unverified=True)
+
+    # Clock domain bound (Phase 13 D-L2): monotonic seconds
+    # beyond this are a broken clock, not a time.  int(now*1000)
+    # on 1e308 raised OverflowError instead of handing back.
+    _CLOCK_MAX_S = 1e12
+
+    @classmethod
+    def _now_ms(cls, now):
+        if not _finite(now) or now < 0 or now > cls._CLOCK_MAX_S:
+            return None
+        return int(now * 1000)
+
+    def _flm_emit(self, ecu, levels, gate, now, what):
+        """Paced/debounced composed-frame emit.  Identical frame
+        inside the toggle interval coalesces (no re-send);
+        a different frame inside the interval/cooldown is
+        refused with the wait, levels unchanged -- caller
+        retries, nothing queues blind.  Gate checked first."""
         if ecu not in self.sessions:
             return False, "extended session not open for this FLM", []
         ok, why, actions = self._step_gate(gate, now)
         if not ok:
             return False, why, actions
-        a = workers.flm_frame_action(ecu, int(pwm))
+        try:
+            frame = workers.flm_composed_action(ecu, levels).data
+        except ValueError as e:
+            return False, str(e), []
+        now_ms = self._now_ms(now)
+        if now_ms is None:
+            return False, ("clock out of domain; FLM handed "
+                           "back (routine stop, ungated)"), \
+                [self._flm_stop(ecu, reason="clock invalid")]
+        if frame == self._flm_last_frame[ecu]:
+            allowed, _wait = self._flm_pacer.check(ecu, now_ms)
+            if not allowed:
+                return True, (f"{what}: debounced/coalesced "
+                              "(identical FLM frame, not re-sent)"), []
+        allowed, wait = self._flm_pacer.check(ecu, now_ms)
+        if not allowed:
+            return False, (f"FLM pacing: wait {wait} ms before "
+                           f"next toggle on 0x{ecu:02X} "
+                           "(fast toggling timed out on this "
+                           "car); nothing sent"), []
+        self._flm_pacer.record(ecu, now_ms)
+        self._flm_levels[ecu] = list(levels)
+        self._flm_last_frame[ecu] = frame
         self.flm_active.add(ecu)
-        return True, "whole-side FLM01 (channel map unproven)", [
-            Action("flm01-routine", a.ecu, a.data,
-                   "whole-side; never FLM02 2E D6 DC")]
+        return True, what, [Action(
+            "flm01-routine", ecu, frame,
+            "car-proven FLM01 channel map (2026-12-14); "
+            "low/none channels 0; never FLM02 2E D6 DC")]
+
+    def flm_whole_side(self, side, pwm, gate, now):
+        """Whole side = every ON element at pwm (DRL/high/
+        cornering/side-marker per car-proven map); low/none
+        channels 0.  pwm=0 is routine-stop hand-back, ungated
+        and unpaced."""
+        ecu = self._flm_ecu(side)
+        if ecu is None:
+            return False, f"bad side {side!r}", []
+        if not _finite(pwm) or not 0 <= pwm <= 100 or int(pwm) != pwm:
+            return False, f"PWM {pwm!r} not an integer 0-100", []
+        if int(pwm) == 0:
+            return True, "hand-back: FLM01 routine stop (ungated)", \
+                [self._flm_stop(ecu)]
+        levels = [0] * 12
+        for el in workers.FLM01_ON_ELEMENTS:
+            for ch in workers.FLM01_CHANNELS[el]:
+                levels[ch - 1] = int(pwm)
+        return self._flm_emit(ecu, levels, gate, now,
+                              "whole-side FLM01 (ON elements, "
+                              "car-proven map)")
+
+    def flm_element(self, side, element, pwm, gate, now):
+        """Named element via car-proven map, composed with the
+        side's other current levels.  Low on refused (dipped),
+        indicator refused (no FLM01 channel), none refused.
+        Element off with nothing else on = routine stop."""
+        ecu = self._flm_ecu(side)
+        if ecu is None:
+            return False, f"bad side {side!r}", []
+        if not _finite(pwm) or not 0 <= pwm <= 100 or int(pwm) != pwm:
+            return False, f"PWM {pwm!r} not an integer 0-100", []
+        if int(pwm):
+            try:
+                workers.flm_element_action(ecu, element, int(pwm))
+            except ValueError as e:
+                return False, str(e), []
+        elif element not in workers.FLM01_CHANNELS:
+            # Element-off (incl. low/none) is composed with the
+            # side's other levels below or routine stop; the
+            # canonical all-zero frame is invalid standalone
+            # (Phase 13 D-L3).  Indicator has no FLM channel.
+            return False, ("no front-indicator channel on FLM01 "
+                           "(car-proven 2026-12-14); "
+                           "mirror-repeater/BDC route only"
+                           if element == "indicator" else
+                           f"FLM element {element!r} refused"), []
+        levels = list(self._flm_levels[ecu])
+        for ch in workers.FLM01_CHANNELS.get(element, ()):
+            levels[ch - 1] = int(pwm)
+        if not any(levels):
+            return True, "hand-back: FLM01 routine stop (ungated)", \
+                [self._flm_stop(ecu)]
+        return self._flm_emit(ecu, levels, gate, now,
+                              f"FLM01 {element} CH"
+                              f"{workers.FLM01_CHANNELS[element]} "
+                              "(car-proven map)")
 
     def flm_channel(self, side, channel, pwm, gate, now):
-        return False, ("per-channel FLM01 control refused: channel->lamp "
-                       "map unproven until mapping session "
-                       "(docs/flm01-test-protocol.md)"), []
+        """Single channel via car-proven map, composed with the
+        side's other levels.  CH2/3/9 low and CH8/11/12 none
+        refused on."""
+        ecu = self._flm_ecu(side)
+        if ecu is None:
+            return False, f"bad side {side!r}", []
+        if not _finite(pwm) or not 0 <= pwm <= 100 or int(pwm) != pwm:
+            return False, f"PWM {pwm!r} not an integer 0-100", []
+        if int(pwm):
+            try:
+                workers.flm_channel_action(ecu, channel, int(pwm))
+            except ValueError as e:
+                return False, str(e), []
+        elif not isinstance(channel, int) \
+                or isinstance(channel, bool) \
+                or channel not in workers.FLM01_CHANNEL_ELEMENT:
+            return False, f"FLM channel {channel!r} refused", []
+        levels = list(self._flm_levels[ecu])
+        levels[channel - 1] = int(pwm)
+        if not any(levels):
+            return True, "hand-back: FLM01 routine stop (ungated)", \
+                [self._flm_stop(ecu)]
+        return self._flm_emit(
+            ecu, levels, gate, now,
+            f"FLM01 CH{channel} "
+            f"({workers.FLM01_CHANNEL_ELEMENT[channel]}, "
+            "car-proven map)")
+
+    def flm_timeout(self, side, now):
+        """FLM reply timeout recovery: routine-stop hand-back
+        (ungated/unpaced), levels cleared, pacing cooldown with
+        backoff before the next toggle on that side.  The other
+        side is unaffected.  Returns (ok, why, actions)."""
+        ecu = self._flm_ecu(side) if isinstance(side, str) else \
+            side if side in (FLM_LEFT, FLM_RIGHT) else None
+        if ecu is None:
+            return False, f"bad FLM side {side!r}", []
+        now_ms = self._now_ms(now)
+        if now_ms is None:
+            # Broken clock: stop hand-back still emitted
+            # ungated; cooldown cannot be stamped (Phase 13
+            # D-L2) and is reported unknown, never guessed.
+            self._note(f"FLM 0x{ecu:02X} timeout, clock out of "
+                       "domain: stop hand-back, cooldown unknown")
+            return False, (f"FLM 0x{ecu:02X} timeout: handed "
+                           "back, clock out of domain, pacing "
+                           "cooldown unknown"), \
+                [self._flm_stop(ecu, reason="timeout recovery")]
+        _act, until = self._flm_pacer.timeout(ecu, now_ms)
+        self._note(f"FLM 0x{ecu:02X} timeout: stop hand-back, "
+                   f"cooldown until {until} ms")
+        return False, (f"FLM 0x{ecu:02X} timeout: handed back, "
+                       f"pacing cooldown until {until} ms"), \
+            [self._flm_stop(ecu, reason="timeout recovery")]
+
+    def flm_reply_result(self, ecu, ok, now):
+        """Worker FLM reply: positive resets timeout backoff;
+        failure/None is timeout recovery (stop + cooldown)."""
+        if ecu not in (FLM_LEFT, FLM_RIGHT):
+            return False, f"bad FLM ecu {ecu!r}", []
+        if ok is True:
+            self._flm_pacer.success(ecu)
+            return True, "FLM reply ok; timeout backoff reset", []
+        return self.flm_timeout(ecu, now)
 
     def front_indicator(self, side, on, gate, now):
-        """Front indicator = that side's FLM01 whole-side + mirror
-        held output. NEVER BDC held 0x0D/0x0E (virtual), never timed
-        fn 0x06/0x07 (NRC 0x31). Steady on/off in manual control.
-        OFF is hand-back: always emitted, never gated by running
-        state, gate, or session (D-M4)."""
+        """Front indicator = mirror-repeater held output ONLY.
+        Car-proven 2026-12-14: NO front-indicator channel on
+        FLM01, BDC held 0x0D/0x0E virtual, timed 0x06/0x07
+        NRC -- mirror/BDC route is the route.  Steady on/off.
+        OFF is hand-back, always emitted ungated."""
         if not isinstance(side, str) or side not in MIRROR_HELD:
             return False, f"bad side {side!r}", []
-        ecu = FLM_LEFT if side == "left" else FLM_RIGHT
         mirror = MIRROR_HELD[side]
         if not on:
-            self.flm_active.discard(ecu)
-            if ecu not in self.awaiting_flm:
-                self.awaiting_flm.append(ecu)
-            a = workers.flm_stop_action(ecu)
-            return True, "hand-back: FLM01 stop + mirror release", [
-                Action("flm01-stop", a.ecu, a.data,
-                       "routine stop (hand-back, ungated); prior "
-                       "FLM levels restoration UNVERIFIED",
-                       handback=True, unverified=True)] + \
+            return True, "hand-back: mirror release", \
                 self._handback_one(mirror, track=True)
         ok, why, actions = self._step_gate(gate, now)
         if not ok:
-            return False, why, actions  # gate loss hands back first
+            return False, why, actions
         if BDC not in self.sessions:
             return False, "extended session not open for BDC", []
-        ok2, why2, flm = self.flm_whole_side(side, 100, gate, now)
-        if not ok2:
-            return False, why2, actions
-        return True, "FLM01 side + mirror; BDC 0x0D/0x0E never sent", \
-            flm + [self._hold(mirror, 100)]
+        return True, ("front indicator via mirror repeater only "
+                      "(no FLM01 indicator channel, car-proven)"), \
+            [self._hold(mirror, 100)]
 
     def rear_indicator(self, side, on, gate, now):
         if not isinstance(side, str) or side not in REAR_INDICATOR_HELD:
@@ -1279,15 +1464,20 @@ class StrobeGate:
         return True, "rear indicator held output", [self._hold(out_id, 100)]
 
     def beam(self, side, kind, on, gate, now):
-        """Per-side beam = FLM side only. Adding BDC timed 0x03/0x05
-        lights BOTH sides (MLights v0.2.0 bug). Both-sides is the
-        explicit timed-function button only. OFF (per-side pwm 0 /
-        both ticks=1) is hand-back: always emitted ungated, direct
-        call included (FIX2 D-M4)."""
+        """Per-side beam via car-proven FLM01 element channels
+        (high CH5+7; low CH2+3+9 mapped but never switched on
+        by MStrobe, lamp_allowed).  Both-sides is the explicit
+        BDC timed button (high only on).  OFF is hand-back."""
         if not isinstance(kind, str) or kind not in TIMED_BOTH_BEAMS:
             return False, f"bad beam {kind!r}", []
         if side in ("left", "right"):
-            return self.flm_whole_side(side, 100 if on else 0, gate, now)
+            if kind == "low" and on:
+                return False, ("refused: dipped/low beam never "
+                               "switched on by MStrobe "
+                               "(lamp_allowed); FLM01 low "
+                               "CH2+3+9 mapped, forced 0"), []
+            return self.flm_element(side, kind, 100 if on else 0,
+                                    gate, now)
         if side == "both":
             if kind == "low" and on:
                 return False, ("refused: timed dipped beam (fn 0x03) "
@@ -1308,14 +1498,16 @@ class StrobeGate:
                            "(0x10/0x11 are parking lights that "
                            "chime, not mirror indicators)"), []
         if not isinstance(ticks, int) or isinstance(ticks, bool) \
-                or not 1 <= ticks <= 0xFFFF:
-            return False, ("ticks must be 1..65535 (10 ms units); "
+                or not 1 <= ticks <= workers.TIMED_TICK_MAX:
+            return False, (f"ticks must be 1..{workers.TIMED_TICK_MAX} "
+                           "(10 ms units, 120 s host renew bound R7); "
                            "ticks=0 does not end a function, use 1"), []
         if not lamp_allowed(True, fn, ticks != 1):
             return False, ("refused: dipped beam timed fn 0x03 is "
                            "never pulsed or switched on "
                            "(lamp_allowed); ticks=1 ends it"), []
-        if ticks > workers.TIMED_TICK_CAPS.get(fn, 0xFFFF):
+        if ticks > workers.TIMED_TICK_CAPS.get(
+                fn, workers.TIMED_TICK_MAX):
             return False, (f"refused: timed function 0x{fn:02X} "
                            f"capped at {workers.TIMED_TICK_CAPS[fn]} "
                            "ticks (renew window, profile s5.2)"), []
@@ -1357,8 +1549,9 @@ class StrobeGate:
         extension immediately after (profile s5.2).  ticks=1 ends
         both (hand-back, ungated)."""
         if not isinstance(ticks, int) or isinstance(ticks, bool) \
-                or not 1 <= ticks <= 0xFFFF:
-            return False, "brake ticks must be 1..65535", []
+                or not 1 <= ticks <= workers.TIMED_TICK_MAX:
+            return False, (f"brake ticks must be "
+                           f"1..{workers.TIMED_TICK_MAX}"), []
         if ticks == 1:
             for fn in (0x0C, 0x0D):
                 if fn in self.timed:
@@ -1448,7 +1641,8 @@ class StrobeGate:
         # Trailing-00 per-output form first (profile s5.4); bulk
         # 2F 45 01 00 FE is refused (7F 2F 13) and never emitted.
         a = workers.strobe_handback_action(output)
-        return [Action("bdc-handback", a.ecu, a.data)]
+        return [Action("bdc-handback", a.ecu, a.data,
+                       handback=True)]
 
     def keepalive_plan(self):
         """3E 80 per open module (profile s5.1, ~1.5 s cadence is
@@ -1499,7 +1693,8 @@ class StrobeGate:
         actions = []
         for fn in sorted(TIMED_ALLOWLIST):
             a = workers.strobe_timed_action(fn, 1)
-            actions.append(Action("bdc-timed-end", a.ecu, a.data))
+            actions.append(Action("bdc-timed-end", a.ecu, a.data,
+                                  handback=True))
             if fn not in self.awaiting_timed:
                 self.awaiting_timed.append(fn)
         self.timed = []
@@ -1509,13 +1704,17 @@ class StrobeGate:
         # already awaiting; its hand-back was emitted then.
         for ecu in (FLM_LEFT, FLM_RIGHT):
             a = workers.flm_stop_action(ecu)
-            actions.append(Action("flm01-stop", a.ecu, a.data))
+            actions.append(Action("flm01-stop", a.ecu, a.data,
+                                  handback=True, unverified=True))
             if ecu not in self.awaiting_flm:
                 self.awaiting_flm.append(ecu)
         self.flm_active = set()
+        self._flm_levels = {FLM_LEFT: [0] * 12, FLM_RIGHT: [0] * 12}
+        self._flm_last_frame = {FLM_LEFT: None, FLM_RIGHT: None}
         for ecu in (BDC, FLM_LEFT, FLM_RIGHT):
             a = workers.session_action(ecu, False)
-            actions.append(Action("session-default", a.ecu, a.data))
+            actions.append(Action("session-default", a.ecu, a.data,
+                                  handback=True))
         self.sessions = set()
         self.state = "handing-back"
         self._note(f"{reason}: stop-all hand-back "
@@ -1593,7 +1792,8 @@ class StrobeGate:
                 actions.append(Action(
                     "bdc-held-off", a.ecu, a.data,
                     "hand-back exhausted: off fallback, IO timeout "
-                    "reclaims; not claimed clean"))
+                    "reclaims; not claimed clean",
+                    handback=True))
                 self._note(f"output 0x{output:02X}: hand-back "
                            "exhausted, off fallback")
         return actions

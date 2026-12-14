@@ -1,23 +1,25 @@
 # MDeck Suite — user guide
 
-Rewritten 2026-12-14 to bundle truth (Phase 11 integration; candidate 11/11, car-proven 0/11, MDeck-native QNX 0/15).
+Rewritten 2026-12-14 to bundle truth (Phase 13 INTEGRATION; candidate 11/11, car-proven 0/11, MDeck-native QNX 0/15, overall 60-70%).
 **Nothing here has been installed or tested on the car yet.** MDeck is
 a local build for one exact car: 2019 BMW M5 F90 pre-LCI, iDrive 6
 (`NBTevo_W20204I`, V20153I framework pair), 1440×540 touch screen,
 twin-DME S63 (right `0x12`, left `0x13`), KAFAS `0x5D`, 36 ECUs.
 
-Current bundles (9.3.3-rc1, superseding 9.3.2-rc1/9.3.1-rc1/
-9.3.0-rc1/9.2.1-rc1 — do not install the old ones; this
-installer refuses superseded versions, and `dist/SUPERSEDED.txt`
-marks them evidence-only):
-- **Slim (start here): `mdeck-suite-9.3.3-rc1-slim.zip`** —
-  8,907,389 bytes, 120 entries, sha256 `c48cc32e063f691724f767aa200c7aad8b9488d23f171e5d95c56215b3848e4e`.
-  Conditional default set 260-270 only (not 'clean': packages
-  inference/trademark/provenance residuals, see Licences): no
+Current bundles (9.3.10-rc1, superseding 9.3.9-rc1/9.3.7-rc1/9.3.6-rc1/9.3.5-rc1/
+9.3.4-rc1/9.3.3-rc1/9.3.2-rc1/9.3.1-rc1/9.3.0-rc1/9.2.1-rc1 —
+do not install the old ones; this installer refuses superseded
+versions, and `dist/SUPERSEDED.txt` marks them evidence-only):
+- **Slim (start here): `mdeck-suite-9.3.10-rc1-slim.zip`** —
+  8,862,743 bytes, 120 entries, sha256 `f00c1730000d13ebe9f2429a77e9f69408167f372cee9481e8a3f17ab0c9f6a1`.
+  Conditional default set 260-270 only (not 'clean': 6
+  packages-inference files + trademark/provenance residuals
+  remain; MDeck art is motif-free and SportDeck/RoadJet
+  manifest/DescFile are iDriveDeck source-sourced, see Licences): no
   MCodes, no tune, no AirPlay, no GPL component, and no surplus
   tune/xDrive licence material.
-- **Full: `mdeck-suite-9.3.3-rc1.zip`** — 18,718,613 bytes,
-  215 entries, sha256 `aa5e7c58a87679bbae0634defba12c3860a9c6ba203bace879c8a4d5390055c7`.
+- **Full: `mdeck-suite-9.3.10-rc1.zip`** — 18,638,237 bytes,
+  215 entries, sha256 `72e8b1f2e6d7af7b7bebf6e3596a848b21220f0df6b8cbddb3ff5ed0e3f0092b`.
   Adds the optional groups below and is **personal-only as a
   whole — do not redistribute it** (MCodes/tune/AirPlay, see
   Licences).
@@ -34,7 +36,7 @@ authenticity). Destructive install/rollback require
 out-of-band).
 Both are installable candidates made of working upstream payloads
 (CalgonDD core MIT / iDriveDeck MIT in `source/` with packages
-inference / OwlDrive MIT + Barlow OFL in fsrender; full adds the
+inference for lib/worker/images only / OwlDrive MIT + Barlow OFL in fsrender; full adds the
 GPL-3 AirPlay receiver) renumbered to MDeck connectors by
 manifest/DescFile config edits, plus exactly: replaced
 preview/header art where the folder notice lists it, MTools
@@ -43,17 +45,20 @@ seeds, gateway placeholders and generated notices. No binary is
 patched. Folder/file names are not renamed
 (paths are baked into the binaries). There is **no MDeck-native QNX
 payload yet** (0/15), the set is **0/11 car-proven**, and there is
-**no first-run guide, no launcher shell, and no GUI/USB installer**
-in the bundle. The design screens in `design/` (01–13, 21–25) are
+**no first-run guide, no MDeck-native launcher shell, and no
+GUI/USB installer** in the bundle (the full bundle's optional
+274 is CalgonDD's upstream M Apps launcher, not an MDeck shell). The design screens in `design/` (01–13, 21–25) are
 the native design target with example values (labelled 9.3.x
-slim/full generically; exact bundle truth is 9.3.3-rc1 here and
+slim/full generically; exact bundle truth is 9.3.10-rc1 here and
 in `INSTALL.md`, cross-checked by `design/src/check_ui.py`);
 the installer screens (14–20) are a concept-wizard plan. What you
 will actually see after installing is the upstream menus listed
-below. Android Auto stays with NBT-AAD v1.9.131, untouched; MDeck
-sends nothing to the cluster/HUD.
+below. Android Auto stays with NBT-AAD v1.9.131, foreign via NBTApps,
+detection-only and untouched — MDeck never installs/updates/
+removes/renumbers/manages it, ships no second Android Auto
+path, and sends nothing to the cluster/HUD.
 
-## What ships by default (`apps/`, 67.0 MB uncompressed, 106 files, in both bundles)
+## What ships by default (`apps/`, 66.9 MB uncompressed, 106 files, in both bundles)
 
 | Conn | Menu text | Folder (upstream) | Size | Read/write + limits |
 |---|---|---|---|---|
@@ -74,13 +79,16 @@ build). There is no update check and no unsigned update path.
 
 ## Optional groups — full bundle only, you choose, nothing auto-installs
 
-These are **not in the slim bundle**. Selection today means
-choosing which folders to copy (see Install); there is no
-selection UI in the bundle. The PC installer requires
-`--allow-personal-only` before it will plan/install any
-personal-only app (271, 272, 105).
+These are **not in the slim bundle** and nothing optional
+installs by default in either bundle. On the PC the installer
+selects them only via `--airplay`, `--tune <MHDLive|BM3|
+MGFlasher>`, `--extras` and/or `--launcher` (plus
+`--only`/`--exclude` staging); there is no selection UI, and
+the car step is still a manual folder copy (see Install).
+The PC installer requires `--allow-personal-only` before it
+will plan/install any personal-only app (271, 272, 105).
 
-- **271 AirPlay** (`optional-airplay/Airplay/`, 2.4 MB,
+- **271 AirPlay** (`optional-airplay/Airplay/`, 2.5 MB,
   **personal-only**): GPL-3 receiver as a separate program.
   Corresponding source is **unproven** (receiver/source hash
   mismatch + missing OpenSSL/libplist source, disclosed in
@@ -110,14 +118,14 @@ personal-only app (271, 272, 105).
     DME `0x12` only** — the left bank is not commanded by this app.
 
 Check head-unit free space against the chosen set before copying:
-default 67.0 MB, plus 2.4 MB (271), 3.0–7.6 MB (one 272),
+default 66.9 MB, plus 2.5 MB (271), 3.0–7.6 MB (one 272),
 34.7 MB (274 instead of five defaults), 7.1 MB (all extras).
 `extras-usb/mtools-picture.png` (full and slim) goes on a USB
 stick root for the Tools car-picture install, not into Plugins.
 
 ## Known limits (precise, do not over-read the design screens)
 
-- **Fault scan exactness:** 9.3.3-rc1 HealthOwlFS ships the
+- **Fault scan exactness:** 9.3.10-rc1 HealthOwlFS ships the
   **exact-36 seed**: `apps/HealthOwlFS/units.prefs` (`U3 76 …`,
   36 ones/40 zeros) makes the full scan ask exactly the 36
   registry ECUs (incl. KAFAS `0x5D`, both DMEs; primary scan asks
@@ -137,14 +145,24 @@ stick root for the Tools car-picture install, not into Plugins.
 - **Strobe gate:** no config/env/menu route re-enables the gate;
   the honest fixes are the parked-only label and, later, an SDP
   rebuild with `MSTROBE_GATES=1` plus a Park-witness capture.
+  FLM01 channel map is car-proven 2026-12-14 at map tier only
+  (DRL CH1+CH10, low CH2+CH3+CH9, high CH5+CH7, cornering CH6,
+  side marker CH4, CH8/CH11/CH12 nothing, **no front-indicator
+  FLM channel — mirror repeaters only**); upstream MStrobe
+  execution of that map is not car-proven (0/11).
 - **Touch:** native menu touch on W20204I is UNVERIFIED. If a menu
   does not take taps, use the controller; that is an open check,
   not a fault you caused. The design's day palette is concept
   only — what triggers day/night is not decided (switch trigger
   TBD); all 25 screens are drawn in day colours as a palette
   concept (design/states/*-day.png), truth footers kept.
-- **Hero car** on design screens is a drawn illustration;
-  likeness is unverified and the maintainer's call. All values on design
+- **Hero car** on design screens is Phase 12 PNGWing F90
+  lineart (2021 LCI, not your 2019 pre-LCI), design-only
+  reference/personal art with no redistribution licence;
+  likeness is unverified and the maintainer's call. It is in neither
+  bundle (the shipped car picture is the original programmatic
+  art) nor the public export; adding it to a full/personal
+  bundle is your decision, not yet taken. All values on design
   screens (fault codes, boost, times, 62%) are examples.
 - **Accent:** exact MDeck blue `#3FA9F5` is not on the Tools UI
   grid (closest Custom hue 21 Strong `#3399FF`, named Sky blue
@@ -166,13 +184,16 @@ authority if this guide and it ever differ.
 ### Before the car (PC)
 
 0. Verify first: compare `sha256sum
-   mdeck-suite-9.3.3-rc1-slim.zip` against the out-of-band hash
+   mdeck-suite-9.3.10-rc1-slim.zip` against the out-of-band hash
    at the top of this guide **before** extracting/running
    anything from the zip. (`sha256sum -c ...zip.sha256` only
    checks the sibling sidecar, which is not out-of-band.)
-1. Dry-run (all flags required; dry-run validates exactly what
-   install validates):
-   `python3 installer.py --bundle mdeck-suite-9.3.3-rc1-slim.zip --plugins <copy-of-Plugins-or-empty-dir> --backup <fresh-backup-dir> --gateway <gateway-ip> --expected-sha256 <out-of-band hash> --dry-run`
+1. Dry-run (`--bundle`, `--plugins`, a fresh `--backup`,
+   `--gateway` and the out-of-band hash are all required for
+   install/dry-run; dry-run validates exactly what install
+   validates; rollback needs bundle/plugins/backup/hash, no
+   gateway):
+   `python3 installer.py --bundle mdeck-suite-9.3.10-rc1-slim.zip --plugins <copy-of-Plugins-or-empty-dir> --backup <fresh-backup-dir> --gateway <gateway-ip> --expected-sha256 <out-of-band hash> --dry-run`
    Review the ADD/REPLACE/KEEP diff. Hashes verify first; a
    connector clash with a foreign app (including UTF-16/entity/
    CDATA/namespaced manifest forms), or a foreign `diagbridge`
@@ -182,7 +203,7 @@ authority if this guide and it ever differ.
    `--only HealthOwlFS`.
 2. Rehearse on a synthetic Plugins copy: same command without
    `--dry-run`; then rollback with
-   `python3 installer.py --bundle mdeck-suite-9.3.3-rc1-slim.zip --plugins <dir> --backup <dir> --expected-sha256 <out-of-band hash> --rollback`
+   `python3 installer.py --bundle mdeck-suite-9.3.10-rc1-slim.zip --plugins <dir> --backup <dir> --expected-sha256 <out-of-band hash> --rollback`
    (`--rollback --dry-run` prints the delete/quarantine/restore
    plan) and confirm byte-identical. Rollback deletes only
    payload-matching files; anything added or changed inside an
@@ -216,7 +237,8 @@ authority if this guide and it ever differ.
    gateway IP into each folder's `gateway-ip.txt` **except**
    HealthOwlFS/ExhaustOwl, which keep upstream `auto`
    (HSFZ auto-discovery); `chmod 755` the `*-qnx` / `fsrender` /
-   `*.sh` programs.
+   `*.sh` programs **and the `.so` files** (the PC installer
+   sets 755 programs/.so, 644 data, 755 folders).
 5. Read back every copied file and compare sha256 against
    `bundle-manifest.json` (stamped `gateway-ip.txt` excepted;
    Owl `auto` files must match).
@@ -277,12 +299,13 @@ there is no one-click car rollback.
 Licences are per-file in `bundle-manifest.json` (machine-readable)
 and in full in `licenses/` plus each folder's `MDECK-NOTICE.txt`:
 CalgonDD core MIT; iDriveDeck MIT in `source/` (SportDeck/RoadJet
-package scope inferred, image packs not exe-verbatim); OwlDrive
+manifest/DescFile source-sourced; lib/worker/images package
+scope inferred, image packs not exe-verbatim); OwlDrive
 MIT with Barlow OFL-1.1 in HealthOwlFS `fsrender` only; MDeck
 material MIT. The slim bundle is conditional (not 'clean':
-packages inference + carved private-build provenance + trademark
-names/artwork, including the three slanted blue parallelograms
-on replaced previews — no stripe-free claim is made). In the
+6 packages-inference files + carved private-build provenance +
+upstream trademark names/artwork; MDeck's own replaced art is
+motif-free — no clean claim is made for the bundle as a whole). In the
 full bundle, MCodes, the tune apps and AirPlay are
 **personal-only**: MCodes embeds private BMW DTC titles, tune
 apps carry vendor material, and the AirPlay folder is MIT shell
@@ -290,17 +313,19 @@ apps carry vendor material, and the AirPlay folder is MIT shell
 manifest, app row and folder notice) whose corresponding source
 is unproven (see `licenses-airplay/SOURCE-NOTE.txt`) — do not
 redistribute the full bundle or those apps. NBT-AAD is PolyForm
-Noncommercial, untouched, and no PolyForm software ships; its
-Required Notice is retained only for coexistence. See
-`docs/payload-map.md` (Phase 11 banner; older exclusions there
-are superseded).
+Noncommercial, foreign via NBTApps, detection-only and
+untouched, and no PolyForm software ships; its Required Notice
+is retained only for coexistence. See `docs/payload-map.md`
+(older exclusions there are superseded by Phase 13 truth in
+`docs/phase13-integration.md`).
 
 ## Open decisions for the maintainer
 
 Approve the parked install session (slim default set, staged
 HealthOwlFS restart); tune vendor identification; AirPlay GPL
 opt-in or drop; 274 launcher vs individual apps; extras
-105/112/118 in or out; TuningOwlFS knock extra; hero likeness;
+105/112/118 in or out; TuningOwlFS knock extra; hero likeness
+and hero art in a full/personal bundle (not added);
 day/night trigger; Strobe parked-test go-ahead. (Exact-36
 `units.prefs` seed: shipped since 9.3.1-rc1, no longer a decision.)
 Until the parked session passes, this guide describes a

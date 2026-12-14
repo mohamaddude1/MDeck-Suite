@@ -13,6 +13,29 @@ KEYROW_X0, KEYROW_X1 = 316, 1124  # proven key row, 36px tall upstream
 PROVEN_X0, PROVEN_X1 = DESIGN_X0, DESIGN_X1  # legacy alias, design zone
 MIN_T, MIN_PRIMARY, MIN_GAP = 76, 88, 10
 
+# Phase 13 touch-zone UNVERIFIED mitigation: invisible hit slop.
+# A native renderer must accept a tap up to HIT_SLOP px outside the
+# visible rect (half the 10px minimum gap, so neighbouring hit rects
+# at most touch, never overlap), clamped to the design zone in x and
+# to the content band in y (header ends y44, footer starts y498).
+# This enlarges the effective target without moving any visible
+# geometry or stealing taps from status-only rows beyond 5px.
+# It is a design requirement for the native renderer, NOT a claim
+# that shipped upstream menus do this, and NOT touch proof: touch
+# beyond the proven key row x316..1124 stays UNVERIFIED (C12-02).
+# Controller parity is the fallback: every hit rect is exactly one
+# focusable-or-disabled-with-reason element (checker parity rule).
+HIT_SLOP = 5
+HIT_Y0, HIT_Y1 = 48, 494
+
+def hit_rect(rect):
+    x0, y0, x1, y1 = rect
+    return (max(DESIGN_X0, x0 - HIT_SLOP), max(HIT_Y0, y0 - HIT_SLOP),
+            min(DESIGN_X1, x1 + HIT_SLOP), min(HIT_Y1, y1 + HIT_SLOP))
+
+def hit_targets(targets):
+    return [(n, hit_rect(r), k) for n, r, k in targets]
+
 def _grid(x0,y0,dx,dy,w,h,cols,rows,names):
     return [(names[i],(x0+(i%cols)*dx,y0+(i//cols)*dy,
             x0+(i%cols)*dx+w,y0+(i//cols)*dy+h),'tap') for i in range(len(names))]
@@ -33,17 +56,20 @@ TARGETS = {
     ['Oil','Coolant','Boost','Oil pressure','Intake air','Gearbox']),
  # Spatial/grouped: Accent row, its swatches, then Cluster/Diagnostics
  # rows, Apply last (C12-03: swatches belong to the Accent row).
- '05-settings': [('Accent',(196,64,692,140),'tap')] +
-    _grid(722,238,134,0,124,84,3,1,['M Dark','Graphite','Copper']) +
-    [('Cluster map',(196,322,692,398),'tap'),
-     ('Diagnostics',(196,408,692,484),'tap'),
-     ('Apply',(722,386,1114,474),'primary')],
+ # Phase 13: action rows 76 -> 84 tall (status strips shrink to 64;
+ # swatches/Apply move up so spatial band order is unchanged).
+ '05-settings': [('Accent',(196,56,692,140),'tap')] +
+    _grid(722,200,134,0,124,84,3,1,['M Dark','Graphite','Copper']) +
+    [('Cluster map',(196,292,692,376),'tap'),
+     ('Diagnostics',(196,386,692,470),'tap'),
+     ('Apply',(722,366,1114,454),'primary')],
  '06-scan-progress': [('Cancel',(840,400,1140,488),'primary')],
  '07-fault-detail': [(n,(662,64+i*110,1140,160+i*110),'tap')
      for i,n in enumerate(['BDC','Head Unit','34 others'])] +
     [('Save snapshot',(224,386,612,474),'primary')],
  '08-boost-warning': [('centre card',(590,64,850,486),'primary')],
- '09-diagnostics-busy': [('Back',(470,308,710,384),'tap'),('Retry later',(730,308,970,384),'tap')],
+ # Phase 13: 240x76 -> 264x88 (card has the room; Back stays default).
+ '09-diagnostics-busy': [('Back',(446,300,710,388),'tap'),('Retry later',(730,300,994,388),'tap')],
  # Mode chips first (C11-02: default focus is the selected mode chip,
  # never Arm); then Arm, Reset, Back. Moving state defaults to Back.
  '10-launch': [('0-100 km/h',(196,150,452,238),'tap'),('100-200 km/h',(466,150,722,238),'tap'),
@@ -51,7 +77,8 @@ TARGETS = {
                ('Reset',(570,352,722,440),'tap'),('Back',(880,352,1140,440),'tap')],
  '11-strobe': [('Start',(196,352,556,440),'primary'),
                ('Back',(570,352,722,440),'tap')],
- '12-service': [(n,(196,104+i*92,1108,180+i*92),'tap')
+ # Phase 13: rows 76 -> 84 tall, pitch 92 -> 94, gap stays 10.
+ '12-service': [(n,(196,100+i*94,1108,184+i*94),'tap')
                 for i,n in enumerate(['Save diagnostics','Pull logs','Service reset','Clear faults'])],
  '13-updates': [('Check now',(196,352,556,440),'primary'),
                 ('Back',(570,352,722,440),'tap')],
@@ -80,7 +107,7 @@ TEXT_PAIRS = [(f'{n} on {b}',fg,bg,cls)
 
 # visible strings per phase-3 screen (word-count adversarial check)
 WORDS = {
- '01-launcher': 'MDeck Suite Home launcher concept no connector Native concept example clock example Your car illustration likeness unverified M5 F90 Pre-LCI twin DME 36 ECUs example 34 clear 2 faults Gauges example 18.4 18.1 psi Fault codes example 2 faults Live Data example no connector Oil 104 Launch example parked setup Service example save pull Tools example M Dark 266 Status example display only not tappable Oil 104 example NBT-AAD foreign detection only example Tap open Rotate choose Press open Back return Native concept not shipped menus example values',
+ '01-launcher': 'MDeck Suite Home launcher concept no connector Native concept example clock example Illustration 2021 LCI lineart your car is pre-LCI likeness unverified M5 F90 twin DME 36 ECUs example 34 clear 2 faults Gauges example 18.4 18.1 psi Fault codes example 2 faults Live Data example no connector Oil 104 Launch example parked setup Service example save pull Tools example M Dark 266 Status example display only not tappable Oil 104 example NBT-AAD foreign detection only example Tap open Rotate choose Press open Back return Native concept not shipped menus example values',
  '02-boost': 'MDeck Suite Home Gauges Native concept example Left bank 0x13 18.4 psi Right bank 0x12 18.1 psi Banks delta 0.3 Matched lower 18.1 psi rpm Gear 4 Oil coolant Tap hold peak Swipe page Rotate page Back home Example values shipped 260 right bank 0x12 only',
  '03-fullscan': 'MDeck Suite Home Fault codes 264 Example result 36 ECUs 34 clear 2 faults example Gateway free example BDC 804415 HU B7F8E5 Exact-36 seed shipped KOMBI cluster HU head unit AMP amplifier Rescan read-only Display only not tappable Tap module Rotate module Press open Back home Example codes native concept nothing cleared',
  '04-livedata': 'MDeck Suite Home Live Data no connector Mock values example Oil 104 6 values tap graph mock values Oil 104 Coolant 96 Boost 18.4 Oil pressure 4.2 Intake air 31 Gearbox 88 Status display only not tappable Face Native concept Tap graph Rotate value Press graph Back home Mock values no connector scalings unverified',
@@ -90,9 +117,9 @@ WORDS = {
  '08-boost-warning': 'MDeck Suite Home Gauges Native concept example Left bank 0x13 19.8 psi Right bank 0x12 16.2 psi Banks delta 3.6 Imbalanced Right bank low lower 16.2 psi Oil coolant rpm Gear 4 Tap log event Swipe page Rotate page Back home Example alert threshold UNVERIFIED shipped 260 single-bank',
  '09-diagnostics-busy': 'MDeck Suite Home Fault codes Gateway busy Diagnostics busy Foreign NBT-AAD via NBTApps holds the car link Detection only MDeck never fights it No queue Retry when free Back Retry later Tap choose Rotate choose Press choose Back home Example state no queue lease holder never fought',
  '10-launch': 'MDeck Suite Home Launch Parked example Speed example 0 Launch timer 0-100 km/h selected focus 100-200 km/h Best example 3.4 s Last example 3.6 s 4 runs Gear example Speed example Oil example Blue ring focus tag selected spine primary Arm when parked Arm timer primary not default Reset session Back home Display only not tappable Tap choose Rotate choose Press choose Back home Example times parked setup only',
- '11-strobe': 'MDeck Suite Home Strobe (parked only) 265 Gates OFF in bundle Park your call Native gate concept Shipped 265 Park speed gates OFF parked discipline is yours Gear D not parked example Speed 0 km/h example Lights Auto example Start park to enable Back Shipped gate OFF no interlock Display only not tappable Tap choose Rotate choose Press choose Back home Example menu says parked only shipped gates OFF no interlock',
+ '11-strobe': 'MDeck Suite Home Strobe (parked only) 265 Gates OFF in bundle 2021 LCI lineart your car is pre-LCI likeness unverified Park your call Native gate concept Shipped 265 Park speed gates OFF parked discipline is yours Gear D not parked example Speed 0 km/h example Lights Auto example Start park to enable Back Shipped gate OFF no interlock Display only not tappable Tap choose Rotate choose Press choose Back home Example menu says parked only shipped gates OFF no interlock',
  '12-service': 'MDeck Suite Home Service Example state file 12-service-tools.png Save diagnostics 268 snapshot on head unit Pull logs last session example Service reset 267 history CBS write exact preview parked Clear faults extra 105 DME clear re-read personal-only confirm parked Gateway free example Display only not tappable Tap open Rotate choose Press open Back home Native concept writes ask first example state',
- '13-updates': 'MDeck Suite Home Updates Future 273 reserved MDeck Suite 9.3.5-rc1 slim/full no update check in v1 NBT-AAD foreign via NBTApps detection only not updated by MDeck Last check never no check in v1 Channel None in v1 Check now future explains installs nothing Back Display only not tappable Tap choose Rotate choose Press explains Back home Nothing installs while driving',
+ '13-updates': 'MDeck Suite Home Updates Future 273 reserved MDeck Suite 9.3.10-rc1 slim/full no update check in v1 NBT-AAD foreign via NBTApps detection only not updated by MDeck Last check never no check in v1 Channel None in v1 Check now future explains installs nothing Back Display only not tappable Tap choose Rotate choose Press explains Back home Nothing installs while driving',
 }
 # ---- Phase 4: HU onboarding 21-25 (same design-zone rules as 01-13) ----
 TARGETS.update({
@@ -111,11 +138,11 @@ TARGETS.update({
                      ('Open Gauges',(780,386,1140,474),'primary')],
 })
 WORDS.update({
- '21-onboard-welcome': 'MDeck Suite First run Welcome to MDeck concept guide 11 apps would sit in My Vehicle example 260 270 Fault codes 264 exact-36 seed shipped gateway ENET needed Gauges 260 shipped right bank 0x12 only not twin-bank Strobe (parked only) 265 gates OFF in bundle parked discipline is yours Skip guide Start Tap choose Rotate choose Press choose Back exits guide Guide concept not in bundle illustration likeness unverified',
+ '21-onboard-welcome': 'MDeck Suite First run Welcome to MDeck concept guide 11 apps would sit in My Vehicle example 260 270 Fault codes 264 exact-36 seed shipped gateway ENET needed Gauges 260 shipped right bank 0x12 only not twin-bank Strobe (parked only) 265 gates OFF in bundle parked discipline is yours Skip guide Start Tap choose Rotate choose Press choose Back exits guide Guide concept not in bundle art 2021 LCI lineart your car pre-LCI likeness unverified',
  '22-onboard-touch': 'MDeck Suite First run Tap or turn the dial Tap me demo only design zone x180 1140 touch UNVERIFIED on W20204I Touch Tap an entry to open it Native concept ring follows finger Controller proven key row x316 1124 Rotate to move the ring Press tap Back one step Back Next Tap choose Rotate Press Back step back Guide concept controller is the proven path',
  '23-onboard-scan': 'MDeck Suite First run First scan example Gateway not checked yet ENET in or gateway awake no cable-free scan Fault codes 264 exact-36 seed shipped units.prefs delete seed to re-discover Read-only scan never clears clearing is extra 105 personal-only separate confirm Later Run first scan parked read-only Tap Rotate Press Back Guide concept seed shipped registry presentation native concept',
  '24-onboard-accent': 'MDeck Suite First run Pick your accent Tools 266 accent its own apps only White inner outline selected blue ring focus blue spine primary no HU fill M Dark selected default focus Graphite Copper Back Use accent primary not focused Tap Rotate Press Back Guide concept change in Tools 266 restarts iDrive',
- '25-onboard-done': 'MDeck Suite First run Guide done example M5 F90 pre-LCI twin DME Gauges first 260 right bank 0x12 only in shipped bundle Strobe (parked only) 265 gates OFF park first every time Rollback kept PC backup car restore is manual SSH Accent again Open Gauges Tap Rotate Press Back Guide concept not in bundle illustration likeness unverified',
+ '25-onboard-done': 'MDeck Suite First run Guide done example M5 F90 pre-LCI twin DME art 2021 LCI lineart your car pre-LCI Gauges first 260 right bank 0x12 only in shipped bundle Strobe (parked only) 265 gates OFF park first every time Rollback kept PC backup car restore is manual SSH Accent again Open Gauges Tap Rotate Press Back Guide concept not in bundle 2021 LCI lineart your car pre-LCI likeness unverified',
 })
 # ---- Phase 4: Windows installer 14-20, 1280x800 desktop ----
 # Click/touch rule: targets >=64x64, primary >=72 tall, gaps >=10,
@@ -138,29 +165,32 @@ INSTALLER_TARGETS = {
  '20-installer-gate': [('Copy details',_S,'tap'),('Close',_P,'primary')],
 }
 INSTALLER_WORDS = {
- '14-installer-inventory': 'MDeck Suite Installer plan concept wizard Bundle 9.3.5-rc1 slim 8.9 MB 120 entries full 18.7 MB 215 entries CLI SSH Check the car first Concept plan Shipped installer.py CLI on PC manual SSH copy Head unit framework hashes NBTevo W20204I App Core sha256 must match manifest mismatch STOP Gate ENET temporary SSH inventory List Plugins every connector foreign clash or diagbridge refuse by name CLI choice Slim or full pick the zip verify .zip.sha256 sidecar first example train not checked yet Slim 8.9 MB default-only Full 18.7 MB personal-only optionals default 67.0 MB NBT-AAD foreign via NBTApps detection only never installed updated removed renumbered by MDeck Foreign First sha256sum -c the .zip.sha256 sidecar before extracting Then PC dry-run installer.py --dry-run No GUI USB installer ships Car copy is SSH the maintainer-gated parked Close Check again manual SSH inventory Review changes CLI dry-run next NBT-AAD foreign Detection only Steps',
- '15-installer-dryrun': 'MDeck Suite Installer plan concept wizard Bundle 9.3.5-rc1 slim 8.9 MB 120 entries full 18.7 MB 215 entries CLI SSH Review plan choices are CLI flags not checkboxes installer.py --dry-run prints this diff Default 11 apps 260 270 67.0 MB 106 files sizes rounded CLI choice each optional separate risk row Connector MDeck app Ships as upstream size 260 Gauges MBoost CalgonDD 9.3 MB right bank 0x12 only 261 Shift MShift 5.3 MB 262 Warm-up MTemps 8.7 MB 263 Launch MLaunch 12.7 MB 264 Fault codes HealthOwlFS OwlDrive 1.9 MB exact-36 seed shipped gateway auto 265 Strobe (parked only) MStrobe 3.1 MB gates OFF no interlock 266 Tools MTools 10.9 MB accent car picture 267 Service MService 12.8 MB history CBS write 268 Save diagnostics SaveDiag 1.6 MB 269 Sport SportDeck 0.3 MB 270 RoadJet RoadJet 0.4 MB cuts out 8 km/h Optional CLI rows separate risk 271 AirPlay 2.4 MB personal-only GPL opt-in 272 Tune personal-only pick exactly 1 3.0 4.3 7.6 MB vendor CLI choice 274 M Apps 34.7 MB INSTEAD of 260-263 265 never both Extras 105 personal-only 6.9 fault clear separate 112 xDrive write 0.1 separate write opt-in 118 exhaust write 0.1 separate write opt-in Full only --allow-personal-only 271 272 105 slim default only 273 Updates absent free space must fit chosen set NBT-AAD foreign detection only Back Print plan default CLI prints diff no printer Make backup manual SSH copy out',
- '16-installer-backup': 'MDeck Suite Installer plan concept wizard Bundle 9.3.5-rc1 slim 8.9 MB 120 entries full 18.7 MB 215 entries CLI SSH Backup first SSH Example plan no backup verified yet Copy replaced folders off the car before writing anything Replaced app folders SSH copy out Same folder names to PC USB outside Plugins foreign kept Manual not done Verify the backup Hash every copied file record module mileages first Not yet Rollback path Car delete added restore backup via SSH PC copy --rollback Not ready Before you start Parked charger on Sidecar verified ENET in temporary SSH Bavarian client Stamp gateway-ip.txt EXCEPT HealthOwlFS ExhaustOwl keep auto gateway auto-discovery After copy chmod 755 qnx fsrender sh read back sha256 Back default Change folder PC folder you pick manually Start SSH copy locked manual SSH no start button backup verified concept only CLI has no backup check',
- '17-installer-progress': 'MDeck Suite Installer plan concept wizard Bundle 9.3.5-rc1 slim 8.9 MB 120 entries full 18.7 MB 215 entries CLI SSH Copying via SSH Parked head unit on Do not unplug ENET Example progress Step 4 of 5 example values Copying chosen folders 62 percent Default 260 270 67.0 MB gateway-ip.txt auto HealthOwlFS ExhaustOwl chmod 755 Bundle hashes verified PC CLI done Replaced folders backed up SSH done Copy folders gateway IP auto exceptions chmod now Read back sha256 check next Restart iDrive hold volume knob next Back locked while writing Stop between folders manual SSH stop copy yourself done example',
- '18-installer-verify': 'MDeck Suite Installer plan concept wizard Bundle 9.3.5-rc1 slim 8.9 MB 120 entries full 18.7 MB 215 entries CLI SSH Example copy verified not car-proven Hashes match First open of each app is still the proof 0 11 as a set Copied folders Sha256 read back stamped gateway-ip.txt excepted auto files match HealthOwlFS ExhaustOwl Matched example NBT-AAD foreign via NBTApps detection only not installed updated removed renumbered Foreign Other plugins Foreign plugins not moved or deleted Untouched Backup rollback Keep PC backup car rollback is manual SSH restore Kept In the car parked one app at a time 264 exact-36 seed shipped first-open unproven on W20204I Strobe (parked only) gates OFF Restore backup manual SSH restore Copy summary no GUI note hashes yourself Done Matched example Kept example',
- '19-installer-rollback': 'MDeck Suite Installer plan concept wizard Bundle 9.3.5-rc1 slim 8.9 MB 120 entries full 18.7 MB 215 entries CLI SSH Put it back manual SSH Delete added folders restore replaced folders byte-for-byte Apps go back 11 MDeck apps out 260 270 replaced folders back in From backup Accent picture Restore in Tools 266 if you changed them Manual NBT-AAD foreign other plugins via NBTApps detection only not in backup never renumbered Foreign One more check after this No one-click car rollback ships this is an SSH restore parked installer.py --rollback rehearses the same move on a PC copy Restart iDrive after restore confirm foreign NBT-AAD still detected Keep MDeck Restore backup manual SSH no confirm screen',
- '20-installer-gate': 'MDeck Suite Installer plan concept wizard Bundle 9.3.5-rc1 slim 8.9 MB 120 entries full 18.7 MB 215 entries CLI SSH Refused nothing changed Fail-closed sidecar hash train foreign clash diagbridge personal-only Found example NBTevo X00000X This build needs W20204I V20153I Installing on the wrong version can break apps so the installer stops here What to do next Verify .zip.sha256 sidecar before extracting note train hashes exactly Foreign 260-274 diagbridge or personal-only without --allow-personal-only stop do not delete it Do not rename files to force it wait for a build for your version Nothing was changed by this refusal example Copy details no GUI note it yourself Close',
+ '14-installer-inventory': 'MDeck Suite Installer plan concept wizard Bundle 9.3.10-rc1 slim 8.9 MB 120 entries full 18.6 MB 215 entries CLI SSH Check the car first Concept plan Shipped installer.py CLI on PC manual SSH copy Head unit framework hashes NBTevo W20204I App Core sha256 must match manifest mismatch STOP Gate ENET temporary SSH inventory List Plugins every connector foreign clash or diagbridge refuse by name CLI choice Slim or full pick the zip verify .zip.sha256 sidecar first example train not checked yet Slim 8.9 MB default-only Full 18.6 MB personal-only optionals default 66.9 MB NBT-AAD foreign via NBTApps detection only never installed updated removed renumbered by MDeck Foreign First sha256sum -c the .zip.sha256 sidecar before extracting Then PC dry-run installer.py --dry-run No GUI USB installer ships Car copy is SSH the maintainer-gated parked Close Check again manual SSH inventory Review changes CLI dry-run next NBT-AAD foreign Detection only Steps',
+ '15-installer-dryrun': 'MDeck Suite Installer plan concept wizard Bundle 9.3.10-rc1 slim 8.9 MB 120 entries full 18.6 MB 215 entries CLI SSH Review plan choices are CLI flags not checkboxes installer.py --dry-run prints this diff Default 11 apps 260 270 66.9 MB 106 files sizes rounded CLI choice each optional separate risk row Connector MDeck app Ships as upstream size 260 Gauges MBoost CalgonDD 9.3 MB right bank 0x12 only 261 Shift MShift 5.3 MB 262 Warm-up MTemps 8.7 MB 263 Launch MLaunch 12.7 MB 264 Fault codes HealthOwlFS OwlDrive 1.9 MB exact-36 seed shipped gateway auto 265 Strobe (parked only) MStrobe 3.1 MB gates OFF no interlock 266 Tools MTools 10.9 MB accent car picture 267 Service MService 12.8 MB history CBS write 268 Save diagnostics SaveDiag 1.6 MB 269 Sport SportDeck 0.3 MB 270 RoadJet RoadJet 0.4 MB cuts out 8 km/h Optional CLI rows separate risk 271 AirPlay 2.5 MB personal-only GPL opt-in 272 Tune personal-only pick exactly 1 3.0 4.3 7.6 MB vendor CLI choice 274 M Apps 34.7 MB INSTEAD of 260-263 265 never both Extras 105 personal-only 6.9 fault clear separate 112 xDrive write 0.1 separate write opt-in 118 exhaust write 0.1 separate write opt-in Full only --allow-personal-only 271 272 105 slim default only 273 Updates absent free space must fit chosen set NBT-AAD foreign detection only Back Print plan default CLI prints diff no printer Make backup manual SSH copy out',
+ '16-installer-backup': 'MDeck Suite Installer plan concept wizard Bundle 9.3.10-rc1 slim 8.9 MB 120 entries full 18.6 MB 215 entries CLI SSH Backup first SSH Example plan no backup verified yet Copy replaced folders off the car before writing anything Replaced app folders SSH copy out Same folder names to PC USB outside Plugins foreign kept Manual not done Verify the backup Hash every copied file record module mileages first Not yet Rollback path Car delete added restore backup via SSH PC copy --rollback Not ready Before you start Parked charger on Sidecar verified ENET in temporary SSH Bavarian client Stamp gateway-ip.txt EXCEPT HealthOwlFS ExhaustOwl keep auto gateway auto-discovery After copy chmod 755 qnx fsrender sh read back sha256 Back default Change folder PC folder you pick manually Start SSH copy locked manual SSH no start button backup verified concept only CLI has no backup check',
+ '17-installer-progress': 'MDeck Suite Installer plan concept wizard Bundle 9.3.10-rc1 slim 8.9 MB 120 entries full 18.6 MB 215 entries CLI SSH Copying via SSH Parked head unit on Do not unplug ENET Example progress Step 4 of 5 example values Copying chosen folders 62 percent Default 260 270 66.9 MB gateway-ip.txt auto HealthOwlFS ExhaustOwl chmod 755 Bundle hashes verified PC CLI done Replaced folders backed up SSH done Copy folders gateway IP auto exceptions chmod now Read back sha256 check next Restart iDrive hold volume knob next Back locked while writing Stop between folders manual SSH stop copy yourself done example',
+ '18-installer-verify': 'MDeck Suite Installer plan concept wizard Bundle 9.3.10-rc1 slim 8.9 MB 120 entries full 18.6 MB 215 entries CLI SSH Example copy verified not car-proven Hashes match First open of each app is still the proof 0 11 as a set Copied folders Sha256 read back stamped gateway-ip.txt excepted auto files match HealthOwlFS ExhaustOwl Matched example NBT-AAD foreign via NBTApps detection only not installed updated removed renumbered Foreign Other plugins Foreign plugins not moved or deleted Untouched Backup rollback Keep PC backup car rollback is manual SSH restore Kept In the car parked one app at a time 264 exact-36 seed shipped first-open unproven on W20204I Strobe (parked only) gates OFF Restore backup manual SSH restore Copy summary no GUI note hashes yourself Done Matched example Kept example',
+ '19-installer-rollback': 'MDeck Suite Installer plan concept wizard Bundle 9.3.10-rc1 slim 8.9 MB 120 entries full 18.6 MB 215 entries CLI SSH Put it back manual SSH Delete added folders restore replaced folders byte-for-byte Apps go back 11 MDeck apps out 260 270 replaced folders back in From backup Accent picture Restore in Tools 266 if you changed them Manual NBT-AAD foreign other plugins via NBTApps detection only not in backup never renumbered Foreign One more check after this No one-click car rollback ships this is an SSH restore parked installer.py --rollback rehearses the same move on a PC copy Restart iDrive after restore confirm foreign NBT-AAD still detected Keep MDeck Restore backup manual SSH no confirm screen',
+ '20-installer-gate': 'MDeck Suite Installer plan concept wizard Bundle 9.3.10-rc1 slim 8.9 MB 120 entries full 18.6 MB 215 entries CLI SSH Refused nothing changed Fail-closed sidecar hash train foreign clash diagbridge personal-only Found example NBTevo X00000X This build needs W20204I V20153I Installing on the wrong version can break apps so the installer stops here What to do next Verify .zip.sha256 sidecar before extracting note train hashes exactly Foreign 260-274 diagbridge or personal-only without --allow-personal-only stop do not delete it Do not rename files to force it wait for a build for your version Nothing was changed by this refusal example Copy details no GUI note it yourself Close',
 }
 # State-render declared words (day / gate / busy / partial / installer
 # refusal states): checker holds these to the same truth rules.
 STATE_WORDS = {
- 'states/01-launcher-day': 'Day concept example 10:43 illustration likeness unverified Gauges Fault codes example Day palette concept switch trigger TBD example values display only not tappable',
+ 'states/01-launcher-day': 'Day concept example 10:43 illustration 2021 LCI lineart your car is pre-LCI likeness unverified Gauges Fault codes example Day palette concept switch trigger TBD example values display only not tappable',
  'states/02-boost-day': 'Day concept example 10:43 Gauges Day palette concept switch TBD switch trigger TBD example values',
  'states/03-fullscan-partial': 'Fault codes 264 Partial example 23 36 asked 20 clear 2 faults 1 no answer 13 not asked Example codes read-only nothing cleared display only not tappable',
  'states/10-launch-gate-moving': 'Launch Moving setup locked chips locked while moving Arm timer park to enable Reset park to use Back home Example parked only display only not tappable',
  'states/12-service-busy': 'Service Saving Save diagnostics (268) Pull logs wait Service reset 267 wait Clear faults extra 105 wait confirm parked Example state one job at a time display only not tappable',
- 'states/14-installer-nocar': 'No car found yet Concept plan Checked only nothing changed No SSH answer on ENET check cable HU on IPs ENET seated temporary SSH on gateway IP noted Never guess a car or force a copy Note train framework hashes clashing folder then stop Close Copy details no GUI note it yourself Check again',
- 'states/11-strobe-ready': 'Strobe (parked only) 265 Parked gear P speed 0 Start enabled confirm first Back default shipped gates OFF no interlock example native gate concept',
+ 'states/14-installer-nocar': 'Bundle 9.3.10-rc1 slim 8.9 MB 120 entries full 18.6 MB 215 entries No car found yet Concept plan Checked only nothing changed No SSH answer on ENET check cable HU on IPs ENET seated temporary SSH on gateway IP noted Never guess a car or force a copy Note train framework hashes clashing folder then stop Close Copy details no GUI note it yourself Check again',
+ 'states/11-strobe-ready': 'Strobe (parked only) 265 2021 LCI lineart your car is pre-LCI likeness unverified Parked gear P speed 0 Start enabled confirm first Back default shipped gates OFF no interlock example native gate concept',
  'states/13-updates-explains': 'Updates 273 reserved Check now explains installs nothing no update channel in v1 Back default example',
- 'states/18-installer-firstopen': 'First open check parked one app at a time 260 Gauges To open 264 Fault codes HealthOwlFS first-open unproven 265 Strobe (parked only) gates OFF example not car-proven Copy summary no GUI Restore backup manual SSH',
- 'states/20-installer-foreign': 'Refused nothing changed foreign connector diagbridge do not delete it personal-only --allow-personal-only Close Copy details no GUI note it yourself example refusal itself changed nothing',
+ 'states/18-installer-firstopen': 'Bundle 9.3.10-rc1 slim 8.9 MB 120 entries full 18.6 MB 215 entries First open check parked one app at a time 260 Gauges To open 264 Fault codes HealthOwlFS first-open unproven 265 Strobe (parked only) gates OFF example not car-proven Copy summary no GUI Restore backup manual SSH',
+ 'states/20-installer-foreign': 'Bundle 9.3.10-rc1 slim 8.9 MB 120 entries full 18.6 MB 215 entries Refused nothing changed foreign connector diagbridge do not delete it personal-only --allow-personal-only Close Copy details no GUI note it yourself example refusal itself changed nothing',
  'states/23-onboard-scan-busy': 'First scan example Gateway busy example Run first scan disabled Later default exact-36 seed shipped example guide concept',
- 'states/17-installer-error': 'Stopped safely A file did not verify Restore backup before retrying Copy incomplete restore replaced folders via SSH Parked only restore backup byte-for-byte restart iDrive confirm foreign NBT-AAD detected No half-installed set stays Close Restore backup Try again',
+ 'states/02-boost-loading': 'Gauges Reading both banks no answer example shipped 260 right bank 0x12 only',
+ 'states/02-boost-stale': 'Gauges Left bank stale balance unknown no answer example shipped 260 right bank 0x12 only',
+ 'states/04-livedata-stale': 'Live Data Mock some stale no answer not live example display only not tappable',
+ 'states/17-installer-error': 'Bundle 9.3.10-rc1 slim 8.9 MB 120 entries full 18.6 MB 215 entries Stopped safely A file did not verify Restore backup before retrying Copy incomplete restore replaced folders via SSH Parked only restore backup byte-for-byte restart iDrive confirm foreign NBT-AAD detected No half-installed set stays Close Restore backup Try again',
 }
 # every final PNG in design/ and its exact pixel size
 SCREEN_DIMS = {f'{i:02d}': (1440,540) for i in range(1,14)}
@@ -350,7 +380,47 @@ for _s in ('14-installer-inventory','15-installer-dryrun',
            '18-installer-verify','19-installer-rollback',
            '20-installer-gate'):
     STATE_WORDS.setdefault(f'states/{_s}-day',
-                           'Day concept switch trigger TBD example values')
+                           'Day concept switch trigger TBD example values '
+                           'Bundle 9.3.10-rc1 slim 8.9 MB 120 entries '
+                           'full 18.6 MB 215 entries')
+
+# C13-03: footer input legend is plain DISPLAY ONLY text on every
+# HU/onboarding screen + HU state render (never button-styled chips;
+# checker footer_legend_issues parses the footer sources). Screens
+# with a status rail draw DISPLAY ONLY twice (rail + footer legend).
+for _s in list(WORDS):
+    WORDS[_s] += ' Display only footer legend not tappable'
+for _s in list(STATE_WORDS):
+    if _s[7:9] not in ('14', '15', '16', '17', '18', '19', '20'):
+        STATE_WORDS[_s] += ' Display only footer legend not tappable'
+
+# C13-02: primary-fill guard covers rendered state variants, not
+# just the 25 base screens. (state, button, rect, expected fill)
+# Rule: HU primaries never blue-filled; installer primaries filled
+# except destructive Restore backup, which is NEVER filled on any
+# screen/state (19 + 17-error + 18 states agree) and never default.
+STATE_FILL_TARGETS = [
+    ('states/02-boost-loading', 'centre card', (590, 64, 850, 486), 'none'),
+    ('states/02-boost-stale', 'centre card', (590, 64, 850, 486), 'none'),
+    ('states/03-fullscan-partial', 'Rescan', (840, 400, 1140, 488), 'none'),
+    ('states/10-launch-gate-moving', 'Arm timer', (196, 352, 556, 440), 'none'),
+    ('states/11-strobe-ready', 'Start', (196, 352, 556, 440), 'none'),
+    ('states/12-service-busy', 'Save diagnostics', (196, 100, 1108, 184), 'none'),
+    ('states/13-updates-explains', 'Check now', (196, 352, 556, 440), 'none'),
+    ('states/23-onboard-scan-busy', 'Later', (196, 386, 420, 474), 'none'),
+    ('states/23-onboard-scan-busy', 'Run first scan', (620, 386, 1140, 474), 'none'),
+    ('states/14-installer-nocar', 'Close', _B, 'none'),
+    ('states/14-installer-nocar', 'Copy details', _S, 'none'),
+    ('states/14-installer-nocar', 'Check again', _P, 'filled'),
+    ('states/17-installer-error', 'Close', _B, 'none'),
+    ('states/17-installer-error', 'Restore backup', _S, 'none'),
+    ('states/17-installer-error', 'Try again', _P, 'none'),
+    ('states/18-installer-firstopen', 'Restore backup', _B, 'none'),
+    ('states/18-installer-firstopen', 'Copy summary', _S, 'none'),
+    ('states/18-installer-firstopen', 'Done', _P, 'filled'),
+    ('states/20-installer-foreign', 'Copy details', _S, 'none'),
+    ('states/20-installer-foreign', 'Close', _P, 'filled'),
+]
 
 # ---- Phase 5 cycle 2: state-variant focus (loading/stale/error/busy/gate)
 # Every one of the 25 screens x 5 states = 125 cells is declared exactly

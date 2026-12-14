@@ -1,10 +1,15 @@
 # FLM01 channel-map test protocol — parked single-channel mapping
 
-Status: protocol only. Nothing here authorises running it; it needs
-the maintainer's go-ahead, a parked session, and the gates below. Actuation is
-not v1 read-only scope (`docs/f90-profile.md` §5, §7 G2). No BMW
-proprietary data; no channel→lamp assignment is asserted anywhere in
-this document — the map is exactly what the session exists to learn.
+Status: **mapping DONE by the maintainer 2026-12-14 07:30 CST** (parked
+remap, symmetric both sides `0x43`/`0x44`): DRL/ring CH1+CH10,
+low beam CH2+CH3+CH9, high beam CH5+CH7, cornering CH6, side
+marker CH4, CH8/CH11/CH12 nothing, **no front-indicator channel
+on FLM01** (mirror-repeater/BDC route remains). CHn = nth frame
+pair. Tier: channel map car-proven only, not the whole MStrobe
+app or on-HU execution. Occasional FLM timeout toggling fast was
+observed; MDeck paces toggles ≥250 ms/side with timeout
+cooldown + routine-stop hand-back. The protocol below is kept
+as the historical method; re-running it needs the maintainer's go-ahead.
 
 Car: 2019 F90 pre-LCI, FLM01_L `0x43` / FLM01_R `0x44` (not FLM02),
 BDC_G11 `0x40`, `NBTevo_W20204I`, NBT-AAD v1.9.131 untouched (HSFZ
@@ -13,7 +18,7 @@ tests); on-HU lighting control is untested.
 
 Sources: `docs/f90-profile.md` §5, `docs/v1-manifest.md` §5.5,
 `docs/QA-improvement.md` §4.3, `framework/mdeck/f90logic.py`
-(`StrobeGate` refuses per-channel control until this map exists).
+(`StrobeGate` per-element/per-channel control uses this map).
 
 ## 1. Known (PROVEN-F90 externally, profile §5.1)
 
@@ -22,13 +27,10 @@ Sources: `docs/f90-profile.md` §5, `docs/v1-manifest.md` §5.5,
   once (28-byte frame); stop `31 02 30 00`. Keep full 12-byte state
   per side, send the whole frame every change. Wrong channel count
   draws NRC `0x13`; start at 12 on this car.
-- **Channel→lamp map is incomplete.** Mapping is unpublished; the
-  original app only exposes the first 10 frame positions (last two
-  unreachable — do not copy that bug). Frame positions are numbered
-  0–11 in this protocol purely as positions in the 12-channel frame;
-  which lamp element, if any, each position drives is **unknown**
-  until observed. Do not assume all 12 exist or that left and right
-  mirror each other.
+- **Channel→lamp map car-proven 2026-12-14** (see status banner;
+  `docs/f90-profile.md` §5.1). Before that session the map was
+  unpublished and the original app exposed only the first 10
+  frame positions — do not copy that bug.
 - FLM02 path refused: timed distribution DID `2E D6 DC …` is the
   FLM02 job and is refused on this FLM01 car. Never send D6DC.
   Probe `22 D7 A7` silence/short = FLM01; a long positive reply =

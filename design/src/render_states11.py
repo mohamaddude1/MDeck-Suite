@@ -14,7 +14,7 @@ sys.path.insert(0, os.path.dirname(__file__))
 import render2 as R
 from render2 import *
 import render3, render6
-from render3 import shell, bigbtn, rail
+from render3 import shell, bigbtn, rail, strobe_art
 from render6 import i_shell, i_btn, hu_shell, hu_btn, hu_footer, HBACK
 
 STATES = os.path.join(os.path.dirname(__file__), '..', 'states')
@@ -28,18 +28,14 @@ def strobe_ready():
     txt(d, 110, 110, 'Park', XB(28), WARN, anchor='ma')
     txt(d, 110, 150, 'ready', SB(15), MUT, anchor='ma')
     txt(d, 228, 88, 'Strobe (parked only) 265', XB(40), TXT)
-    txt(d, 228, 140, 'Native gate concept. Shipped 265: Park/speed gates OFF — parked discipline is yours.', SB(16), WARN)
+    txt(d, 228, 140, 'Native gate concept. Shipped 265 gates OFF — parked discipline is yours.', SB(16), WARN)
     gates = [('Gear (example)', 'P — parked', WARN), ('Speed (example)', '0 km/h', WARN),
              ('Lights (example)', 'Auto', WARN)]
     for i, (n, v, c) in enumerate(gates):
         y = 196 + i * 52
         d.ellipse([228 * S, (y + 4) * S, 244 * S, (y + 20) * S], fill=c)
         txt(d, 260, y, n, B(19), TXT); txt(d, 420, y, v, B(19), c)
-    txt(d, 790, 196, 'Pattern preview', SB(15), MUT)
-    for i in range(6):
-        d.ellipse([(790 + i * 52) * S, 232 * S, (822 + i * 52) * S, 264 * S],
-                  fill=ACC if i % 2 == 0 else (35, 48, 64))
-    txt(d, 790, 282, 'Preview only — lights off', SB(15), DIM)
+    strobe_art(im, d)
     # Start enabled in the concept gate, but Back stays default focus:
     # a write/start action is never the default (STATE_NEVER_DEFAULT).
     bigbtn(d, (196, 352, 556, 440), 'Start', enabled=True,
@@ -62,7 +58,7 @@ def updates_explains():
     txt(d, 256, 168, 'Check now explains only.', XB(24), WARN)
     txt(d, 256, 206, 'No update channel in v1 (273 reserved). Nothing was checked, nothing installs.',
         SB(16), MUT)
-    rows = [('MDeck Suite', '9.3.x slim/full · no update check in v1', WARN),
+    rows = [('MDeck Suite', '9.3.10-rc1 slim/full · no update check in v1', WARN),
             ('Last check', 'never · no check in v1', MUT)]
     for i, (n, v, c) in enumerate(rows):
         y = 272 + i * 42

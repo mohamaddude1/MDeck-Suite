@@ -35,20 +35,20 @@ from release_core.cli import main as release_cli  # noqa: E402
 TRAIN = "NBTevo_W20204I"
 # RC pin: if the canonical bundle changes, RELEASE-RC.md must be
 # regenerated in the same change (this test is the tripwire).
-RC_SHA256 = "b88e2da5581fc210dda077ee04c1951ddf4dc2804da3e05d1b8e95fae69770f1"  # Phase 10 10.0.0-rc1
-RC_SIZE = 35759
-RC_CHAIN_ROOT = "cfd6a1511b876c7c0d0fcc77facf70d816d3b7da28c3a9466eca988647ac9f32"
+RC_SHA256 = "6e4d873bb16ec9c28e63353507cda0629482e8a0e30d92dd13c6e3f9bccdc0b7"  # Phase 13 INTEGRATION 13.0.0-rc1
+RC_SIZE = 36937
+RC_CHAIN_ROOT = "1d97d9c067aedbef36ad81f363f3a925ef6bc300703aa301b29d1c349c627ff4"
 RC_FILES = 65  # + writeops-manifest.txt (Phase 9)
 
 
 def build_rc(td):
-    out = Path(td) / "mdeck-10.0.0-rc1.zip"
+    out = Path(td) / "mdeck-13.0.0-rc1.zip"
     return out, bundle.build_bundle(bundle.RC_VERSION, out)
 
 
 class RcBundle(unittest.TestCase):
     def test_rc_version_and_pin(self):
-        self.assertEqual(bundle.RC_VERSION, "10.0.0-rc1")
+        self.assertEqual(bundle.RC_VERSION, "13.0.0-rc1")
         with tempfile.TemporaryDirectory() as td:
             out, r = build_rc(td)
             self.assertEqual(r["sha256"], RC_SHA256)
@@ -60,9 +60,9 @@ class RcBundle(unittest.TestCase):
             self.assertEqual(bundle.verify_bundle(out), [])
             with zipfile.ZipFile(out) as z:
                 manifest = json.loads(z.read("bundle-manifest.json"))
-            self.assertEqual(manifest["version"], "10.0.0-rc1")
+            self.assertEqual(manifest["version"], "13.0.0-rc1")
             self.assertEqual(manifest["staging_classes"],
-                             {"A": 0, "B": 13, "C": 1, "D": 0, "E": 1})
+                             {"A": 0, "B": 12, "C": 1, "D": 0, "E": 2})
             self.assertFalse(manifest["signed"])
 
     def test_reproducible_across_processes_hashseeds(self):
@@ -161,7 +161,7 @@ class RcRehearsal(unittest.TestCase):
                 out, FW / "fixtures/both-collisions.json",
                 td / "work", log=lambda *a: None)
             self.assertTrue(report["ok"])
-            self.assertEqual(report["bundle_version"], "10.0.0-rc1")
+            self.assertEqual(report["bundle_version"], "13.0.0-rc1")
             self.assertEqual(report["bundle_sha256"], RC_SHA256)
             self.assertFalse(report["signed"])
             self.assertEqual(report["plan"]["foreign"],

@@ -98,7 +98,11 @@ def _audit_unit(root, header, source, harness, vectors):
     decl = _declared(_read(root / header))
     defs = _defined(_read(root / source))
     used = _harness_used(_read(root / harness))
-    kinds = _vector_kinds(_read(root / vectors))
+    vector_text = _read(root / vectors)
+    kinds = _vector_kinds(vector_text)
+    unique = len({line.strip() for line in vector_text.splitlines()
+                  if line.strip()
+                  and not line.strip().startswith("#")})
     hkinds = _harness_kinds(_read(root / harness))
     return {
         "header": header, "source": source, "harness": harness,
@@ -111,6 +115,7 @@ def _audit_unit(root, header, source, harness, vectors):
         "harness_exercised_count": len(decl & used),
         "declared_not_exercised": sorted(decl - used),
         "vector_total": sum(kinds.values()),
+        "vector_unique": unique,   # R8: honest coverage figure
         "vector_kinds": dict(sorted(kinds.items())),
         "harness_kinds": sorted(hkinds),
         "kinds_without_vectors": sorted(hkinds - set(kinds)),
@@ -188,7 +193,8 @@ def audit_native(framework_root=None):
          "status": unit_status(workers_unit),
          "evidence": f"{workers_unit['harness_exercised_count']}/"
                      f"{workers_unit['declared_count']} exercised, "
-                     f"{workers_unit['vector_total']} vectors, "
+                     f"{workers_unit['vector_total']} vectors "
+                     f"({workers_unit['vector_unique']} unique), "
                      f"{len(workers_unit['vector_kinds'])} kinds; "
                      f"unexercised="
                      f"{workers_unit['declared_not_exercised']}"},
@@ -197,7 +203,8 @@ def audit_native(framework_root=None):
          "status": unit_status(logic_unit, LOGIC_EDGE_ONLY),
          "evidence": f"{logic_unit['harness_exercised_count']}/"
                      f"{logic_unit['declared_count']} exercised, "
-                     f"{logic_unit['vector_total']} vectors, "
+                     f"{logic_unit['vector_total']} vectors "
+                     f"({logic_unit['vector_unique']} unique), "
                      f"edge-only={list(LOGIC_EDGE_ONLY)}"},
         {"item": "Makefile QNX flag/refusal/nm gates present",
          "status": "pass" if all(g["present"] for g in gates)
@@ -321,8 +328,13 @@ SDP_ROUTES = (
      "status": "active holding state",
      "cost": "$0",
      "next": "keep every host feature built + parity-tested so an "
-             "SDP host, if it arrives, is compile + parked proof, "
-             "not a redesign; installable route needs no SDP",
+             "SDP host, if it arrives, still needs the missing "
+             "native pieces built (HSFZ/lease, RHMI plugin, "
+             "DescFiles, worker mains, witness acquisition, "
+             "history/CBS C ports, accent file worker, "
+             "UI/launcher, signing/update, staging) plus "
+             "compile + parked proof -- not compile-only; "
+             "installable route needs no SDP",
      "forbidden": "claiming any native .so exists (0/15)",
      "citations": ("cal-qcc-refusal", "owl-licence-exit")},
     {"route": "D. Prebuilt upstream binaries as-is (not MDeck)",
@@ -386,6 +398,171 @@ def verify_sdp_evidence(project_root=None):
         "total": len(rows),
         "missing": [r["id"] for r in rows if not r["found"]],
         "routes": sdp_routes(),
+    }
+
+
+# ----------------------------------------------------------------------
+# 2b. Phase 13 native blocked-items evidence (repos only)
+# ----------------------------------------------------------------------
+# docs/phase13-native-blockers.md is the narrative; every load-
+# bearing upstream claim in it is tied to one of these needles
+# (in addition to SDP_CITATIONS above) so a clone update that
+# removes the evidence fails a test instead of leaving a stale
+# blocker claim. No web, no author contact, no purchases.
+BLOCKER_CITATIONS = (
+    ("cal-mstrobe-gates-off",
+     "repos/Custom-ID6-Apps/source/docs/MSTROBE_PATTERNS.md",
+     "MStrobe has no Park or speed check"),
+    ("cal-mstrobe-step-250",
+     "repos/Custom-ID6-Apps/source/docs/MSTROBE_PATTERNS.md",
+     "Steps much shorter than about 250 ms are untested"),
+    ("cal-gates-define",
+     "repos/Custom-ID6-Apps/source/native/src/mstrobe_worker.c",
+     "#define MSTROBE_GATES 0"),
+    ("cal-host-not-qnx-timing",
+     "repos/Custom-ID6-Apps/source/docs/BUILD.md",
+     "Host wall-clock results do not establish QNX "
+     "head-unit timing"),
+    ("cal-host-no-plugin",
+     "repos/Custom-ID6-Apps/source/docs/BUILD.md",
+     "They do not exercise BMW PluginApp"),
+    ("cal-airplay-gpl",
+     "repos/Custom-ID6-Apps/source/docs/BUILD.md",
+     "separate GPL-3 program"),
+    ("cal-go", "repos/Custom-ID6-Apps/source/go.mod",
+     "go 1.27.3"),
+    ("idd-w20204-alias",
+     "repos/iDriveDeck/source/docs/COMPATIBILITY.md",
+     "Both frameworks match V20153I"),
+    ("idd-w20204-f90",
+     "repos/iDriveDeck/source/docs/COMPATIBILITY.md",
+     "reported BoostDeck, ShiftDeck and Engine Fault Codes "
+     "working on an F90"),
+    ("idd-early-beta-pair",
+     "repos/iDriveDeck/source/docs/COMPATIBILITY.md",
+     "Other pairs are offered as early beta"),
+    ("idd-signed-updates-future",
+     "repos/iDriveDeck/CHANGELOG.md",
+     "future signed USB updates"),
+    ("idd-two-hash-qualify",
+     "repos/iDriveDeck/CHANGELOG.md",
+     "qualifies firmware variants by two matching framework "
+     "hashes"),
+    ("idd-split-node",
+     "repos/iDriveDeck/source/docs/PORTING.md", "hu-jacinto"),
+    ("idd-pillow",
+     "repos/iDriveDeck/source/docs/BUILD.md",
+     "Generate the RHMI resources with Python and Pillow"),
+    ("idd-static-not-runtime",
+     "repos/iDriveDeck/source/docs/BUILD.md",
+     "Static similarity alone does not establish runtime "
+     "compatibility"),
+    ("idd-go",
+     "repos/iDriveDeck/source/tools/desktop-installer/go.mod",
+     "go 1.27.3"),
+    ("owl-v234-untested",
+     "repos/dds-owldrive-mg1/CHANGELOG.md",
+     "v2.34 — 2026-12-13 · not yet tested on the car"),
+    ("owl-untested-meaning",
+     "repos/dds-owldrive-mg1/CHANGELOG.md",
+     "passed the host tests only"),
+    ("owl-early-beta-unproven",
+     "repos/dds-owldrive-mg1/installer/car_install.py",
+     "They are expected to load, but that is unproven"),
+    ("owl-libscreen-input",
+     "repos/dds-owldrive-mg1/tools/build.sh",
+     "libscreen.so.1 comes from the head-unit system dump"),
+    ("owl-pic-libgcc",
+     "repos/dds-owldrive-mg1/tools/build.sh",
+     "PIC libgcc.a"),
+    ("owl-diagbridge",
+     "repos/dds-owldrive-mg1/tools/build.sh",
+     "standalone QNX executable shipped beside every plugin"),
+)
+
+# Blocked native items at Phase 13: (item, class, unblocks).
+# class: sdp | framework-pair | toolchain | build-work |
+# car-capture | moe-decision. Nothing here is host-fixable on
+# this box; audit_native() measures the pass/blocked split.
+BLOCKED_ITEMS = (
+    ("licensed QNX SDP 6.5 qcc 4.4.2", "sdp",
+     "the maintainer decision + QNX licensing answer (routes A/B); "
+     "cost UNVERIFIED in clones"),
+    ("HU framework pair libApp/CoreFramework.A.so (link "
+     "input, never bundled)", "framework-pair",
+     "porter copy from the maintainer's HU, parked/read-only, hash "
+     "must match the pinned W20204I pair"),
+    ("runtime sonames libm/libsocket/libstdc++ + PIC "
+     "libgcc (link inputs)", "framework-pair",
+     "porter-supplied from authorized unit/SDP"),
+    ("libscreen.so.1 (only if full-screen renderer built)",
+     "framework-pair", "HU-dump link input, car provides "
+     "runtime copy; never redistributed"),
+    ("Go 1.27.3 desktop-installer toolchain", "toolchain",
+     "install Go on the build PC (absent here)"),
+    ("Python+Pillow RHMI resource generation", "toolchain",
+     "porter host setup; image bytes can differ by host"),
+    ("RHMI C++ plugin + DescFiles (real, not stub)",
+     "build-work", "SDP + framework pair + DescFile schema "
+     "from upstream XML"),
+    ("HSFZ transport + diagnostic-lease client + worker "
+     "mains", "build-work", "SDP build of the missing "
+     "native pieces (not compile-only)"),
+    ("witness acquisition (DA2E Park + engine state)",
+     "car-capture", "parked capture on the maintainer's car; decode "
+     "fails closed uncalibrated"),
+    ("history/CBS sequence C ports + accent file worker",
+     "build-work", "SDP build; host logic is the contract"),
+    ("MStrobe Park/speed gates compiled in "
+     "(MSTROBE_GATES=1) + FLM01 routine in payload",
+     "build-work", "SDP rebuild; shipped payload gates OFF, "
+     "FLM01 map itself car-proven 2026-12-14"),
+    ("twin-DME bank-balance + 36-registry presentation in "
+     "payload", "build-work", "native Codes/gauges; config "
+     "routes already close the asked set"),
+    ("273 Updates verify-only Ed25519 + signing ceremony",
+     "moe-decision", "the maintainer's key ceremony (Phase 13 dry-run "
+     "ready) + SDP build; bundles UNSIGNED until then"),
+    ("HealthOwlFS load on W20204I (early beta)",
+     "car-capture", "staged 264-alone first-open, parked"),
+    ("gateway reachability / foreign inventory / touch / "
+     "DID captures", "car-capture",
+     "the maintainer-approved parked session (PASS-SCAN first)"),
+    ("tune vendor / AirPlay GPL in-out / extras / hero",
+     "moe-decision", "the maintainer decisions; bytes never invented, "
+     "AirPlay GPL separate/personal-only"),
+)
+
+
+def verify_blocker_evidence(project_root=None):
+    """Re-check BLOCKER_CITATIONS against the clones on disk.
+    Same contract as verify_sdp_evidence: missing tree reports
+    every citation missing, never a silent pass."""
+    root = Path(project_root) if project_root else PROJECT_ROOT
+    rows = []
+    for cid, rel, needle in BLOCKER_CITATIONS:
+        text = _read(root / rel)
+        line = None
+        for n, raw in enumerate(text.splitlines(), 1):
+            if needle in raw:
+                line = n
+                break
+        rows.append({"id": cid, "path": rel, "needle": needle,
+                     "found": line is not None, "line": line})
+    counts = {}
+    for _item, cls, _unblocks in BLOCKED_ITEMS:
+        counts[cls] = counts.get(cls, 0) + 1
+    return {
+        "project_root": str(root),
+        "citations": rows,
+        "found": sum(1 for r in rows if r["found"]),
+        "total": len(rows),
+        "missing": [r["id"] for r in rows if not r["found"]],
+        "blocked_items": [
+            {"item": i, "class": c, "unblocks": u}
+            for i, c, u in BLOCKED_ITEMS],
+        "blocked_counts": counts,
+        "blocked_total": len(BLOCKED_ITEMS),
     }
 
 

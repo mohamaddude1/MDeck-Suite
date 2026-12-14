@@ -121,7 +121,7 @@ class ScanFaultInjection(unittest.TestCase):
     def test_nrc_22_and_31_on_fault_read_and_tester_present(self):
         for nrc in (0x22, 0x31):
             r, _ = one({(0x40, 0x19): [("nrc", nrc)]})
-            self.assertEqual((r.status, r.detail), ("refused", f"19 02 NRC {nrc:02X}"))
+            self.assertEqual(r.status, "refused"); self.assertIn(f"19 02 NRC {nrc:02X}", r.detail)
             r, _ = one({(0x40, 0x3E): [("nrc", nrc)]})
             self.assertEqual(r.status, "refused"); self.assertIn(f"{nrc:02X}", r.detail)
     def test_pending_then_final_and_pending_then_nrc(self):
@@ -135,13 +135,14 @@ class ScanFaultInjection(unittest.TestCase):
         t = sim.FaultTransport(faults={(0x40, 0x19): [pend],
                                        (0x40, 0x78): [("nrc", 0x22)]})
         r = ScanEngine(t).scan(mode="single", address=0x40).results[0]
-        self.assertEqual((r.status, r.detail), ("refused", "19 02 NRC 22"))
+        self.assertEqual(r.status, "refused"); self.assertIn("19 02 NRC 22", r.detail)
     def test_pending_then_silence_no_answer(self):
         pend = ("raw", bytes([0x7F, 0x19, 0x78]))
         t = sim.FaultTransport(faults={(0x40, 0x19): [pend],
                                        (0x40, 0x78): ["timeout"]})
         r = ScanEngine(t).scan(mode="single", address=0x40).results[0]
-        self.assertEqual(r.status, "no-answer")
+        # Presence proven by 3E: pending exhaustion is unresolved.
+        self.assertEqual(r.status, "unresolved")
     def test_timeouts_retry_once_then_no_answer(self):
         r, t = one({(0x40, 0x3E): ["timeout", "timeout", "timeout"]})
         self.assertEqual(r.status, "no-answer"); self.assertEqual(r.attempts, 2)

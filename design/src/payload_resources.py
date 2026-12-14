@@ -65,6 +65,12 @@ def car_picture():
     d = ImageDraw.Draw(im)
     # soft panel band + monochrome-blue signature, car is subject
     d.rounded_rectangle([10*S, 18*S, 368*S, 212*S], radius=18*S, fill=PANEL + (255,))
+    # Phase 12 integration: payload-resources/ is bundle-ingested
+    # (build_bundle.py extras-usb/mtools-picture.png), so it must
+    # carry ONLY the original programmatic car. The PNGWing hero
+    # variant lives in gitignored design/hero-art/
+    # (mtools-picture-hero.png, reference/personal, the maintainer decision
+    # pending; HERO-LICENCE.md) and must never be written here.
     car = render_car(348 * S)
     im.paste(car, (15 * S, 52 * S), car)
     x = 24
@@ -115,6 +121,9 @@ def preview(folder, name, conn, size, mode):
         fs -= 4
     R.txt(d, cx, h//2 - 6, name.upper(), R.XB(fs), TXT, anchor='ma')
     R.txt(d, cx, h//2 + fs + 14, f'connector {conn}', R.SB(20 if w < 1000 else 28), MUT, anchor='ma')
+    # Phase 12 integration: MStrobe preview here stays original
+    # art; the top-view hero variant is gitignored
+    # design/hero-art/MStrobe-59000-hero.png (reference/personal).
     im = im.resize(size, Image.LANCZOS).convert(mode)
     buf = io.BytesIO(); im.save(buf, 'PNG')
     data = buf.getvalue()
@@ -122,7 +131,17 @@ def preview(folder, name, conn, size, mode):
     return data
 
 if __name__ == '__main__':
-    manifest = {'bundle_target': 'mdeck-suite-9.2.1-rc1 (NOT yet integrated)',
+    manifest = {'bundle_target': '9.3.9-rc1 slim/full: mtools-picture '
+                                  'integrated as extras-usb/mtools-picture.png '
+                                  '(original programmatic art); previews NOT '
+                                  'in bundle',
+                'hero_artwork': 'PNGWing F90 lineart variants are NOT in '
+                                'payload-resources/: gitignored '
+                                'design/hero-art/mtools-picture-hero.png + '
+                                'MStrobe-59000-hero.png (reference/personal, '
+                                'design/HERO-LICENCE.md, the maintainer decision '
+                                'pending) -- excluded from slim/full bundles '
+                                'and public GitHub export',
                 'accent': {'mdeck_hex': '3FA9F5',
                            'ui_closest_custom': {'hex': '3399FF', 'hue_step': 21,
                                                  'strength': 'Strong (0.8)'},

@@ -30,7 +30,7 @@ def wpairs(acts):
 
 def running_strobe():
     s = StrobeGate()
-    assert s.start(GATE, NOW, confirm=True)[0]
+    assert s.start(GATE, NOW, confirm="strobe:start")[0]
     for ecu in (f90logic.BDC, f90logic.FLM_LEFT, f90logic.FLM_RIGHT):
         assert s.open_session(ecu, GATE, NOW)[0]
     return s
@@ -51,10 +51,17 @@ class TestAdapterParity(unittest.TestCase):
             self.assertTrue(ok)
             got += pairs(acts)
         self.assertEqual(got, wpairs(step))
-        # FLM whole-side == workers FLM frame (both sides, pwm range)
+        # FLM whole-side == workers FLM frame (both sides, pwm
+        # range).  Toggles paced 250 ms/side (2026-12-14), so
+        # advance the clock with a fresh gate each toggle.
+        t = NOW
         for side, bit in (("left", 4), ("right", 5)):
             for pwm in (1, 50, 100):
-                ok, _, acts = s.flm_whole_side(side, pwm, GATE, NOW)
+                t += 0.3
+                gate = VehicleGate(t=t, park=True, speed_kmh=0,
+                                   ignition_on=True,
+                                   engine_on=False)
+                ok, _, acts = s.flm_whole_side(side, pwm, gate, t)
                 self.assertTrue(ok)
                 st, step = w.strobe_step(1 << bit, pwm, 50, 1, 0, 0,
                                          confirm=1,
@@ -70,7 +77,7 @@ class TestAdapterParity(unittest.TestCase):
                          wpairs([w.strobe_timed_action(0x05, 1)]))
         # sessions == workers sessions for the full mask
         s2 = StrobeGate()
-        s2.start(GATE, NOW, confirm=True)
+        s2.start(GATE, NOW, confirm="strobe:start")
         got = []
         for ecu in (f90logic.BDC, f90logic.FLM_LEFT,
                     f90logic.FLM_RIGHT):
@@ -105,14 +112,14 @@ class TestAdapterParity(unittest.TestCase):
                              w.xdrive_write_action(target).data)
         # write path: adapter set_mode == workers start write
         xd.capability(b"\x62\xdb\xe1\x01")
-        ok, _, acts = xd.set_mode(0, GATE, NOW, confirm=True)
+        ok, _, acts = xd.set_mode(0, GATE, NOW, confirm="xdrive:0")
         self.assertTrue(ok)
         st, _, wacts, _ = w.XDrive().start(0, 1, 1, 0, 0, 1)
         self.assertEqual(pairs(acts), wpairs(wacts))
         # cached-target verify + restore == workers read/restore
         xd2 = writeops.XDrive()
         xd2.capability(b"\x62\xdb\xe1\x00")
-        ok, _, acts = xd2.set_mode(0, GATE, NOW, confirm=True)
+        ok, _, acts = xd2.set_mode(0, GATE, NOW, confirm="xdrive:0")
         self.assertEqual(pairs(acts),
                          wpairs([w.xdrive_read_action()]))
         self.assertEqual(pairs(xd.restore(NOW)),
@@ -122,7 +129,7 @@ class TestAdapterParity(unittest.TestCase):
         # f90 adapter drives workers.ClearFlow; every emitted byte
         # must equal the canonical sequence for the same replies.
         flow = f90logic.ClearFlow()
-        flow.record_snapshot(0x12, [("138104", 0x2F)], NOW)
+        flow.record_snapshot_reply(0x12, bytes.fromhex("59020c1381042f"), NOW)
         self.assertTrue(flow.request_clear(0x12, GATE, NOW)[0])
         ok, act = flow.confirm(0x12, ["138104"], GATE, NOW)
         self.assertTrue(ok)
@@ -240,9 +247,9 @@ class TestOffPathsUngated(unittest.TestCase):
             for kind in ("low", "high"):
                 ok, _, acts = s.beam(side, kind, False, MOVING, NOW)
                 self.assertTrue(ok, (side, kind))
+                # Routine stop, not whole-side PWM 0 (D-M6).
                 self.assertEqual(acts[0].payload,
-                                 w.flm_frame_action(
-                                     acts[0].ecu, 0).data)
+                                 w.flm_stop_action(acts[0].ecu).data)
         for kind, fn in (("low", 0x03), ("high", 0x05)):
             ok, _, acts = s.beam("both", kind, False, MOVING, NOW)
             self.assertTrue(ok, kind)

@@ -1,8 +1,15 @@
 # Signed updates design — MDeck Suite connector 273 (Phase 9)
 
 Design only; no signing key exists and none is invented here.
-Current bundles (host RC 10.0.0-rc1; installable 9.3.1-rc1
-slim/full with `.zip.sha256` sidecars) are **UNSIGNED** sha256 hash-chain:
+Current bundles (host RC 13.0.0-rc1, 36,937 B, sha256
+`6e4d873bb16ec9c28e63353507cda0629482e8a0e30d92dd13c6e3f9bccdc0b7`;
+installable 9.3.10-rc1 slim 8,862,743 B / 120 entries sha256
+`f00c1730000d13ebe9f2429a77e9f69408167f372cee9481e8a3f17ab0c9f6a1`
++ full 18,638,237 B / 215 entries sha256
+`72e8b1f2e6d7af7b7bebf6e3596a848b21220f0df6b8cbddb3ff5ed0e3f0092b`,
+with `.zip.sha256` sidecars; candidate 11/11, car-proven 0/11,
+MDeck-native QNX 0/15, overall 60-70%; record
+`docs/phase13-integration.md`) are **UNSIGNED** sha256 hash-chain:
 tamper-evident against the manifest, **not** authentic. The update
 path must refuse unsigned bundles; manual installer use compares
 the bundle sha256 out-of-band until signing exists. Tier:
@@ -11,7 +18,9 @@ built+mock-tested design + refusal semantics; not car-proven.
 ## Threat model
 Assets: head-unit plugin folders (code that runs in iDrive),
 backup/rollback integrity, the maintainer's car state (write features),
-NBT-AAD coexistence (never touched by updates).
+NBT-AAD coexistence (foreign via NBTApps, detection-only;
+never installed/updated/removed/renumbered/managed by MDeck
+or by updates).
 Adversaries / failures:
 1. Tampered bundle in transit (USB stick, download mirror, chat
    forward): modified payload, manifest, or licence notices.

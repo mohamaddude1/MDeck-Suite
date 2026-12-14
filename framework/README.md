@@ -374,3 +374,51 @@ exit 0 (691 tests incl. parallel teams' additions and
 test_phase12_signing 4; native vectors 2,839, workers 1,111
 lines at that run). Car-proven 0/11, MDeck-native QNX 0/15.
 Full record: `docs/phase12-team3-framework.md`.
+
+## Phase 12 FIX1 (framework/installer/licence)
+
+Canonical bundles bumped to **9.3.6-rc1** slim 8,924,856 B/120
+sha256 `e337ab8d...96e3` (conditional default 260-270, not
+clean) + full 18,737,063 B/215 sha256 `9bd192aa...8b12`
+(personal-only), UNSIGNED. Auditor A/B host-fixable items:
+signing-tool temp-symlink/key-perm/capped-read hardening,
+superseded slim+full rollback recovery (label-era exemption),
+zip polyglot/mode refusal, exact-version allowlist + filename
+pinning, journal schema strictness, commented/root manifest
+and nested diagbridge scan, backup chmod/bind-alias, safe
+library `require_external=True` defaults, exact per-file/row
+licence-label pinning (Airplay shell MIT-only, JackieZ123430,
+Owl ID6-adapted code), notice wording/separability, and
+provenance package-hash swap guard. Android Auto / NBT-AAD
+(installed via NBTApps) is foreign, detection-only, preserved
+byte-identical; no second AA path or HUD/cluster sender,
+HSFZ-only diagnostics. B12-1/2/3 substance remains
+the maintainer/upstream-gated (full personal-only, slim conditional).
+Full record: `docs/phase12-fix1-framework.md`.
+
+## Phase 12 FINAL INTEGRATION2 (9.3.9-rc1)
+
+Canonical installable bundles **9.3.9-rc1 slim** (8,931,691 B, 120 entries, sha256 `fe0b71a6bf40ac5d7588238cb98a2a695117d31dce90cbc22622b9901c291ea1`,
+conditional default 260-270, not clean) + **full** (18,743,910 B, 215 entries, sha256 `bdcf3e7884690deed1b4731b806b81c821eca9061e4edc7830e208bd653f090b`,
+personal-only); supersede 9.3.7 and older (evidence only; 9.3.8 failed-verify,
+never canonical, never reused).
+Sidecars OK, builder verify 0, rebuild byte-identical both at
+FINAL INTEGRATION2. Host RC **12.0.1-rc1** (36,657 B, UNSIGNED).
+Tests ci.sh **750 tests exit 0** (invariants + native logic **2,839 total / 2,663 unique** + workers **1,261 total / 971 unique** parity vectors gcc/ASan+UBSan) + bundle/installer **137/137** (16+19+20+9+19+16+15+13+10) = **887**; UI checker **ALL CHECKS PASS** (HU touch 18/18, installer 7/7, dims 26/26, contrast 36/36 night + 36/36 day, focus 25/25, state focus 99/99 +6 redirect +20 N/A = 125, state dims 38/38, hero band, grid/focus-pixel 50/50/primary-fill 56/56/font-floor/terminology/gallery/self-test). Percentages: candidate **11/11**, car-proven **0/11**, MDeck-native QNX **0/15**, overall judgement **60-70%** to car-proven v1 — unchanged band, not raised: Phase 12 closed host-side installer/licence/UI/F90-logic audit findings and parity blind spots, which reduces parked-session failure modes, but added no car proof and no native payload; cap remains 0/11, HealthOwlFS W20204I load unproven, SDP/native 0/15 UNVERIFIED, 273/twin-bank/MStrobe-gates-compiled-in missing, the maintainer decisions (parked session, extras/launcher, tune vendor, AirPlay, hero). Hero artwork: the maintainer-supplied PNGWing F90 lineart implemented design-only (screens 01/11/21/25, hero-car, states/gallery) as reference/personal art — **no redistribution licence**, depicts 2021 **LCI not pre-LCI**, likeness **UNVERIFIED**; source/derived art gitignored (`design/hero-src/`, `design/hero-art/`), **out of slim and full bundles and the public export**, builder hash-pins the original programmatic car picture so hero art cannot enter a bundle silently; full/personal inclusion **not added**, the maintainer decision pending (`design/HERO-LICENCE.md`) — integration
+restored the bundle-ingested car picture to original art and
+added a builder hash-pin guard; no bundle bytes changed.
+NBT-AAD/Android Auto is **foreign via NBTApps, detection-only**: MDeck never installs/updates/removes/renumbers/manages it, ships no second Android Auto path and no HUD/cluster sender, diagnostics HSFZ-only. Record: `docs/phase12-integration.md`.
+
+## Phase 13 INTEGRATION (9.3.10-rc1)
+
+Canonical **9.3.10-rc1 slim** (8,862,743 B, 120 entries, sha256
+`f00c1730000d13ebe9f2429a77e9f69408167f372cee9481e8a3f17ab0c9f6a1`,
+conditional, motif-free + source-sourced manifest/DescFile) +
+**full** (18,638,237 B, 215 entries, sha256
+`72e8b1f2e6d7af7b7bebf6e3596a848b21220f0df6b8cbddb3ff5ed0e3f0092b`,
+personal-only). Host RC **13.0.0-rc1** (36,937 B, UNSIGNED).
+Tests ci.sh **791 exit 0** (logic 2,839/2,663, workers 1,274/980)
++ bundle **147/147** = **938**; signing **9/9**; UI checker
+**ALL CHECKS PASS**. Candidate **11/11**, car-proven **0/11**,
+native QNX **0/15**, overall **60-70%** unchanged.
+Record: `docs/phase13-integration.md`.

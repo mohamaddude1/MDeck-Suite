@@ -83,8 +83,8 @@ APPS = (
               optional=True,
               note="tune slot staged; one vendor profile identified at first run (phase 9)"),
     MergedApp("MDeckUpdates",  273, ("ID6LibraryLab",), optional=True,
-              note="signed-update staging built+mock-tested; "
-                   "unsigned bundles refused (phase 9)"),
+              note="ABSENT in canonical bundles (273 reserved, "
+                   "unsigned, anti-downgrade unwired; Phase 12)"),
 )
 BY_NAME = {a.name: a for a in APPS}
 # Reserved, not an app in v1 (manifest s2): phase-2 single-launcher shell.

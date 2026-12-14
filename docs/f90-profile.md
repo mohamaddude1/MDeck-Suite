@@ -384,11 +384,33 @@ FLM01 lamps from shows.
   once (28-byte frame); stop `31 02 30 00`. Keep full 12-byte state
   per side, send the whole frame every change. Wrong channel count
   draws NRC `0x13`; start at 12 on this car.
-- **Channel→lamp map is incomplete.** Mapping is unpublished; the
-  original app only exposes ch0–ch9 (ch10/ch11 unreachable — do not
-  copy that bug). Until the maintainer's one-channel-at-a-time mapping session
-  names all 12 per side, the suite may only offer whole-side control
-  labelled as such, never invented per-element names.
+- **Channel→lamp map CAR-PROVEN on the maintainer's F90** (the maintainer remapped
+  parked 2026-12-14 07:30 CST; symmetric both sides `0x43`/`0x44`;
+  CHn = nth `32 <PWM>` pair in the frame). Tier: the channel map
+  only — not the whole MStrobe app, not on-HU execution.
+
+  | Element | Channels |
+  |---|---|
+  | DRL / ring | CH1 + CH10 |
+  | Low beam | CH2 + CH3 + CH9 |
+  | High beam | CH5 + CH7 |
+  | Cornering | CH6 |
+  | Side marker | CH4 |
+  | Nothing | CH8 + CH11 + CH12 |
+  | Front indicator | **no FLM01 channel exists** |
+
+  Front indicator therefore remains the mirror-repeater/BDC
+  held-output route (§5.3), which is why Boring Lights and
+  CalgonDD MStrobe fall back to mirror repeaters on this car.
+  MStrobe still never switches dipped/low beam on
+  (`lamp_allowed`): low channels are forced 0 in every composed
+  frame, map notwithstanding. Occasional FLM timeout when
+  toggling fast (observed 2026-12-14): MDeck paces FLM frame
+  toggles to ≥250 ms per side, coalesces identical frames, and
+  on timeout emits routine-stop hand-back plus a cooldown
+  (1 s, backoff ×2/×3/×4 on consecutive timeouts); hand-back/
+  stop itself is never paced. Pacing/cooldown values are host
+  bounds, not car facts.
 - **FLM02 path refused:** timed distribution DID `2E D6 DC …`
   (incl. fn `0x49` indicator "Blinken") is the FLM02 job and is
   refused on this FLM01 car. Do not send D6DC; probe `22 D7 A7`
@@ -433,9 +455,10 @@ Held until hand-back or ~15 s IO timeout; track every output written
 (incl. held-off) for hand-back. Corrections for this FLM01 car:
 
 - **Front indicators `0x0D`/`0x0E` are virtual:** accepted, nothing
-  lights. Front indicator L/R must drive that side's FLM01 channels
-  (whole headlight until the indicator channel is mapped) **plus**
-  mirror/repeater output `0x10`/`0x11`, which **do work**.
+  lights, and there is **no front-indicator channel on FLM01**
+  (car-proven map §5.1). Front indicator L/R is the
+  mirror/repeater output `0x10`/`0x11` only, which **does work**
+  (steady on/off in manual control).
 - **Individual low/high beam via BDC outputs `0x01`/`0x02`/`0x07`/`0x08`
   is accepted-but-invisible** — beams live in FLM01. Per-side beam =
   FLM side only; adding BDC timed fn `0x03`/`0x05` lights **both**
@@ -651,7 +674,7 @@ clue — log it per ECU; that diff is the diagnostic product of the gate.
 | CalgonDD Game Room | — | 1280x480, V20153I, non-touch, one car | 1440x540 touch W20204I untested; parked beta only if wanted |
 | st1ng CarPlay Advanced / Klepic95 G-series / ftojke HUD | — | MINI/F30 MOST; G30 520d Y23236I; G30 Y21432J hash-gated | G-series Ethernet KOMBI unproven/conflicts with NBT-AAD; W20204I likely self-skips; blocked by §6 cluster gate regardless |
 | FreZZZeR nbtevo-diag + evocode (PC) | Transport class proven externally on this car via MLights/MRadar/MCoding | F30 N57 tested; scalings do not transfer | PC read-only diagnostics OK now; no clear/coding/FSC/root/fw writes |
-| MLights (phone, ENET) | **Yes** — BDC/FLM01 lighting, hand-back, STOP, voltage, 36-ECU probe | — | On-HU port untested; FLM channel map incomplete (§5.1) |
+| MLights (phone, ENET) | **Yes** — BDC/FLM01 lighting, hand-back, STOP, voltage, 36-ECU probe | — | On-HU port untested; FLM channel map car-proven 2026-12-14 (§5.1, map tier only) |
 | MRadar (phone, ENET) | **Yes** — functional fault read 36/36, clear, radar correction reset with BDC state precondition | — | Suite v1 still ships read-only (§4.4) |
 | MCoding (phone, ENET) | **Yes** — 36/36 scan, KAFAS `0x5D`, 56 Mode 01 PIDs, ident/CAFD match | — | Coding writes remain gated/disabled; not an HU app |
 | New suite MScan/full-scan page | — | OwlDrive/nbtevo-diag are prior art | Blocked until §6 PASS-SCAN; read-only v1 (§4) |
@@ -665,7 +688,7 @@ clue — log it per ECU; that diff is the diagnostic product of the gate.
 2. HU internal gateway endpoint + lease behaviour on this car (§6 probe).
 3. CAN box identity/purpose; module stored mileages recorded before
    any unplug (§6.1). No GitHub documentation found for the box.
-4. FLM01 ch0–ch11 lamp map, both sides; per-output visible/invisible
+4. ~~FLM01 lamp map~~ DONE 2026-12-14 (§5.1, car-proven, symmetric, no indicator channel); per-output visible/invisible
    list; dimming linearity; routine-refusal conditions (§5).
 5. Mode 01 bank attribution (`0x12` vs `0x13`) and per-PID two-state
    validation; every Tier-B BMW DID scaling (§3.2).

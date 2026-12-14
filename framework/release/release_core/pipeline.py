@@ -4,15 +4,18 @@ source -> staging -> bundle -> verify -> synthetic apply -> verify
 -> write-sequence simulation -> rollback -> exact pre-state, plus
 reproducibility (build twice, byte-identical) and tamper refusal.
 
-Version: 10.0.0-rc1 (bundle.RC_VERSION).  7.0.0-rc1 (Phase 7) and
-9.0.0-rc1 (Phase 9) are superseded and never reused for new content;
-Phase 10 audit-D logic fixes changed the writeops manifest, hence
-the major bump.  -rc1: no QNX payload exists (A=0), UNSIGNED hash-chain,
+Version: 13.0.0-rc1 (bundle.RC_VERSION).  7.0.0-rc1 (Phase 7),
+9.0.0-rc1 (Phase 9), 10.0.0-rc1 (Phase 10), 12.0.0-rc1 and
+12.0.1-rc1 (Phase 12) are superseded and never reused for new
+content; Phase 13 audit-D tier wording changed the writeops
+manifest bytes, hence the 13.0.0 bump.  -rc1: no QNX payload exists (A=0), UNSIGNED hash-chain,
 installable on a car = 0%.  Nothing connects to a car; --apply to a
 real HU is refused by the CLI (exit 2).  Synthetic-HU apply/rollback
-is full: all 14 connectors 260-273 staged (271 AirPlay notice-only
-GPL separate, 272 tune slot, 273 signed-updates), foreign NBT-AAD /
-NBTApps byte-identical throughout, never staged or touched.
+rehearses all 14 allocation connectors 260-273 as placeholders
+(271 AirPlay notice-only GPL separate, 272 tune slot, 273 Updates
+ABSENT from the canonical bundles -- placeholder rehearsal only,
+not a shipped Updates app), foreign NBT-AAD / NBTApps
+byte-identical throughout, detection-only, never staged or touched.
 """
 import hashlib
 import json
@@ -24,7 +27,7 @@ from .rc_rehearsal import stage_from_bundle
 from mdeck import demo, installer, writeops  # noqa: E402
 from mdeck.installer import Refusal  # noqa: E402
 
-PIPELINE_VERSION = _bundle.RC_VERSION      # 10.0.0-rc1
+PIPELINE_VERSION = _bundle.RC_VERSION      # 13.0.0-rc1
 ALL_SELECTION = tuple(a.name for a in installer.APPS)   # 260-273
 
 
@@ -36,7 +39,8 @@ def run_pipeline(workdir, inventory_path, version=PIPELINE_VERSION,
                  train="NBTevo_W20204I", log=print):
     """Full pipeline rehearsal in a fresh/empty workdir.  Returns a
     report dict; raises Refusal on any failed check."""
-    if version in ("7.0.0-rc1", "9.0.0-rc1"):
+    if version in ("7.0.0-rc1", "9.0.0-rc1", "10.0.0-rc1",
+                   "12.0.0-rc1", "12.0.1-rc1"):
         raise Refusal(f"{version} is a superseded historical bundle; "
                       "never reuse it for new content (use "
                       f"{PIPELINE_VERSION})")
@@ -96,12 +100,24 @@ def run_pipeline(workdir, inventory_path, version=PIPELINE_VERSION,
           "writeops manifest canonical, AirPlay GPL notice-only, "
           "NBT-AAD absent, no binary payload")
     wm = json.loads(writeops_text)
-    check("write-features-staged",
+    check("write-features-tiered",
           {f["connector"] for f in wm["features"]}
-          == {263, 264, 265, 266, 267, 269, 272, 273}
+          == set(range(260, 271)) | {272, 273, 274}
+          and len(wm["features"]) == 17
+          and all("mock-tested" in f["tier"]
+                  for f in wm["features"]
+                  if f["connector"] not in (273, 274))
+          and all("placeholder plan only" in f["tier"]
+                  for f in wm["features"]
+                  if f["connector"] in (263, 266, 270))
+          and [f["tier"] for f in wm["features"]
+               if f["connector"] == 273][0].startswith("ABSENT")
+          and [f["tier"] for f in wm["features"]
+               if f["connector"] == 274][0].startswith("ABSENT")
           and all(f["car_proven"] is False for f in wm["features"]),
-          "write features 263-273 staged built+mock-tested, "
-          "car_proven=False throughout (honest tier)")
+          "write features 260-270+272 tiered per feature "
+          "(263/266/270 placeholder-only), 273 ABSENT, 274 "
+          "reserved, car_proven=False throughout (honest tier)")
 
     # 3. tamper refusal (byte flip + forged signed flag)
     raw = bytearray(b1.read_bytes())

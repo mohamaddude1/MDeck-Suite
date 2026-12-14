@@ -287,7 +287,7 @@ class UpdateStatus:
                    'refused-gate', 'refused-unsigned',
                    'refused-train']
     current_version: str              # packaging/bundle version verbatim
-                                      # (current bundle 7.0.0-rc1);
+                                      # (current bundle 9.3.10-rc1);
                                       # never an invented "1.0"
     available_version: str | None
     channel: Literal['none'] = 'none'  # no channel in v1; renders
@@ -450,8 +450,8 @@ UNVERIFIED; HealthOwlFS first-open and 0/11 car proof pending.
 
 Supersedes bundle-truth wording in earlier Phase 10 sections above.
 Screens/checker/gallery/guide now carry 9.3.x slim/full truth:
-slim 8.9 MB default-only, full 18.7 MB with personal-only optionals,
-default 11 apps 260-270 = 67.0 MB; exact-36 seed shipped
+slim 8.9 MB default-only, full 18.6 MB with personal-only optionals,
+default 11 apps 260-270 = 66.9 MB; exact-36 seed shipped
 (units.prefs in HealthOwlFS 264, registry presentation still native
 concept); 265 menu text Strobe (parked only), gates OFF;
 271/272/105 personal-only (full only, --allow-personal-only, none in
@@ -512,8 +512,8 @@ docs/phase12-team2-ui.md. Before copies: rounds/p12-before/.
 ## Phase 12 fix2 note (audit C C12-02..06 + lows + NBT-AAD foreign)
 
 Supersedes earlier wording wherever it differs. Bundle truth
-9.3.5-rc1: slim 8,917,300 B (120 entries), full 18,728,569 B
-(215 entries), default 67.0 MB / 106 files; installer rails + 13
+9.3.10-rc1: slim 8,862,743 B (120 entries), full 18,638,237 B
+(215 entries), default 66.9 MB / 106 files; installer rails + 13
 carry the exact version, gallery/current docs exact bytes,
 checker fails on a bump until relabelled.
 Design zone x180..1140 is inferred, NOT proven touch; proven key
@@ -541,3 +541,42 @@ MDeck, no second AA path, no HUD/cluster sender. Checker guards
 all of the above with negative self-tests.
 Detail: docs/phase12-fix2-ui.md. Before copies:
 rounds/p12fix2-before/.
+
+## Phase 13 binding note (hit slop + parity + capture)
+
+Bundle truth 9.3.10-rc1: slim 8,862,743 B (120 entries), full
+18,638,237 B (215 entries). A native renderer must implement hit
+slop exactly as `layout.hit_targets()`: tap accepted up to 5px
+outside the visible rect, clamped x180..1140 / y48..494, hit
+rects never overlapping, status-only rows never acquiring a hit
+rect. Touch and controller element sets are identical per screen
+(focusable + disabled-with-reason); a renderer that adds a
+touch-only or controller-only element breaks the contract and
+the checker parity rule. Touch beyond proven key row x316..1124
+is UNVERIFIED (49/92 targets outside it); first-install capture
+protocol and decision rules are in phase13-ui.md — until it
+runs, the controller is the fallback and no screen may claim
+touch works. Hero 2021 LCI lineart (pre-LCI car, likeness
+UNVERIFIED) is design-only, never in bundles, never in the
+public export; checker censuses bundle entry names for it.
+NBT-AAD foreign via NBTApps, detection-only/status-only, never
+installed/updated/removed/renumbered by MDeck, no second AA
+path, no HUD/cluster sender (unchanged).
+
+## Phase 13 fix binding note (audit C)
+
+Bundle truth 9.3.10-rc1: slim 8,862,743 B (120 entries), full
+18,638,237 B (215 entries). A renderer must draw the footer
+input hints as a plain DISPLAY ONLY legend, never as tappable
+chips; legend elements acquire no hit rect and no focus. Restore
+backup must never be rendered blue-filled/promoted on any screen
+or state and never hold default focus. Any bundle version a
+screen states must equal the runtime bundle truth; superseded
+versions fail the checker generically. Touch beyond proven key
+row x316..1124 UNVERIFIED (49/92 outside it); controller is the
+fallback; capture protocol in phase13-ui.md. Hero 2021 LCI
+lineart (pre-LCI car, likeness UNVERIFIED) design-only, never in
+bundles, never in the public export. NBT-AAD foreign via
+NBTApps, detection-only, never
+installed/updated/removed/renumbered by MDeck, no second AA
+path, no HUD/cluster sender.

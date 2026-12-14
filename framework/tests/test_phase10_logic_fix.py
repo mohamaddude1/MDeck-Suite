@@ -33,24 +33,27 @@ class TestCanonicalParity(unittest.TestCase):
         for variant in (1, 2, 3, 4):
             for mode, num in (("open", 1), ("closed", 2)):
                 flap = writeops.ExhaustFlap(variant=variant)
-                ok, _, acts = flap.set_mode(mode, GATE, NOW, confirm=True)
+                ok, _, acts = flap.set_mode(mode, GATE, NOW, confirm=f"flap:{mode}")
                 st, want = w.flap_actions(num, variant, 1, 1, 0, 0, 1)
                 self.assertTrue(ok)
+                # Adapter emits 0x12 only; 0x13 conditional in want.
                 self.assertEqual([(a.ecu, a.payload) for a in acts],
-                                 [(a.ecu, a.data) for a in want])
+                                 [(want[0].ecu, want[0].data)])
+                self.assertTrue(want[1].condition)
             flap = writeops.ExhaustFlap(variant=variant)
             hb = flap.handback(NOW, always=True)
             st, want = w.flap_actions(0, variant, 2, -1, 9, 9, 0)
             self.assertEqual([(a.ecu, a.payload) for a in hb],
-                             [(a.ecu, a.data) for a in want])
+                             [(want[0].ecu, want[0].data)])
 
     def test_cbs_and_xdrive_bytes_parity(self):
         for item in w.CBS_OFFERED:
             for version in (5, 6):
+                # Standalone CBS reset refused (sequence required).
                 st, acts = w.cbs_reset_plan(item, version, 1, 0, 0, 1, 1)
-                self.assertEqual(writeops.cbs_reset_request(item, version),
-                                 acts[0].data)
-                self.assertEqual(writeops.cbs_owner(item), acts[0].ecu)
+                self.assertEqual(acts, [])
+                self.assertIsNone(
+                    writeops.cbs_reset_request(item, version))
         xd = writeops.XDrive()
         self.assertEqual([a.payload for a in xd.restore(NOW)],
                          [a.data for a in w.XDrive().restore_plan()[1]])
@@ -108,20 +111,20 @@ class TestFlapProbe(unittest.TestCase):
 
     def test_handback_auto_never_blocked_by_owner(self):
         flap = writeops.ExhaustFlap(variant=2)
-        flap.set_mode("open", GATE, NOW, confirm=True)
+        flap.set_mode("open", GATE, NOW, confirm="flap:open")
         ok, _, acts = flap.set_mode("auto", MOVING, NOW,
                                     other_owner="tune")
         self.assertTrue(ok)
         self.assertEqual([a.payload for a in acts],
-                         [b"\x2f\x60\xfd\x00"] * 2)
+                         [b"\x2f\x60\xfd\x00"])  # 0x12 first
 
     def test_unacked_force_handback_and_state(self):
         flap = writeops.ExhaustFlap(variant=2)
-        flap.set_mode("open", GATE, NOW, confirm=True)
+        flap.set_mode("open", GATE, NOW, confirm="flap:open")
         self.assertEqual(flap.mode, "auto")       # pre-ack (D-M5)
         self.assertTrue(flap.held)
         hb = flap.handback(NOW)                   # not a no-op (D-M4)
-        self.assertEqual(len(hb), 2)
+        self.assertEqual(len(hb), 1)  # chain head; replies drive rest
         self.assertFalse(flap.held)
 
 
@@ -182,7 +185,7 @@ class TestFaultClear(unittest.TestCase):
 
     def test_f90_adapter_sequence_and_deadlock_recovery(self):
         c = ClearFlow()
-        c.record_snapshot(0x12, [("138104", 0x2F)], 0)
+        c.record_snapshot_reply(0x12, bytes.fromhex("59020c1381042f"), 0)
         c.request_clear(0x12, VehicleGate(0, True, 0, True, False), 0)
         ok, act = c.confirm(0x12, ["138104"],
                             VehicleGate(0, True, 0, True, False), 0)
@@ -192,15 +195,14 @@ class TestFaultClear(unittest.TestCase):
                          ["19020c"])
         c.record_reread(0x12, None, 2)
         self.assertEqual(c.state, "reread-unknown")
-        # plain snapshot does not re-arm (phase-6 invariant)...
-        c.record_snapshot(0x12, [("138104", 0x2F)], 3)
-        c.request_clear(0x12, VehicleGate(3, True, 0, True, False), 3)
-        ok, why = c.confirm(0x12, ["138104"],
-                            VehicleGate(3, True, 0, True, False), 3)
-        self.assertFalse(ok)
-        self.assertIn("unresolved", why)
+        # Plain snapshot neither re-arms (phase-6) nor abandons
+        # the outstanding sequence (Phase 13 D-M3): it refuses.
+        with self.assertRaises(ValueError):
+            c.record_snapshot_reply(
+                0x12, bytes.fromhex("59020c1381042f"), 3)
+        self.assertEqual(c.state, "reread-unknown")
         # ...explicit resolve with fresh read does (D-M6)
-        ok, _ = c.resolve_unresolved(0x12, [("138104", 0x2F)], 4)
+        ok, _ = c.resolve_unresolved_reply(0x12, bytes.fromhex("59020c1381042f"), 4)
         self.assertTrue(ok)
         c.request_clear(0x12, VehicleGate(4, True, 0, True, False), 4)
         ok, act = c.confirm(0x12, ["138104"],
@@ -225,7 +227,7 @@ class TestAccentPlaceholder(unittest.TestCase):
     def test_writeops_placeholders_never_sent(self):
         at = writeops.AccentTools()
         ok, _, acts = at.apply_accent("copper", True, GATE, NOW,
-                                      confirm=True)
+                                      confirm="accent:copper")
         self.assertTrue(ok)
         self.assertTrue(all(a.placeholder and not a.sendable
                             and a.ecu == 0 for a in acts))
@@ -234,12 +236,12 @@ class TestAccentPlaceholder(unittest.TestCase):
         self.assertIsNotNone(err)
         self.assertEqual(t.sent, [])
         la = writeops.LaunchArm()
-        ok, _, acts = la.arm(GATE, NOW, confirm=True, speed_kmh=0)
+        ok, _, acts = la.arm(GATE, NOW, confirm="launch:arm", speed_kmh=0)
         self.assertTrue(all(not a.sendable for a in acts))
 
     def test_accent_state_pre_ack(self):
         at = writeops.AccentTools()
-        at.apply_accent("copper", True, GATE, NOW, confirm=True)
+        at.apply_accent("copper", True, GATE, NOW, confirm="accent:copper")
         self.assertIsNone(at.applied)
         at.ack(True)
         self.assertEqual(at.applied, "copper")
@@ -270,7 +272,7 @@ class TestStrobeLampAllowed(unittest.TestCase):
 
     def test_f90_generic_channel_closed(self):
         s = StrobeGate()
-        s.start(GATE, NOW, confirm=True)
+        s.start(GATE, NOW, confirm="strobe:start")
         s.open_session(f90logic.BDC, GATE, NOW)
         for bad in (0x01, 0x02, 0x12, 0x13, 0x30, 0xFE, 0x0D):
             self.assertFalse(s.hold_output(bad, 100, GATE, NOW)[0],
@@ -293,7 +295,9 @@ class TestStrobeLampAllowed(unittest.TestCase):
         self.assertEqual(acts[0].payload.hex(), "2f4501002000")
         ok, _, acts = s.front_indicator("right", False, MOVING, NOW)
         self.assertTrue(ok)
-        self.assertEqual([a.ecu for a in acts], [0x44, 0x40])
+        # No FLM01 indicator channel (car-proven 2026-12-14):
+        # mirror release only.
+        self.assertEqual([a.ecu for a in acts], [0x40])
 
 
 class TestMediums(unittest.TestCase):
@@ -316,24 +320,21 @@ class TestMediums(unittest.TestCase):
                                           300, NOW)
         self.assertFalse(sr.request(0x01, 6, before, GATE, NOW,
                                     confirm_item=True)[0])   # True != 1
-        self.assertTrue(sr.request(0x01, 6, before, GATE, NOW,
-                                   confirm_item=0x01,
-                                   cluster_version=6)[0])
+        # Caller-asserted before-state refused (sequence required).
+        self.assertFalse(sr.request(0x01, 6, before, GATE, NOW,
+                                    confirm_item=0x01,
+                                    cluster_version=6)[0])
         self.assertFalse(sr.verify({"avail": "x"})[0])
-        self.assertTrue(sr.unresolved)
+        self.assertFalse(sr.unresolved)
         self.assertFalse(sr.request(0x01, 6, before, GATE, NOW,
                                     confirm_item=0x01)[0])  # no resend
-        # Phase 11: refusal reason is read at the cluster 0x60
-        # (CBS 6 only), never at the item owner 0x12.
-        refusal = sr.refusal_read_action()
-        self.assertEqual(refusal[0].payload, b"\x22\x10\x02")
-        self.assertEqual(refusal[0].ecu, 0x60)
-        self.assertTrue(sr.verify(writeops.cbs_bound_state(
+        self.assertEqual(sr.refusal_read_action(), [])
+        self.assertFalse(sr.verify(writeops.cbs_bound_state(
             0x01, 0x12, 6, 0x64, 4, 1500, NOW), NOW)[0])
 
     def test_history_backup_preview(self):
         rec = bytes([1, 1, 0x07, 0xE8, 0, 0, 0, 0, 0, 1]
-                    + [0] * 7 + [1, 1] + [1, 1, 0, 0, 0, 0, 0, 0])
+                    + list(b"BMW\x00\x00\x00\x00") + [1, 1] + [1, 1, 0, 0, 0, 0, 0, 0])
         self.assertEqual(len(rec), 27)
         self.assertEqual(w.history_plan(0, rec, 1, 0, 0, 1)[0],
                          w.GATE)
@@ -342,8 +343,8 @@ class TestMediums(unittest.TestCase):
                                         preview=b"\xbb")[0], w.INVALID)
         st, acts = w.history_plan(0, rec, 1, 0, 0, 1,
                                   backup_saved=1, preview=rec)
-        self.assertEqual(st, w.OK)
-        self.assertEqual(acts[0].ecu, 0x63)   # HU, never KOMBI
+        # Standalone add refused; HistoryChange sequence required.
+        self.assertEqual((st, acts), (w.UNRESOLVED, []))
 
     def test_xdrive_bounded_and_restore_always(self):
         xd = w.XDrive()
@@ -356,11 +357,13 @@ class TestMediums(unittest.TestCase):
         self.assertEqual((st, state, acts), (w.UNRESOLVED, 4, []))
         wo = writeops.XDrive()
         wo.capability(b"\x62\xdb\xe1\x01")
-        self.assertEqual(len(wo.restore(NOW)), 2)   # cached AWD too
+        self.assertEqual(len(wo.restore(NOW)), 1)  # write; reply->read
+        wo.write_reply(b"\x6e\xdb\xe1", 1)
+        self.assertEqual(len(wo.pending_actions), 1)
         self.assertTrue(wo.readback(b"\x62\xdb\xe1\x01", 1)[0])
         self.assertIsNone(wo.capability(b"\x62\xdb\xe1\x07"))  # garbage
         wo.capability(b"\x62\xdb\xe1\x01")
-        wo.set_mode(0, GATE, NOW, confirm=True)
+        wo.set_mode(0, GATE, NOW, confirm="xdrive:0")
         for _ in range(5):   # 6 sends total incl. first
             self.assertTrue(wo.write_reply(b"\x7f\x2e\x21", 0)[1])
         self.assertFalse(wo.write_reply(b"\x7f\x2e\x21", 0)[1])
@@ -376,15 +379,17 @@ class TestMediums(unittest.TestCase):
         twin = {1: {0x12: b"\x2e\x01", 0x13: b"\x2e\x01"},
                 2: {0x12: b"\x2e\x02", 0x13: b"\x2e\x02"}}
         self.assertTrue(ts.identify("mhd", twin, 1)[0])
-        ts.set_slot(2, GATE, NOW, confirm=True)
+        ts.set_slot(2, GATE, NOW, confirm="tune:2")
         self.assertEqual(ts.current, 1)             # pre-ack D-M5
-        ts.readback(2)
+        ts.readback({0x12: 2, 0x13: 2})
         self.assertFalse(ts.restore_previous(MOVING, NOW,
-                                             confirm=True)[0])
-        self.assertTrue(ts.restore_previous(GATE, NOW, confirm=True)[0])
+                                             confirm="tune:1")[0])
+        self.assertTrue(ts.restore_previous(GATE, NOW,
+                                            confirm="tune:1")[0])
 
     def test_586f_signed(self):
-        self.assertEqual(w.decode_586f_milli_bar(0xFF9C), -100)
+        # Unsigned upstream form: sentinel/high raw UNKNOWN.
+        self.assertEqual(w.decode_586f_milli_bar(0xFF9C), w.UNKNOWN)
         rec = rehearsal.parse_did_reply(0x12, 0x586F,
                                         b"\x62\x58\x6f\xff\x9c")
         self.assertEqual(rec["candidate_decodes"],

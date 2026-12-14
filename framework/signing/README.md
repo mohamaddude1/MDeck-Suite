@@ -1,4 +1,4 @@
-# Bundle signing (Phase 12, pin-ready, still UNSIGNED)
+# Bundle signing (Phase 13, pin-ready, still UNSIGNED)
 
 `mdeck_sign.py` implements the Ed25519 design in
 `docs/signed-updates.md` on the PC: `keygen` / `pin` / `sign` /
@@ -9,7 +9,7 @@ plus a pin: `--pubkey <hex|base64|pin-file>` or
 `--counter-state <file>` anti-downgrade memory.
 
 Honest state: **no release key exists and current bundles
-(9.3.5-rc1 slim/full) are UNSIGNED.** The embedded pin slot in
+(9.3.10-rc1 slim 8,862,743 B/120 + full 18,638,237 B/215) are UNSIGNED.** The embedded pin slot in
 the installer (`PINNED_PUBKEYS_HEX`) is empty and
 `REVOKED_KEY_IDS` is empty. Authenticity today is the
 out-of-band sha256. A signature only authenticates against a
@@ -18,6 +18,20 @@ signing with a fresh rehearsal key proves the mechanism, not
 authenticity, and the tools say so. `keygen` refuses to write
 a private key inside this project tree or over an existing
 file; pin files are public data and refuse overwrite too.
+Phase 12 FIX1: seed files must be 0600 (group/world-accessible
+seeds refuse), symlinks/oversized/duplicate-JSON-key files
+refuse everywhere, temps are O_EXCL|O_NOFOLLOW, counters are
+bounded, and signing a real mdeck-suite bundle requires its
+released filename, current version and `--counter-state`
+(superseded bundles refuse to sign).
+Phase 12 FIX2 (R-A1/R-A2/R-A8): a real-named bundle must pass
+the installer's own `load_bundle` validation (exact version,
+allowlists, exact attribution labels, every file hash) before
+signing or verifying -- a crafted manifest with symlink/FIFO/
+traversal entries refuses; entry types/names and local-vs-
+central zip headers are strict for every bundle; all reads
+are FIFO-safe (O_NONBLOCK + fstat); the counter is claimed
+in counter-state BEFORE the envelope is written.
 
 ## Rehearsal (throwaway key, outside the repo, delete after)
 
@@ -25,11 +39,11 @@ file; pin files are public data and refuse overwrite too.
         --out /tmp/rehearsal.key --pin-out /tmp/pin.json
     python3 framework/signing/mdeck_sign.py sign \
         --key /tmp/rehearsal.key \
-        --bundle framework/installable-routes/dist/mdeck-suite-9.3.5-rc1-slim.zip \
+        --bundle framework/installable-routes/dist/mdeck-suite-9.3.10-rc1-slim.zip \
         --release-counter 1 --out /tmp/bundle.sig.json \
         --counter-state /tmp/counter.json
     python3 framework/signing/mdeck_sign.py verify \
-        --bundle framework/installable-routes/dist/mdeck-suite-9.3.5-rc1-slim.zip \
+        --bundle framework/installable-routes/dist/mdeck-suite-9.3.10-rc1-slim.zip \
         --signature /tmp/bundle.sig.json --pubkey /tmp/pin.json
     # or: --fingerprint "<grouped fingerprint from keygen>"
 
@@ -75,11 +89,28 @@ Installer side, same pin:
    even when valid). Honest limit: an installer that never
    receives the revocation build cannot know.
 
-Anti-downgrade state format (`mdeck-counter-state` v1) is
-shared by signer and installer: `{format, kind,
-signing_key_id, highest_release_counter, bundle}` — public
-data, atomically replaced, malformed state refuses rather
-than resetting. Backup `.done` journals are also checked by
-the installer when present. A different signing key is
-treated as rotation (allowed, state re-anchored); the
-fingerprint publication is the trust decision there.
+Anti-downgrade state format (`mdeck-counter-state` v2) is
+shared by signer and installer: `{format, kind, keys:
+{key_id: {highest_release_counter, bundle}}}` — a per-key
+map, public data, atomically replaced, malformed state
+refuses rather than resetting. v1 single-key files still
+read and migrate on next claim. Rotation adds a new key's
+entry without erasing the old key's memory; the fingerprint
+publication is the trust decision there. Backup `.done`
+journals are also checked by the installer when present.
+While no release key exists, counter memory is still opt-in:
+a signed install without `--counter-state`/`--min-release-
+counter` warns loudly that no memory will be kept.
+
+## Phase 13 ceremony dry-run (no real key)
+
+`ceremony_dryrun.py` rehearses the ceremony mechanics on a
+synthetic bundle with a throwaway key created outside the tree
+and deleted before return; `--checklist` prints the C01-C14
+ceremony checklist and creates nothing. Canonical 9.3.10-rc1
+slim/full are only read (hash/sidecar/unsigned) and stay
+UNSIGNED. Record: `docs/phase13-signing-ceremony.md`; tests:
+`framework/signing/test_ceremony_dryrun.py`. One blocking
+decision it surfaces: slim+full envelopes cannot share one
+release counter under one counter-state file, so the counter
+allocation must be decided before a real key is generated.

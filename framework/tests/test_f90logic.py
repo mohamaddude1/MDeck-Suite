@@ -85,7 +85,7 @@ class BankBalance(unittest.TestCase):
             sample(R, 0, 220, amb=None), sample(L, 0, 200, amb=None), 0)
         self.assertEqual(r.status, "unknown")
         self.assertIsNone(r.headline_kpa)
-        self.assertEqual(r.delta_abs_kpa, 20.0)
+        self.assertIsNone(r.delta_abs_kpa)  # gauge delta unknown
 
     def test_pct_none_near_zero_boost_no_inf(self):
         r = feed(alerting(), 0, 105, 100)   # gauges 5 / 0
@@ -190,11 +190,17 @@ class ScanLogic(unittest.TestCase):
             self.assertFalse(ok)
             self.assertIn("HSFZ-only", why)
 
-    def test_nbt_aad_active_hsfz_allowed(self):
+    def test_nbt_aad_active_hsfz_refused_busy(self):
+        # Phase 13 D-L1: one coexistence rule, collector and
+        # ScanPlan agree -- active = busy, no contention.
         p = ScanPlan("quick")
         ok, why = p.start(True, transport="HSFZ", nbt_aad_active=True)
+        self.assertFalse(ok)
+        self.assertIn("busy", why)
+        self.assertIn("detection-only", why)
+        ok, _ = ScanPlan("quick").start(True, transport="HSFZ",
+                                        nbt_aad_active=False)
         self.assertTrue(ok)
-        self.assertIn("NBT-AAD active", why)
 
     def test_background_refused(self):
         ok, _ = ScanPlan("quick").start(True, foreground=False)
@@ -277,7 +283,7 @@ class ScanLogic(unittest.TestCase):
         """Logic plan + real ScanEngine + SimTransport (F90 fixture:
         BDC/HU faults, KAFAS 0x78-then-ok at 0x5D, silent seats)."""
         plan = ScanPlan("full")
-        ok, _ = plan.start(lease_available=True, nbt_aad_active=True)
+        ok, _ = plan.start(lease_available=True, nbt_aad_active=False)
         self.assertTrue(ok)
         report = ScanEngine(SimTransport()).scan(mode="full")
         for r in report.results:
@@ -298,7 +304,7 @@ def gate(t=0, park=True, speed=0, ign=True, engine=False):
 class FaultClear(unittest.TestCase):
     def setUp(self):
         self.f = ClearFlow()
-        self.f.record_snapshot(R, [("138104", 0x2F)], t=0)
+        self.f.record_snapshot_reply(R, bytes.fromhex("59020c1381042f"), t=0)
 
     def test_status_decode_and_detail_render(self):
         self.assertEqual(decode_status(0x2F),
@@ -319,7 +325,7 @@ class FaultClear(unittest.TestCase):
             self.assertIn("clear-all refused", why)
 
     def test_non_dme_refused_v1_read_only(self):
-        self.f.record_snapshot(0x40, [("804415", 0x2F)], t=0)
+        self.f.record_snapshot_reply(0x40, bytes.fromhex("59020c8044152f"), t=0)
         ok, why = self.f.request_clear(0x40, gate(), 1)
         self.assertFalse(ok)
         self.assertIn("DME-only", why)
@@ -342,7 +348,7 @@ class FaultClear(unittest.TestCase):
         self.assertIn("stale", why)
 
     def test_no_faults_nothing_to_clear(self):
-        self.f.record_snapshot(R, [], t=0)
+        self.f.record_snapshot_reply(R, b"\x59\x02\x0c", t=0)
         ok, _ = self.f.request_clear(R, gate(), 1)
         self.assertFalse(ok)
 
@@ -359,7 +365,7 @@ class FaultClear(unittest.TestCase):
         self.assertNotEqual(self.f.state, "verified")  # not yet!
         ok, _ = self.f.clear_reply(R, b"\x71\x01\x0f\x06", 3)
         self.assertTrue(ok)
-        ok, msg = self.f.record_reread(R, [], 4)
+        ok, msg = self.f.record_reread_reply(R, b"\x59\x02\x0c", 4)
         self.assertTrue(ok)
         self.assertEqual(self.f.state, "verified")
         events = [e.event for e in self.f.audit]
@@ -392,10 +398,10 @@ class FaultClear(unittest.TestCase):
         self.f.confirm(R, ["138104"], gate(t=2), 2)
         self.f.clear_reply(R, b"\x54", 3)
         self.f.clear_reply(R, b"\x71\x01\x0f\x06", 3)
-        self.f.record_reread(R, [("138104", 0x2F)], 4)
+        self.f.record_reread_reply(R, bytes.fromhex("59020c1381042f"), 4)
         self.assertEqual(self.f.state, "still-present")
         f2 = ClearFlow()
-        f2.record_snapshot(L, [("138A04", 0x2F)], 0)
+        f2.record_snapshot_reply(L, bytes.fromhex("59020c138a042f"), 0)
         f2.request_clear(L, gate(), 1)
         f2.confirm(L, ["138A04"], gate(t=2), 2)
         f2.record_reread(L, None, 3)
@@ -411,7 +417,7 @@ class FaultClear(unittest.TestCase):
 class Strobe(unittest.TestCase):
     def setUp(self):
         self.s = StrobeGate()
-        ok, _ = self.s.start(gate(), 0, confirm=True)
+        ok, _ = self.s.start(gate(), 0, confirm="strobe:start")
         self.assertTrue(ok)
         for ecu in (0x40, 0x43, 0x44):
             ok, _, acts = self.s.open_session(ecu, gate(), 0)
@@ -424,7 +430,7 @@ class Strobe(unittest.TestCase):
                        (gate(t=0), 100), (gate(speed=-1), 0),
                        (gate(speed=math.nan), 0)):
             s = StrobeGate()
-            ok, why = s.start(g, now, confirm=True)
+            ok, why = s.start(g, now, confirm="strobe:start")
             self.assertFalse(ok, (g, now))
             self.assertEqual(s.state, "idle")
 
@@ -448,7 +454,10 @@ class Strobe(unittest.TestCase):
                              (bytes([0x2F, 0x45, 0x01, 0x03, 0x0D, 100]),
                               bytes([0x2F, 0x45, 0x01, 0x03, 0x0E, 100])))
         ecus = [a.ecu for a in actions]
-        self.assertIn(0x43, ecus)                      # FLM01_L
+        # Car-proven 2026-12-14: NO FLM01 indicator channel;
+        # mirror repeater only, no FLM frame.
+        self.assertNotIn(0x43, ecus)
+        self.assertEqual(ecus, [0x40])
         mirror = [a for a in actions if a.ecu == 0x40][0]
         self.assertEqual(mirror.payload[4], 0x10)      # mirror L works
         ok, why, _ = self.s.hold_output(0x0D, 100, gate(), 0)
@@ -460,10 +469,14 @@ class Strobe(unittest.TestCase):
         frame = actions[0].payload
         self.assertEqual(len(frame), 28)
         self.assertEqual(frame[:4], bytes([0x31, 0x01, 0x30, 0x00]))
-        self.assertEqual(frame[4:], bytes([0x32, 80]) * 12)
+        # Whole-side = ON elements only (car-proven map):
+        # CH1,4,5,6,7,10 at 80; low CH2/3/9, none CH8/11/12 = 0.
+        self.assertEqual(frame[5::2], bytes(
+            [80, 0, 0, 80, 80, 80, 80, 0, 0, 80, 0, 0]))
         self.assertNotIn(b"\xd6\xdc", frame)
         ok, why, _ = self.s.flm_channel("right", 3, 80, gate(), 0)
-        self.assertFalse(ok)                           # map unproven
+        self.assertFalse(ok)          # CH3 low beam: refused on
+        self.assertIn("low", why)
         for bad in (-1, 101, 50.5, math.nan):
             ok, _, _ = self.s.flm_whole_side("right", bad, gate(), 0)
             self.assertFalse(ok, bad)
@@ -471,8 +484,14 @@ class Strobe(unittest.TestCase):
     def test_per_side_beam_flm_only_both_low_refused(self):
         # D-H5 lamp_allowed: timed dipped fn 0x03 never switched on;
         # both-sides timed is high beam only, low OFF (ticks=1) ok.
-        ok, _, actions = self.s.beam("left", "low", True, gate(), 0)
+        ok, why, actions = self.s.beam("left", "low", True, gate(), 0)
+        self.assertFalse(ok)   # dipped never on, map notwithstanding
+        self.assertEqual(actions, [])
+        ok, _, actions = self.s.beam("left", "high", True, gate(), 0)
         self.assertEqual([a.ecu for a in actions], [0x43])
+        # High = CH5+CH7 only (car-proven map).
+        self.assertEqual(actions[0].payload[5::2], bytes(
+            [0, 0, 0, 0, 100, 0, 100, 0, 0, 0, 0, 0]))
         ok, why, actions = self.s.beam("both", "low", True, gate(), 0)
         self.assertFalse(ok)
         self.assertIn("lamp_allowed", why)
@@ -529,7 +548,7 @@ class Strobe(unittest.TestCase):
         self.s.stop(1)
         self.s.handback_result(0x20, False, 2)
         self.assertEqual(self.s.state, "handing-back")
-        ok, _ = self.s.start(gate(t=3), 3, confirm=True)
+        ok, _ = self.s.start(gate(t=3), 3, confirm="strobe:start")
         self.assertFalse(ok)                           # still owned
         for i in range(3):
             acts = self.s.retry_handback(4 + i)
@@ -562,7 +581,7 @@ class Strobe(unittest.TestCase):
 
     def test_session_required_and_bulk_refused(self):
         s = StrobeGate()
-        s.start(gate(), 0, confirm=True)
+        s.start(gate(), 0, confirm="strobe:start")
         ok, why, _ = s.flm_whole_side("left", 100, gate(), 0)
         self.assertFalse(ok)
         self.assertIn("session", why)
@@ -586,7 +605,7 @@ class AdversarialPhase3(unittest.TestCase):
 
     def test_clear_confirm_expires(self):
         f = ClearFlow(confirm_max_age_s=10)
-        f.record_snapshot(R, [("138104", 0x2F)], 0)
+        f.record_snapshot_reply(R, bytes.fromhex("59020c1381042f"), 0)
         f.request_clear(R, gate(), 1)
         ok, why = f.confirm(R, ["138104"], gate(t=50), 50)
         self.assertFalse(ok)
@@ -594,9 +613,9 @@ class AdversarialPhase3(unittest.TestCase):
 
     def test_snapshot_cannot_erase_awaiting_reread(self):
         f = ClearFlow()
-        f.record_snapshot(R, [("138104", 0x2F)], 0)
+        f.record_snapshot_reply(R, bytes.fromhex("59020c1381042f"), 0)
         f.request_clear(R, gate(), 1)
         f.confirm(R, ["138104"], gate(t=2), 2)
         with self.assertRaises(ValueError):
-            f.record_snapshot(R, [], 3)
+            f.record_snapshot_reply(R, b"\x59\x02\x0c", 3)
         self.assertEqual(f.state, "awaiting-reread")

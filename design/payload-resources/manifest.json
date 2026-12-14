@@ -1,5 +1,6 @@
 {
- "bundle_target": "mdeck-suite-9.2.1-rc1 (NOT yet integrated)",
+ "bundle_target": "9.3.9-rc1 slim/full: mtools-picture integrated as extras-usb/mtools-picture.png (original programmatic art); previews NOT in bundle",
+ "hero_artwork": "PNGWing F90 lineart variants are NOT in payload-resources/: gitignored design/hero-art/mtools-picture-hero.png + MStrobe-59000-hero.png (reference/personal, design/HERO-LICENCE.md, the maintainer decision pending) -- excluded from slim/full bundles and public GitHub export",
  "accent": {
   "mdeck_hex": "3FA9F5",
   "ui_closest_custom": {

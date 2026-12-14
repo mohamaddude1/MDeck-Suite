@@ -173,9 +173,11 @@ void mdeck_balance_evaluate(mdeck_balance_monitor *mon,
         out->gauge_left_kpa = left->boost_abs_kpa - amb;
         out->has_gauge_right = out->has_gauge_left = 1;
     }
-    out->delta_abs_kpa = fabs(right->boost_abs_kpa - left->boost_abs_kpa);
-    out->has_delta_abs = 1;
     if (!out->has_gauge_right) { reset_counters(mon); return; }
+    /* Gauge difference, not absolute (Phase 12 D-M1). */
+    out->delta_abs_kpa = fabs(out->gauge_right_kpa
+                              - out->gauge_left_kpa);
+    out->has_delta_abs = 1;
     out->headline_kpa = out->gauge_right_kpa < out->gauge_left_kpa
         ? out->gauge_right_kpa : out->gauge_left_kpa;
     out->has_headline = 1;
@@ -565,7 +567,7 @@ int mdeck_plan_savediag(double free_bytes, long long existing_count,
     long long used = 0;
     if (out == NULL) return -1;
     memset(out, 0, sizeof(*out));
-    if (existing_count < 0) return -1;
+    if (existing_count < 0 || existing_count > 64) return -1;
     if (n_sizes > 0 && section_sizes == NULL) return -1;
     for (i = 0; i < n_sizes; i++)
         if (section_sizes[i] < 0) return -1;

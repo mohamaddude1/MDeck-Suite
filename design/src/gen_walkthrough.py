@@ -62,6 +62,13 @@ spot-tapped for their reason text.
   (y494..530, x316..1124; 49/92 HU targets extend outside it).
   Same spatial focus order, same outcomes; any element
   unreachable in pass B is a finding, recorded per element.
+- Phase 13 hit slop: repeat the tap pass tapping 4px outside
+  each visible rect edge (in the gap, clamped x180..1140 /
+  y48..494): same element must activate, neighbours must not.
+  Touch/controller parity: the tap set and rotate set are the
+  same elements on every HU screen (checker parity rule); any
+  touch-only or controller-only element is a finding. First-
+  install capture protocol: phase13-ui.md.
 - Count screen writes per 100 ms tick throughout: >3 writes in any
   tick, or any write originating in a tap/press/focus handler, fails
   the pass (freeze rule, SCREEN-SPECS).

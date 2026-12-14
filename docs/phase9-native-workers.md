@@ -1,5 +1,16 @@
 # MDeck Suite Phase 9 — native workers (Team 1 improvement)
 
+> **Historical (Phase 9 snapshot, relabelled Phase 12 fix2 R5).**
+> Counts/claims below are as of Phase 9: worker parity is now
+> 1,222 total / 932 unique vectors (54 kinds), logic 2,839 /
+> 2,663, the Python/C mirrors agree on sampled vectors (not an
+> "exact mirror" of every sequence -- history/CBS sequences are
+> Python-canonical, not in C), and 586F uses the upstream
+> unsigned form with sentinel/range rejection (the s16-hPa form
+> is not identical at sentinel/high raw; low-pressure
+> signedness UNVERIFIED).  Current truth: `docs/phase12-fix2-f90.md`,
+> `framework/native/README.md`.  Native QNX payload 0/15.
+
 2026-12-14, PC only. Nothing installed on the car, nothing pushed
 publicly, no authors contacted. Direction (the maintainer): build the full
 write-capable feature set on PC from the workable upstream code — do not
@@ -10,7 +21,8 @@ no removed restrictions re-added.
 ## What was built
 
 Portable C99 workers/logic for every core entry 260–269 plus the 272
-tune slot, sharing one action-plan model, with an exact Python mirror:
+tune slot, sharing one action-plan model, with a Python mirror
+(sampled-vector parity; see historical note above):
 
 - `framework/native/include/mdeck_workers.h`,
   `framework/native/src/mdeck_workers.c` — C99, no QNX/BMW headers, no
@@ -19,14 +31,15 @@ tune slot, sharing one action-plan model, with an exact Python mirror:
   42861 diagnostic lease; state machines consume reply codes.
 - `framework/mdeck/workers.py` — Python mirror + `SimECU` simulated-ECU
   executor for mock tests.
-- `framework/native/tests/vectors_workers.txt` — 862 shared vectors;
+- `framework/native/tests/vectors_workers.txt` — 862 shared vectors
+  at Phase 9 (1,222 total / 932 unique now);
   `framework/native/tests/test_workers.c` canonical harness;
   `framework/tests/test_phase9_workers.py` — 17 tests: gcc parity,
   clang parity, gcc ASan+UBSan parity, registry cross-check,
   simulated-ECU sequences (clear, strobe hand-back, xDrive, flap,
   service), interlock invariants.
-- Build: `make -C framework/native test` (2,839 logic vectors + 862
-  worker vectors), `make -C framework/native test-asan`, CMake
+- Build: `make -C framework/native test` (2,839 logic vectors +
+  worker vectors, 862 at Phase 9 / 1,222 now), `make -C framework/native test-asan`, CMake
   `test_workers` + ctest, `framework/ci.sh` native stage. QNX mode
   compiles `mdeck_workers.c` too and still refuses cleanly without
   licensed SDP 6.5 + porter framework libs. MDeck-native QNX
@@ -36,7 +49,7 @@ tune slot, sharing one action-plan model, with an exact Python mirror:
 ## Honest tiers
 
 - **Built + mock-tested** (this phase): every sequence below, against
-  simulated ECUs and 862 parity vectors, gcc 13.3.0 + clang 23.1.8.
+  simulated ECUs and parity vectors (862 at Phase 9), gcc + clang.
   clang sanitizer runtimes are absent on this box
   (`libclang_rt.asan/ubsan` missing, verified) — clang parity is
   unsanitized, gcc carries ASan+UBSan.
@@ -46,7 +59,8 @@ tune slot, sharing one action-plan model, with an exact Python mirror:
   OFF), DA2E Park encoding (uncalibrated decode fails closed),
   FLM01 channel map (whole-side only), S63 flap variant (resolved by
   probe reply, never assumed), DSC_G11 xDrive mechanism, CBS version
-  on this car, all DID scalings except corroborated 4205/586F.
+  on this car, all DID scalings except the upstream unsigned
+  4205/586F forms (586F signedness UNVERIFIED).
 
 ## Per-app spec vs upstream
 
@@ -55,9 +69,12 @@ Decode 4205 boost abs `raw/128 kPa` (CalgonDD
 `repos/Custom-ID6-Apps/source/native/src/gauge_core.c:28`, iDriveDeck
 `repos/iDriveDeck/source/entrynav/src/gauge_core.c:26`, OwlDrive
 `repos/dds-owldrive-mg1/src/tuning_data.c:62` raw×20/256 hPa —
-identical) and 586F oil pressure s16 hPa (OwlDrive `tuning_data.c:175,182`;
-iDriveDeck raw×0.001 bar — identical). These are the only corroborated
-scalings; both still F90-unproven. Twin-bank: headline = lower bank,
+identical) and 586F oil pressure (OwlDrive s16 hPa
+`tuning_data.c:175,182`; iDriveDeck raw×0.001 bar unsigned).
+**Not identical**: the forms differ at sentinel/high raw
+(0xFFFF/0x8000); current code uses the upstream unsigned form
+0–20000 with sentinel rejection, signedness at low pressure
+UNVERIFIED. Both still F90-unproven. Twin-bank: headline = lower bank,
 never averaged/merged; one bank silent/stale = fault state, no
 headline; delta shown, alert OFF by default with UNVERIFIED threshold.
 
@@ -187,7 +204,8 @@ preserved in file headers.
    identical CalgonDD/iDriveDeck; xDrive `2E DBE1` identical
    OwlDrive/iDriveDeck; DA2E conflict named, not papered over;
    MStrobe gates OFF upstream → compiled IN here per manifest.
-3. Independent mechanical: 862 vectors byte-identical C (gcc) ==
+3. Independent mechanical: parity vectors (862 at Phase 9)
+   byte-identical C (gcc) ==
    C (clang) == Python; gcc ASan+UBSan clean; simulated-ECU tests
    assert exact sent-byte sequences incl. hand-back completeness and
    no-retransmit rules; `make native test/test-asan`, CMake ctest
@@ -201,5 +219,8 @@ preserved in file headers.
 - Car facts still needed before any install: PASS-SCAN gateway gate,
   DA2E calibration capture, FLM01 channel mapping, S63 flap variant
   probe, DSC_G11 DBE1 capability, CBS version, DID scaling capture
-  vs ProTool. All are parked-session items; the logic above is ready
-  to consume their answers without redesign.
+  vs ProTool. All are parked-session items; the host logic can
+  consume their answers, but the missing native pieces (HSFZ/
+  lease, RHMI plugin, DescFiles, worker mains, witness
+  acquisition, history/CBS C ports, accent file worker,
+  UI/launcher, signing/update, staging) still have to be built.

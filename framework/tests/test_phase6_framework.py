@@ -75,9 +75,11 @@ class WaitReplyMalformed(unittest.TestCase):
         self.assertEqual(r.status, "refused")  # bounded, no hang
 
     def test_nrc_matrix(self):
-        for nrc, want in ((0x25, "no-answer"), (0x31, "refused"),
+        # Phase 12 L1: 3E presence proven, then 19 NRC 0x25/0x78
+        # exhaustion is unresolved (never no-answer).
+        for nrc, want in ((0x25, "unresolved"), (0x31, "refused"),
                           (0x22, "refused"), (0x33, "refused"),
-                          (0x78, "refused")):  # 78 exhausted = refused
+                          (0x78, "unresolved")):
             ecus = sim.f90_fixture()
             ecus[0x40] = sim.SimEcu(refuse_nrc=nrc) \
                 if nrc != 0x78 else sim.SimEcu(pending=99)
@@ -411,17 +413,25 @@ class ClearFlowUnresolved(unittest.TestCase):
         gate = f90logic.VehicleGate(t=0, park=True, speed_kmh=0,
                                     ignition_on=True, engine_on=False)
         c = f90logic.ClearFlow()
-        c.record_snapshot(0x12, [("804415", 0x2F)], 0)
+        # Phase 12 M5: only reply-parsed snapshots arm a clear.
+        c.record_snapshot_reply(
+            0x12, bytes.fromhex("59020c8044152f"), 0)
         self.assertTrue(c.request_clear(0x12, gate, 0)[0])
         ok, action = c.confirm(0x12, ["804415"], gate, 0)
         self.assertTrue(ok)
         c.clear_reply(0x12, None, 0)          # ambiguous delivery
         c.record_reread(0x12, None, 0)        # re-read failed
-        c.record_snapshot(0x12, [("804415", 0x2F)], 0)
-        self.assertTrue(c.request_clear(0x12, gate, 0)[0])
-        ok, why = c.confirm(0x12, ["804415"], gate, 0)
-        self.assertFalse(ok)                  # never retransmit
-        self.assertIn("unresolved", why)
+        # Phase 13 D-M3: snapshot while reread-unknown refuses
+        # outright (never abandons/re-arms the sequence).
+        with self.assertRaises(ValueError):
+            c.record_snapshot_reply(
+                0x12, bytes.fromhex("59020c8044152f"), 0)
+        self.assertEqual(c.state, "reread-unknown")
+        # Explicit resolve with a fresh reply-parsed read is
+        # the only recovery; then a new clear may be requested.
+        ok, _ = c.resolve_unresolved_reply(
+            0x12, bytes.fromhex("59020c8044152f"), 0)
+        self.assertTrue(ok)
 
 
 if __name__ == "__main__":

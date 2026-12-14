@@ -41,15 +41,19 @@ int main(void) {
     /* INT_MAX healthy: += 1 was signed-overflow UB */
     g.pending = 0; g.healthy = INT_MAX; g.armed = 1;
     if (mdeck_accent_on_healthy(&g, 60000) != 1) return 9;
-    /* LLONG savediag: subtraction form, no overflow */
+    /* LLONG savediag: Phase 12 sanity bound existing > 64
+       refuses (-1) instead of planning mass deletion; huge
+       section sizes still stop-full with no overflow. */
     {
         mdeck_savediag_plan plan;
         long long sizes[2] = {LLONG_MAX, LLONG_MAX};
         int rc = mdeck_plan_savediag(104857600.0, LLONG_MAX,
                                      sizes, 2, &plan);
+        if (rc != -1) return 10;
+        rc = mdeck_plan_savediag(104857600.0, 10, sizes, 2, &plan);
         if (rc != 1 || !plan.stopped_full
-                || plan.sections_used_bytes != 0) return 10;
-        if (plan.delete_oldest != LLONG_MAX - 4) return 11;
+                || plan.sections_used_bytes != 0) return 11;
+        if (plan.delete_oldest != 6) return 16;
     }
     /* Buffer caps */
     {

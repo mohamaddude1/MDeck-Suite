@@ -1,15 +1,22 @@
 # MDeck payload resources (Phase 10, Team 2 UI)
 
 Resources the shipped upstream payloads can accept **without a QNX
-compile**, ready for the bundle builder. **None of this is in bundle
-9.2.1-rc1 yet** — integrating any file changes bundle hashes, so the
-builder must rebuild + re-verify (Team 2 did not rebuild dist).
+compile**. `mtools-picture.png` **is** in 9.3.9-rc1 slim/full as
+`extras-usb/mtools-picture.png` (original programmatic art, sha256
+`9bd86eb1…5208`, hash-pinned in the builder); the previews are not
+in any bundle.
 Generate: `python3 design/src/payload_resources.py`;
 pak audit: `python3 design/src/pak_probe.py`.
 
 ## Files
 
-- `mtools-picture.png` — 378×243 RGBA hero-car picture for Tools (266)
+- `mtools-picture.png` — 378×243 RGBA original programmatic car
+  picture (bundle-safe; Phase 12 PNGWing hero variant is
+  `../hero-art/mtools-picture-hero.png`, gitignored reference/
+  personal only, excluded from slim/full and public export, the maintainer
+  decision pending, see ../HERO-LICENCE.md; same for the hero
+  MStrobe preview `../hero-art/MStrobe-59000-hero.png` — the
+  preview in this folder is original art) for Tools (266)
   Car picture → Install from USB (file at USB root, exact name).
   Validated against upstream `png_check.h valid_picture()` rules
   (size, 8-bit RGBA, chunk CRCs, IDAT inflate, row filters): PASS.

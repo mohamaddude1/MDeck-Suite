@@ -401,11 +401,20 @@ class ScanEngine:
             r.status = "refused"
             r.detail = f"oversize 59 reply {len(reply)}B refused (frame cap)"
             return r
-        seen = set()
+        seen = {}
         for i in range(3, len(reply), 4):
             rec = (reply[i:i+3].hex().upper(), reply[i+3])
-            if rec not in seen:  # duplicate records reported once
-                seen.add(rec); r.dtcs.append(rec)
+            if rec[0] in seen and seen[rec[0]] != rec[1]:
+                # Same code, differing status (R8): contradictory
+                # reply, refused like the clear flow -- never two
+                # records for one code.  Exact duplicates dedupe.
+                r.dtcs = []
+                r.status = "refused"
+                r.detail = (f"malformed 59 reply: duplicate DTC "
+                            f"code {rec[0]} with differing status")
+                return r
+            if rec[0] not in seen:
+                seen[rec[0]] = rec[1]; r.dtcs.append(rec)
         r.status = "faults" if r.dtcs else "ok"
         if self.ident:
             for did in ALLOWED_DIDS:

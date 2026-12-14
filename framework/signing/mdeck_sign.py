@@ -28,6 +28,15 @@ keygen / sign / verify.  HONESTY RULES, enforced in code:
   mdeck-suite bundle may only be signed at/above the current
   version, under its released filename, with a counter-state
   (superseded bundles and counter reuse refuse).
+* Phase 12 FIX2 (R-A1/R-A2/R-A8): counter-state is a per-key
+  map (v2; v1 reads migrate) claimed BEFORE the envelope is
+  written, so a failed state write cannot leave a reusable
+  counter and a rotated key cannot erase the old key's
+  memory; a real-named bundle must pass the installer's own
+  load_bundle validation (exact version, allowlists, labels,
+  every file hash) before it can be signed -- a crafted
+  two-field manifest with symlink/FIFO/traversal entries
+  refuses; all reads are FIFO-safe (O_NONBLOCK + fstat).
 * The signed payload binds bundle name + bundle sha256 +
   manifest sha256 + a monotonic release_counter, so a signature
   cannot be transplanted onto another bundle or a tampered
@@ -177,7 +186,7 @@ PROJECT_ROOT = Path(__file__).resolve().parents[2]
 # Keep in sync with installer.MIN_BUNDLE_VERSION /
 # MAX_RELEASE_COUNTER (tests assert equality): signing a
 # superseded real bundle is refused, not rehearsed.
-MIN_SIGNABLE_VERSION = (9, 3, 6, 1)  # 9.3.6-rc1
+MIN_SIGNABLE_VERSION = (9, 3, 10, 1)  # 9.3.10-rc1
 MAX_RELEASE_COUNTER = 999999999
 _BUNDLE_NAME_RE = re.compile(
     r"mdeck-suite-(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)"
@@ -196,8 +205,9 @@ def _read_capped_no_follow(path, cap, what):
     symlink and never trusting a pre-read stat size (the cap
     is enforced on actual bytes read)."""
     flags = os.O_RDONLY
-    if hasattr(os, "O_NOFOLLOW"):
-        flags |= os.O_NOFOLLOW
+    for _flag in ("O_NOFOLLOW", "O_NONBLOCK"):  # R-A8 FIFO
+        if hasattr(os, _flag):
+            flags |= getattr(os, _flag)
     try:
         fd = os.open(path, flags)
     except OSError as exc:
@@ -271,11 +281,55 @@ def fingerprint(pub):
     return " ".join(h[i:i + 4] for i in range(0, 64, 4))
 
 
+def _check_local_headers(zip_path, infos):
+    """R-A4 FIX2 (same rule as installer): local headers must
+    agree with central directory; no gap/overlap."""
+    import struct as _struct
+    ordered = sorted(infos, key=lambda i: i.header_offset)
+    with open(zip_path, "rb") as fh:
+        for idx, info in enumerate(ordered):
+            fh.seek(info.header_offset)
+            head = fh.read(30)
+            if len(head) != 30 or head[:4] != b"PK\x03\x04":
+                raise ValueError(
+                    "bundle entry %s local header missing/"
+                    "misplaced; refusing to sign"
+                    % info.filename)
+            (_sig, _ver, flags, method, _mt, _md, crc, csize,
+             usize, nlen, elen) = _struct.unpack(
+                 "<IHHHHHIIIHH", head)
+            name = fh.read(nlen)
+            extra = fh.read(elen)
+            if name != info.filename.encode() \
+                    or flags != info.flag_bits \
+                    or method != info.compress_type \
+                    or crc != info.CRC \
+                    or csize != info.compress_size \
+                    or usize != info.file_size or extra:
+                raise ValueError(
+                    "bundle entry %s local header != central "
+                    "directory; refusing to sign"
+                    % info.filename)
+            if idx + 1 < len(ordered) and \
+                    info.header_offset + 30 + nlen + elen \
+                    + csize != ordered[idx + 1].header_offset:
+                raise ValueError(
+                    "bundle entry %s local data gap/overlap; "
+                    "refusing to sign" % info.filename)
+
+
 def bundle_identity(zip_path):
     """(bundle name, bundle sha256, manifest sha256) read from
     the zip itself; the manifest hash binds every listed file.
     Phase 12: manifest read is capped and duplicates refuse
-    (signing must never hash an unbounded/ambiguous entry)."""
+    (signing must never hash an unbounded/ambiguous entry).
+    FIX2 R-A2: entry types/names are strict for EVERY bundle
+    (regular files only, no traversal/absolute/backslash/
+    case-collision), and local headers match central."""
+    _st = os.lstat(zip_path)
+    if (_st.st_mode & 0o170000) != 0o100000:
+        raise ValueError("bundle is not a regular file: %s"
+                         % zip_path)
     _check_zip_container(zip_path)
     h = hashlib.sha256()
     with open(zip_path, "rb") as fh:
@@ -285,8 +339,29 @@ def bundle_identity(zip_path):
         names = z.namelist()
         if len(names) != len(set(names)):
             raise ValueError("bundle zip has duplicate entries")
+        if len({n.lower() for n in names}) != len(names):
+            raise ValueError("bundle zip has case-colliding "
+                             "entries")
+        _check_local_headers(zip_path, z.infolist())
         for info in z.infolist():
+            name = info.filename
+            if not name or name.startswith("/") \
+                    or "\\" in name or "\x00" in name or any(
+                        part in ("", ".", "..")
+                        for part in name.split("/")):
+                raise ValueError(
+                    "bundle entry %r is not a safe relative "
+                    "path; refusing to sign" % name)
+            mode = (info.external_attr >> 16) & 0o170000
             perm = (info.external_attr >> 16) & 0o7777
+            if mode and mode != 0o100000:
+                # Type bits present and non-regular refuse;
+                # type 0 is unspecified (zipfile/DOS synthetic
+                # entries) and extracts as a regular file.
+                raise ValueError(
+                    "bundle entry %s is not a regular file "
+                    "(type %o: symlink/FIFO/dir/device); "
+                    "refusing to sign" % (name, mode))
             if info.comment or info.extra or info.flag_bits \
                     or not perm or perm & 0o7022:
                 raise ValueError(
@@ -332,40 +407,91 @@ def normalise_fingerprint(text):
     return cleaned
 
 
+MAX_COUNTER_KEYS = 16
+MAX_COUNTER_STATE_BYTES = 16384
+
+
+def _valid_counter_entry(key_id, entry):
+    return isinstance(entry, dict) \
+        and set(entry) == {"highest_release_counter", "bundle"} \
+        and re.fullmatch(r"[0-9a-f]{16}", str(key_id)) \
+        and isinstance(entry.get("highest_release_counter"), int) \
+        and not isinstance(entry.get("highest_release_counter"),
+                           bool) \
+        and 0 <= entry["highest_release_counter"] \
+        <= MAX_RELEASE_COUNTER \
+        and isinstance(entry.get("bundle"), str) \
+        and bool(entry["bundle"])
+
+
 def read_counter_state(path):
     """Sign-side counter memory or None.  Same file format the
-    installer writes (mdeck-counter-state v1)."""
+    installer writes: v2 per-key map (R-A1 FIX2), v1 single-
+    key files still read and migrate on next claim.
+    Normalised dict carries keys{} plus the highest entry's
+    signing_key_id/highest_release_counter/bundle."""
     p = Path(path)
     if not os.path.lexists(p):
         return None
-    raw, _st = _read_capped_no_follow(p, 4096, "counter-state")
+    raw, _st = _read_capped_no_follow(
+        p, MAX_COUNTER_STATE_BYTES, "counter-state")
     state = _parse_json_no_dup(raw, "counter-state")
-    if not isinstance(state, dict) or set(state) != {
-            "format", "kind", "signing_key_id",
-            "highest_release_counter", "bundle"} \
-            or state.get("format") != 1 \
-            or state.get("kind") != "mdeck-counter-state" \
-            or not re.fullmatch(r"[0-9a-f]{16}",
-                                str(state.get(
-                                    "signing_key_id", ""))) \
-            or not isinstance(state.get(
-                "highest_release_counter"), int) \
-            or isinstance(state.get(
-                "highest_release_counter"), bool) \
-            or state["highest_release_counter"] < 0 \
-            or state["highest_release_counter"] \
-            > MAX_RELEASE_COUNTER \
-            or not isinstance(state.get("bundle"), str) \
-            or not state["bundle"]:
+    keys = None
+    if isinstance(state, dict) and state.get("format") == 1 \
+            and set(state) == {"format", "kind",
+                               "signing_key_id",
+                               "highest_release_counter",
+                               "bundle"} \
+            and state.get("kind") == "mdeck-counter-state":
+        entry = {"highest_release_counter":
+                 state.get("highest_release_counter"),
+                 "bundle": state.get("bundle")}
+        if _valid_counter_entry(state.get("signing_key_id"),
+                                entry):
+            keys = {state["signing_key_id"]: entry}
+    elif isinstance(state, dict) and state.get("format") == 2 \
+            and set(state) == {"format", "kind", "keys"} \
+            and state.get("kind") == "mdeck-counter-state" \
+            and isinstance(state.get("keys"), dict) \
+            and 1 <= len(state["keys"]) <= MAX_COUNTER_KEYS \
+            and all(_valid_counter_entry(k, v)
+                    for k, v in state["keys"].items()):
+        keys = state["keys"]
+    if keys is None:
         raise ValueError("malformed counter-state %s" % path)
-    return state
+    top_id = max(keys, key=lambda k: (
+        keys[k]["highest_release_counter"], k))
+    return {"format": 2, "kind": "mdeck-counter-state",
+            "keys": keys, "signing_key_id": top_id,
+            "highest_release_counter":
+                keys[top_id]["highest_release_counter"],
+            "bundle": keys[top_id]["bundle"]}
 
 
 def write_counter_state(path, pub, counter, bundle):
-    state = {"format": 1, "kind": "mdeck-counter-state",
-             "signing_key_id": key_id(pub),
-             "highest_release_counter": counter,
-             "bundle": bundle}
+    """Claim counter for this key in the per-key map,
+    preserving every other key's memory (R-A1).  Refuses
+    reuse/decrease for this key."""
+    existing = read_counter_state(path)
+    keys = dict(existing["keys"]) if existing else {}
+    kid = key_id(pub)
+    if kid in keys and \
+            keys[kid]["highest_release_counter"] >= counter:
+        raise ValueError(
+            "release_counter %d does not advance "
+            "counter-state highest %d for key %s (never "
+            "reuse/decrease)"
+            % (counter,
+               keys[kid]["highest_release_counter"], kid))
+    if kid not in keys and len(keys) >= MAX_COUNTER_KEYS:
+        raise ValueError(
+            "counter-state already tracks %d keys; archive "
+            "it manually (refusing to drop a key's memory)"
+            % MAX_COUNTER_KEYS)
+    keys[kid] = {"highest_release_counter": counter,
+                 "bundle": bundle}
+    state = {"format": 2, "kind": "mdeck-counter-state",
+             "keys": keys}
     p = Path(path)
     tmp = p.with_name(p.name + ".tmp")
     if os.path.lexists(tmp):
@@ -400,6 +526,47 @@ def signed_payload(bundle, bundle_sha256, manifest_sha256,
         sort_keys=True, separators=(",", ":")).encode()
 
 
+def validate_real_bundle(zip_path, bundle_name,
+                         expected_sha256=None):
+    """R-A2 FIX2: a real-named bundle signs/verifies only if
+    the installer's own validation passes end to end
+    (exact-version allowlist, filename, app/file allowlists,
+    exact attribution labels, payload cross-checks and every
+    listed file hash via load_bundle).  Fail closed if the
+    installer module is not beside this tool.
+    A13-A3: the signer's own computed bundle hash is passed as
+    expected_sha256 so the sibling .zip.sha256 sidecar is
+    never auto-discovered on the signing path -- a stale/wrong
+    sidecar beside the bundle must neither warn nor block
+    signing (the envelope binds the signer's hash; the sidecar
+    beside the zip is not out-of-band authenticity)."""
+    import importlib.util as _ilu
+    installer_path = (Path(__file__).resolve().parent.parent
+                      / "installable-routes" / "installer.py")
+    if not installer_path.is_file():
+        raise ValueError(
+            "installer.py not found beside signing tool; "
+            "refusing to sign a real bundle unvalidated")
+    spec = _ilu.spec_from_file_location(
+        "mdeck_installer_for_signing", installer_path)
+    mod = _ilu.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    if expected_sha256 is None:
+        _name, expected_sha256, _msha = bundle_identity(zip_path)
+    try:
+        manifest, _files = mod.load_bundle(
+            zip_path, expected_sha256=expected_sha256,
+            require_external=False)
+    except SystemExit as exc:
+        raise ValueError("real bundle fails installer "
+                         "validation: %s" % exc)
+    if manifest["bundle"] != bundle_name:
+        raise ValueError("installer-validated bundle %r != "
+                         "manifest bundle %r"
+                         % (manifest["bundle"], bundle_name))
+    return manifest
+
+
 def make_signature(seed, zip_path, release_counter):
     if not isinstance(release_counter, int) \
             or isinstance(release_counter, bool) \
@@ -409,6 +576,16 @@ def make_signature(seed, zip_path, release_counter):
                          "[0, %d]" % MAX_RELEASE_COUNTER)
     pub = public_key(seed)
     bundle, bsha, msha = bundle_identity(zip_path)
+    if _bundle_version(bundle) is not None:
+        # R-A2: never sign a real name over non-bundle bytes,
+        # even via the library API (CLI adds counter-state).
+        if Path(zip_path).name != bundle + ".zip":
+            raise ValueError("bundle filename %r != manifest "
+                             "bundle %r"
+                             % (Path(zip_path).name,
+                                bundle + ".zip"))
+        validate_real_bundle(zip_path, bundle,
+                             expected_sha256=bsha)
     payload = signed_payload(bundle, bsha, msha, release_counter)
     return {"format": SIG_FORMAT, "alg": "ed25519",
             "key_id": key_id(pub),
@@ -452,6 +629,9 @@ def check_signature(sig, zip_path, expected_pub=None,
             return False, ("fingerprint %s != pinned fingerprint"
                            % fingerprint(pub))
         bundle, bsha, msha = bundle_identity(zip_path)
+        if _bundle_version(bundle) is not None:
+            validate_real_bundle(zip_path, bundle,
+                                 expected_sha256=bsha)
         for field, want in (("bundle", bundle),
                             ("bundle_sha256", bsha),
                             ("manifest_sha256", msha)):
@@ -707,29 +887,29 @@ def main(argv=None):
                 print("NOTE: synthetic bundle %r -- rehearsal "
                       "signature only, not a release"
                       % bundle_name, file=sys.stderr)
-            if args.counter_state:
-                state = read_counter_state(args.counter_state)
-                if state and state["signing_key_id"] == \
-                        key_id(pub) and \
-                        args.release_counter <= state[
-                            "highest_release_counter"]:
-                    print("REFUSED: release_counter %d does "
-                          "not advance counter-state highest "
-                          "%d for key %s (never reuse/decrease)"
-                          % (args.release_counter,
-                             state["highest_release_counter"],
-                             key_id(pub)), file=sys.stderr)
-                    return 2
+            out = Path(args.out or (args.bundle + ".sig.json"))
+            # R-A1 FIX2 ordering: pre-check the envelope
+            # destination, then CLAIM the counter in
+            # counter-state, then write the envelope.  A
+            # pre-seeded state temp refuses with no envelope
+            # written (counter not reusable afterwards); a
+            # failed envelope write burns the counter.
+            if os.path.lexists(out) or os.path.lexists(
+                    out.with_name(out.name + ".tmp")):
+                print("REFUSED: signature envelope %s (or its "
+                      "temp) exists; never silently replace"
+                      % out, file=sys.stderr)
+                return 2
             sig = make_signature(seed, args.bundle,
                                  args.release_counter)
-            out = Path(args.out or (args.bundle + ".sig.json"))
-            _write_new_json(out, sig, "signature envelope")
             if args.counter_state:
                 write_counter_state(args.counter_state, pub,
                                     args.release_counter,
                                     sig["bundle"])
-                print("counter-state updated: %s"
+                print("counter-state claimed: %s (counter "
+                      "burned if envelope write fails)"
                       % args.counter_state)
+            _write_new_json(out, sig, "signature envelope")
             print("signed %s -> %s (key %s, release_counter %d)"
                   % (sig["bundle"], out, sig["key_id"],
                      sig["release_counter"]))
