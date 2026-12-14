@@ -4,11 +4,12 @@ source -> staging -> bundle -> verify -> synthetic apply -> verify
 -> write-sequence simulation -> rollback -> exact pre-state, plus
 reproducibility (build twice, byte-identical) and tamper refusal.
 
-Version: 13.0.0-rc1 (bundle.RC_VERSION).  7.0.0-rc1 (Phase 7),
+Version: 15.0.0-rc1 (bundle.RC_VERSION).  7.0.0-rc1 (Phase 7),
 9.0.0-rc1 (Phase 9), 10.0.0-rc1 (Phase 10), 12.0.0-rc1 and
-12.0.1-rc1 (Phase 12) are superseded and never reused for new
-content; Phase 13 audit-D tier wording changed the writeops
-manifest bytes, hence the 13.0.0 bump.  -rc1: no QNX payload exists (A=0), UNSIGNED hash-chain,
+12.0.1-rc1 (Phase 12), 13.0.0-rc1 (Phase 13), 14.0.0-rc1
+(Phase 14) are superseded and never reused for new content;
+Phase 15 Team 1 changed the writeops manifest bytes
+(phase 15), hence the 15.0.0 bump.  -rc1: no QNX payload exists (A=0), UNSIGNED hash-chain,
 installable on a car = 0%.  Nothing connects to a car; --apply to a
 real HU is refused by the CLI (exit 2).  Synthetic-HU apply/rollback
 rehearses all 14 allocation connectors 260-273 as placeholders
@@ -27,7 +28,7 @@ from .rc_rehearsal import stage_from_bundle
 from mdeck import demo, installer, writeops  # noqa: E402
 from mdeck.installer import Refusal  # noqa: E402
 
-PIPELINE_VERSION = _bundle.RC_VERSION      # 13.0.0-rc1
+PIPELINE_VERSION = _bundle.RC_VERSION      # 15.0.0-rc1
 ALL_SELECTION = tuple(a.name for a in installer.APPS)   # 260-273
 
 
@@ -40,7 +41,8 @@ def run_pipeline(workdir, inventory_path, version=PIPELINE_VERSION,
     """Full pipeline rehearsal in a fresh/empty workdir.  Returns a
     report dict; raises Refusal on any failed check."""
     if version in ("7.0.0-rc1", "9.0.0-rc1", "10.0.0-rc1",
-                   "12.0.0-rc1", "12.0.1-rc1"):
+                   "12.0.0-rc1", "12.0.1-rc1", "13.0.0-rc1",
+                   "14.0.0-rc1"):
         raise Refusal(f"{version} is a superseded historical bundle; "
                       "never reuse it for new content (use "
                       f"{PIPELINE_VERSION})")

@@ -1,11 +1,13 @@
 /* Host-stub plugin shape (phase 5): proves the visibility/soname/nm
  * gates on this box. On QNX this file is replaced by the real RHMI
- * plugin C++ (gnu++98, framework libs supplied by the porter, never
- * bundled); the only exported symbol stays pluginAppInfo, matching
- * OwlDrive tools/build.sh:37-38 (-fvisibility=hidden, only
- * pluginAppInfo default) and CalgonDD native/src/bm3.cpp:577 shape.
- * The stub returns no framework object: it is a link-shape proof,
- * never staged on a car. */
+ * plugin C++ (gnu++98, -Isdk bmw_list.h, framework libs supplied
+ * by the porter, never bundled). The only exported symbol name
+ * is pluginAppInfo (OwlDrive tools/build.sh:37-38 visibility
+ * shape), but this is NOT the upstream ABI: upstream
+ * pluginAppInfo is a PluginAppInfo struct object (CalgonDD
+ * native/src/mboost.cpp:783; OwlDrive src/libHealthOwl.cpp:197),
+ * while the stub exports a same-named C function returning NULL.
+ * Link-shape proof only, never staged on a car. */
 #include "mdeck_logic.h"
 
 #if defined(__GNUC__)

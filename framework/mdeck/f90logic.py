@@ -150,7 +150,12 @@ class VehicleGate:
             return False, f"gate witnesses stale (age {shown}s)"
         if self.park is not True:
             return False, "Park not confirmed"
-        if self.park_source == "DA2E" and self.da2e_calibrated is not True:
+        if self.park_source is not None and not isinstance(
+                self.park_source, str):
+            return False, "Park witness provenance malformed"
+        if isinstance(self.park_source, str) and \
+                self.park_source.strip().upper() == "DA2E" \
+                and self.da2e_calibrated is not True:
             return False, ("Park from DA2E without bound calibration: "
                            "encoding UNVERIFIED on this F90")
         if not _finite(self.speed_kmh):
@@ -298,6 +303,26 @@ class BankBalanceMonitor:
             # Absolute delta is not shown as the balance delta:
             # without ambient it cannot judge gauge balance.
             r.detail = "ambient missing on both banks: gauge unknown"
+            self._reset_counters()
+            return r
+        # Plausibility bound (Phase 17 D17-05), same host bound
+        # as canonical workers.twin_boost (-100..450 kPa gauge):
+        # a corrupt-but-finite sample (e.g. abs -1000 / ambient
+        # 10000) is unknown, never a -11000 kPa headline/delta
+        # or a weaker-bank claim.  Gauges are cleared too: an
+        # implausible number is not shown as information.
+        lo = workers.TWIN_GAUGE_MIN_MKPA / 1000.0
+        hi = workers.TWIN_GAUGE_MAX_MKPA / 1000.0
+        bad = [n for n, g in (("right 0x12", r.gauge_right_kpa),
+                              ("left 0x13", r.gauge_left_kpa))
+               if not lo <= g <= hi]
+        if bad:
+            r.gauge_right_kpa = r.gauge_left_kpa = None
+            r.ambient_source = None
+            r.detail = ("DME " + " and ".join(bad) +
+                        " gauge implausible (outside -100..450 "
+                        "kPa host bound): balance unknown, no "
+                        "headline/delta/weaker bank")
             self._reset_counters()
             return r
         # Delta is the GAUGE difference (Phase 12 D-M1): absolute
@@ -481,6 +506,7 @@ class ScanPlan:
                 or isinstance(expected_addr, bool) \
                 or not isinstance(expected_addr, int) \
                 or reply_addr != expected_addr \
+                or expected_addr not in self.addresses \
                 or (generation is not None
                     and generation != self.generation):
             self.dropped_late += 1
@@ -690,6 +716,7 @@ class ClearFlow:
         self._addr = None
         self._snapshot = None        # (t, tuple[FaultDetail])
         self._snapshot_reply_parsed = False
+        self._snapshot_consumed = False  # Phase 15 D-H2
         self._confirm = None         # (t, address, code tuple)
         self._request_t = None
         # Phase 6: per-ECU unresolved sends. A snapshot used to
@@ -710,6 +737,18 @@ class ClearFlow:
         self.audit.append(AuditEntry(len(self.audit) + 1, t, event,
                                      address, detail))
 
+    def _sequence_outstanding(self):
+        """A canonical clear sequence is in flight (Phase 14
+        D-H1): adapter awaiting states, or canonical state
+        1-6/8 even under a caller-asserted re-read label
+        (not-verified/still-present with the canonical sequence
+        not yet advanced).  Snapshot/request must never abandon
+        its pending step, evidence or session restore."""
+        return self.state in ("awaiting-reread",
+                              "sequence-incomplete",
+                              "reread-unknown") \
+            or self._seq.state in (1, 2, 3, 4, 5, 6, 8)
+
     def _refuse(self, t, address, reason):
         self._log(t, "clear-refused", address, reason)
         return False, reason
@@ -717,13 +756,14 @@ class ClearFlow:
     def record_snapshot(self, address, dtcs, t):
         """Fresh read in this session, before any clear is discussed.
         The snapshot is the evidence record (screenshot/record first)."""
-        if self.state in ("awaiting-reread", "sequence-incomplete",
-                          "reread-unknown"):
-            # Phase 13 D-M3: a snapshot for ANY ECU (incl. the
-            # other bank) must not abandon an outstanding clear
-            # sequence / pending step / session restore.
-            # Recovery is the step replies or
-            # resolve_unresolved_reply, never a fresh snapshot.
+        if self._sequence_outstanding():
+            # Phase 13 D-M3 + Phase 14 D-H1: a snapshot for ANY
+            # ECU (incl. the other bank) must not abandon an
+            # outstanding clear sequence / pending step / session
+            # restore, including under a caller-asserted re-read
+            # label.  Recovery is the step replies, a reply-parsed
+            # re-read, abandon(), or resolve_unresolved_reply,
+            # never a fresh snapshot.
             raise ValueError(
                 f"clear sequence outstanding ({self.state} on "
                 f"0x{self._addr:02X}); snapshot would abandon "
@@ -732,6 +772,7 @@ class ClearFlow:
         details = fault_details(address, dtcs)
         self._addr, self._snapshot = address, (t, tuple(details))
         self._snapshot_reply_parsed = False
+        self._snapshot_consumed = False
         self._confirm = None
         self.state = "snapshot"
         self._log(t, "snapshot", address,
@@ -744,13 +785,14 @@ class ClearFlow:
         """Snapshot from the actual 59 02 reply bytes, bound to
         this ECU and mask echo.  Only this provenance can arm a
         clear send."""
-        if self.state in ("awaiting-reread", "sequence-incomplete",
-                          "reread-unknown"):
-            # Phase 13 D-M3: a snapshot for ANY ECU (incl. the
-            # other bank) must not abandon an outstanding clear
-            # sequence / pending step / session restore.
-            # Recovery is the step replies or
-            # resolve_unresolved_reply, never a fresh snapshot.
+        if self._sequence_outstanding():
+            # Phase 13 D-M3 + Phase 14 D-H1: a snapshot for ANY
+            # ECU (incl. the other bank) must not abandon an
+            # outstanding clear sequence / pending step / session
+            # restore, including under a caller-asserted re-read
+            # label.  Recovery is the step replies, a reply-parsed
+            # re-read, abandon(), or resolve_unresolved_reply,
+            # never a fresh snapshot.
             raise ValueError(
                 f"clear sequence outstanding ({self.state} on "
                 f"0x{self._addr:02X}); snapshot would abandon "
@@ -763,6 +805,7 @@ class ClearFlow:
         details = fault_details(address, dtcs)
         self._addr, self._snapshot = address, (t, tuple(details))
         self._snapshot_reply_parsed = True
+        self._snapshot_consumed = False
         self._confirm = None
         self.state = "snapshot"
         self._log(t, "snapshot", address,
@@ -783,10 +826,30 @@ class ClearFlow:
             return self._refuse(now, address,
                                 "v1 clear is DME-only (0x12/0x13 "
                                 "separately); read-only for this ECU")
+        if self._sequence_outstanding():
+            # Phase 14 D-H1: re-requesting mid-sequence moved the
+            # adapter to awaiting-confirm, dropped the step reply
+            # and unblocked an other-bank snapshot abandoning the
+            # in-flight sequence/restore.  Refuse for ANY ECU.
+            return self._refuse(
+                now, address,
+                f"clear sequence outstanding ({self.state} on "
+                f"0x{self._addr:02X}); request refused, feed step "
+                "replies / reply-parsed re-read or abandon()")
         if self._snapshot is None or self._addr != address:
             return self._refuse(now, address,
                                 "no fresh snapshot for this ECU in "
                                 "this session")
+        if self._snapshot_consumed:
+            # Phase 15 D-H2: age-fresh is not outcome-fresh.  A
+            # snapshot that already armed an erase (verified,
+            # still-present or not-verified) never re-arms one;
+            # a legitimate second clear needs a new reply-parsed
+            # snapshot showing what actually remains.
+            return self._refuse(
+                now, address,
+                "snapshot consumed by the previous clear; "
+                "record a fresh reply-parsed snapshot first")
         snap_t, details = self._snapshot
         if not _age_ok(now, snap_t, self.snapshot_max_age_s):
             return self._refuse(now, address, "snapshot stale; re-read")
@@ -823,6 +886,11 @@ class ClearFlow:
                 or not isinstance(address, int) or address != self._addr:
             return self._refuse(now, address,
                                 "no pending clear request for this ECU")
+        if self._snapshot is None or self._snapshot_consumed:
+            return self._refuse(
+                now, address,
+                "snapshot consumed by the previous clear; "
+                "record a fresh reply-parsed snapshot first")
         snap_codes = tuple(d.code for d in self._snapshot[1])
         if not isinstance(codes, (list, tuple)) \
                 or not all(isinstance(c, str) for c in codes) \
@@ -865,6 +933,7 @@ class ClearFlow:
                                 "canonical clear sequence refused "
                                 f"start (status {st}); nothing sent")
         self._clear_unresolved.add(address)
+        self._snapshot_consumed = True
         self._confirm = (now, address, snap_codes)
         self.state = "awaiting-reread"
         self._seq = seq
@@ -923,7 +992,13 @@ class ClearFlow:
         malformed = possibly delivered: never resend the erase,
         re-read only.  NRC 0x78 pending advances nothing."""
         if self.state not in ("awaiting-reread",
-                              "sequence-incomplete") \
+                              "sequence-incomplete",
+                              # Phase 14 D-H1: a failed re-read
+                              # recorded before the outstanding
+                              # step reply must not strand it;
+                              # the step reply is the missing
+                              # evidence and stays feedable.
+                              "reread-unknown") \
                 or isinstance(address, bool) \
                 or not isinstance(address, int) or address != self._addr:
             self._log(t, "clear-reply-dropped", address,
@@ -1000,8 +1075,16 @@ class ClearFlow:
         are still outstanding is sequence-incomplete and the
         pending step stays pending.  dtcs=None = re-read failed:
         unresolved, bounded re-read retries, never retransmit."""
-        if self.state not in ("awaiting-reread", "reread-unknown",
-                              "sequence-incomplete") \
+        if (self.state not in ("awaiting-reread", "reread-unknown",
+                               "sequence-incomplete")
+                # Phase 14 D-H1: a caller-asserted re-read only
+                # labels (not-verified/still-present) without
+                # advancing the canonical sequence, so a later
+                # reply-parsed re-read is still accepted here
+                # while canonical state is 6/8.
+                and not (self.state in ("not-verified",
+                                        "still-present")
+                         and self._seq.state in (6, 8))) \
                 or isinstance(address, bool) \
                 or not isinstance(address, int) or address != self._addr:
             self._log(t, "reread-dropped", address, "unexpected re-read")
@@ -1010,8 +1093,16 @@ class ClearFlow:
             self.state = "reread-unknown"
             if self._seq.state == 6:
                 _st, _state, acts, delay = self._seq.reply(4)
+                # Bounded re-read retry, or on exhaustion the
+                # 10 01 session-restore hand-back (Phase 14
+                # D-M6) -- either way pending_actions carries it.
                 self.pending_actions = [
-                    Action("clear-sequence", a.ecu, a.data,
+                    Action("clear-session-restore"
+                           if a.data == b"\x10\x01"
+                           else "clear-sequence", a.ecu, a.data,
+                           "restore default session (hand-back); "
+                           "re-read recovery in default session"
+                           if a.data == b"\x10\x01" else
                            f"re-read again, delay {delay} ms",
                            handback=True)
                     for a in acts]
@@ -1029,6 +1120,23 @@ class ClearFlow:
             return False, ("sequence incomplete: feed the "
                            "outstanding step replies, then "
                            "record the re-read; not verified")
+        if not reply_parsed:
+            # Label only (Phase 14 D-H1): a caller-asserted list
+            # never advances the canonical sequence to terminal,
+            # never resolves the unresolved set and never emits/
+            # drops the session restore in pending_actions, so a
+            # genuine reply-parsed re-read can still verify.
+            self.state = "still-present" if remaining \
+                else "not-verified"
+            self._log(t, "reread-caller-asserted", address,
+                      f"{len(remaining)} fault(s) caller-asserted; "
+                      f"{self.state} label only, canonical "
+                      "sequence not advanced, reply-parsed "
+                      "re-read still required")
+            return True, (f"{len(remaining)} fault(s) remain on "
+                          f"0x{address:02X}; {self.state} "
+                          "(caller-asserted label only; "
+                          "reply-parsed re-read still required)")
         if self._seq.state == 8:
             self._seq.retry_reread()
         if self._seq.state != 6:
@@ -1058,6 +1166,25 @@ class ClearFlow:
         return True, (f"{len(remaining)} fault(s) remain on "
                       f"0x{address:02X}; {self.state}")
 
+    def _resolve_blocked(self, address):
+        """Phase 15 D-H1: while a canonical sequence is in
+        flight, only its own ECU in a resolvable state may be
+        resolved; resolving the other bank must never overwrite
+        _addr/_snapshot/state and strand the outstanding step,
+        pending evidence or session restore."""
+        if not self._sequence_outstanding():
+            return None
+        resolvable = address == self._addr and (
+            self.state in ("reread-unknown", "awaiting-reread")
+            or (self.state in ("not-verified", "still-present")
+                and self._seq.state in (6, 8)))
+        if resolvable:
+            return None
+        return (f"clear sequence outstanding ({self.state} on "
+                f"0x{self._addr:02X}); resolve refused for "
+                f"0x{address:02X} -- feed the outstanding step "
+                "replies / reply-parsed re-read or abandon()")
+
     def resolve_unresolved(self, address, dtcs, t):
         """Explicit recovery from reread-unknown: a fresh successful
         read resolves an ambiguous clear.  A plain new snapshot
@@ -1068,6 +1195,9 @@ class ClearFlow:
         if address not in self._clear_unresolved or dtcs is None:
             return False, ("nothing unresolved for this ECU, or no "
                            "fresh read supplied")
+        blocked = self._resolve_blocked(address)
+        if blocked:
+            return False, blocked
         if self.state == "sequence-incomplete" \
                 and address == self._addr:
             return False, ("sequence incomplete: feed outstanding "
@@ -1089,24 +1219,62 @@ class ClearFlow:
         if address not in self._clear_unresolved or dtcs is None:
             return False, ("nothing unresolved for this ECU, or "
                            "malformed 59 02 reply supplied")
+        blocked = self._resolve_blocked(address)
+        if blocked:
+            self._log(t, "clear-resolve-refused", address, blocked)
+            return False, blocked
         if self.state == "sequence-incomplete" \
                 and address == self._addr:
             return False, ("sequence incomplete: feed outstanding "
                            "step replies first; a re-read alone "
                            "does not prove the sequence")
-        if self.state in ("reread-unknown", "awaiting-reread") \
+        if (self.state in ("reread-unknown", "awaiting-reread")
+                # Phase 14 D-H1: caller-labelled but canonical
+                # sequence still at re-read: this reply-parsed
+                # read is the verifying re-read, not merely a
+                # fresh snapshot that loses the verified outcome.
+                or (self.state in ("not-verified", "still-present")
+                    and self._seq.state in (6, 8))) \
                 and address == self._addr:
             return self.record_reread_reply(address, reply, t, mask)
         remaining = fault_details(address, dtcs)
         self._clear_unresolved.discard(address)
         self._addr, self._snapshot = address, (t, tuple(remaining))
         self._snapshot_reply_parsed = True
+        self._snapshot_consumed = False
         self.state = "snapshot"
         self._log(t, "reread-resolved", address,
                   f"{len(remaining)} fault(s) on fresh read; "
                   "unresolved clear resolved by evidence")
         return True, "resolved by fresh read; new clear needs new " \
                      "request + confirm naming codes"
+
+    def abandon(self, t):
+        """Operator abandon of an outstanding clear (Phase 14).
+        Supersedes any pending canonical step (nothing actuating
+        is emitted after abandon), emits only the session-restore
+        hand-back if 10 03 was emitted, and lands not-verified.
+        The ECU stays in _clear_unresolved: outcome unknown, never
+        retransmit, resolve later by a fresh reply-parsed read
+        (resolve_unresolved_reply).  No outstanding sequence:
+        refused, nothing emitted."""
+        if not self._sequence_outstanding():
+            # Incl. caller-asserted label with canonical sequence
+            # still at re-read (Phase 14 D-H1).
+            return False, "no clear sequence outstanding to abandon"
+        _st, _state, acts, _delay = self._seq.abandon()
+        self.pending_actions = [
+            Action("clear-session-restore", a.ecu, a.data,
+                   "abandon: restore default session (hand-back)",
+                   handback=True)
+            for a in acts]
+        self.state = "not-verified"
+        self._log(t, "clear-abandoned", self._addr,
+                  "operator abandon; outcome unresolved, never "
+                  "retransmit, resolve by fresh read")
+        return True, ("abandoned: not verified, outcome unresolved; "
+                      "session restore in pending_actions, resolve "
+                      "by fresh read, never retransmit")
 
 
 # ----------------------------------------------------------------------
@@ -1271,11 +1439,13 @@ class StrobeGate:
         a different frame inside the interval/cooldown is
         refused with the wait, levels unchanged -- caller
         retries, nothing queues blind.  Gate checked first."""
-        if ecu not in self.sessions:
-            return False, "extended session not open for this FLM", []
+        # Gate before session (Phase 14 D-M4): gate loss hands
+        # back immediately whatever session happens to be open.
         ok, why, actions = self._step_gate(gate, now)
         if not ok:
             return False, why, actions
+        if ecu not in self.sessions:
+            return False, "extended session not open for this FLM", []
         try:
             frame = workers.flm_composed_action(ecu, levels).data
         except ValueError as e:
@@ -1326,6 +1496,30 @@ class StrobeGate:
                               "whole-side FLM01 (ON elements, "
                               "car-proven map)")
 
+    def _flm_partial_off(self, ecu, levels, gate, now, what):
+        """Partial element/channel OFF with other levels still
+        on (Phase 17 D17-07).  Composing the remaining levels
+        is actuation (it re-emits ON levels), so it stays
+        gated/session/paced while running -- never ungated.
+        But when composition is impossible because the show is
+        not running or the FLM session is not open (tracking
+        loss/restart shapes), OFF must not strand outputs with
+        no hand-back: emit the whole-side routine-stop
+        hand-back instead (more off, never more on).  Pacing
+        refusal while running+session stays a refusal with
+        wait: remaining levels were already on, caller retries
+        or STOPs.  Gate loss already stop-alls in _flm_emit."""
+        ok, why, actions = self._flm_emit(ecu, levels, gate, now,
+                                          what)
+        if ok or actions:
+            return ok, why, actions
+        if self.state != "running" or ecu not in self.sessions:
+            return True, ("hand-back: FLM01 routine stop "
+                          "(partial OFF cannot compose: "
+                          f"{why}; whole side handed back, "
+                          "ungated)"), [self._flm_stop(ecu)]
+        return ok, why, actions
+
     def flm_element(self, side, element, pwm, gate, now):
         """Named element via car-proven map, composed with the
         side's other current levels.  Low on refused (dipped),
@@ -1357,10 +1551,13 @@ class StrobeGate:
         if not any(levels):
             return True, "hand-back: FLM01 routine stop (ungated)", \
                 [self._flm_stop(ecu)]
-        return self._flm_emit(ecu, levels, gate, now,
-                              f"FLM01 {element} CH"
-                              f"{workers.FLM01_CHANNELS[element]} "
-                              "(car-proven map)")
+        what = (f"FLM01 {element} CH"
+                f"{workers.FLM01_CHANNELS[element]} "
+                "(car-proven map)")
+        if int(pwm) == 0:
+            return self._flm_partial_off(ecu, levels, gate, now,
+                                         what)
+        return self._flm_emit(ecu, levels, gate, now, what)
 
     def flm_channel(self, side, channel, pwm, gate, now):
         """Single channel via car-proven map, composed with the
@@ -1385,11 +1582,13 @@ class StrobeGate:
         if not any(levels):
             return True, "hand-back: FLM01 routine stop (ungated)", \
                 [self._flm_stop(ecu)]
-        return self._flm_emit(
-            ecu, levels, gate, now,
-            f"FLM01 CH{channel} "
-            f"({workers.FLM01_CHANNEL_ELEMENT[channel]}, "
-            "car-proven map)")
+        what = (f"FLM01 CH{channel} "
+                f"({workers.FLM01_CHANNEL_ELEMENT[channel]}, "
+                "car-proven map)")
+        if int(pwm) == 0:
+            return self._flm_partial_off(ecu, levels, gate, now,
+                                         what)
+        return self._flm_emit(ecu, levels, gate, now, what)
 
     def flm_timeout(self, side, now):
         """FLM reply timeout recovery: routine-stop hand-back
@@ -1436,6 +1635,8 @@ class StrobeGate:
         OFF is hand-back, always emitted ungated."""
         if not isinstance(side, str) or side not in MIRROR_HELD:
             return False, f"bad side {side!r}", []
+        if type(on) is not bool:
+            return False, f"on must be bool, not {on!r}", []
         mirror = MIRROR_HELD[side]
         if not on:
             return True, "hand-back: mirror release", \
@@ -1452,6 +1653,8 @@ class StrobeGate:
     def rear_indicator(self, side, on, gate, now):
         if not isinstance(side, str) or side not in REAR_INDICATOR_HELD:
             return False, f"bad side {side!r}", []
+        if type(on) is not bool:
+            return False, f"on must be bool, not {on!r}", []
         out_id = REAR_INDICATOR_HELD[side]
         if not on:   # hand-back always, ungated (D-M4)
             return True, "hand-back: rear indicator release", \
@@ -1470,6 +1673,8 @@ class StrobeGate:
         BDC timed button (high only on).  OFF is hand-back."""
         if not isinstance(kind, str) or kind not in TIMED_BOTH_BEAMS:
             return False, f"bad beam {kind!r}", []
+        if type(on) is not bool:
+            return False, f"on must be bool, not {on!r}", []
         if side in ("left", "right"):
             if kind == "low" and on:
                 return False, ("refused: dipped/low beam never "
@@ -1528,11 +1733,12 @@ class StrobeGate:
                 Action("bdc-timed", a.ecu, a.data,
                        "timed end ticks=1 (hand-back, ungated)",
                        handback=True)]
-        if BDC not in self.sessions:
-            return False, "extended session not open for BDC", []
+        # Gate before session (Phase 14 D-M4).
         ok, why, actions = self._step_gate(gate, now)
         if not ok:
             return False, why, actions
+        if BDC not in self.sessions:
+            return False, "extended session not open for BDC", []
         if fn not in self.timed:
             self.timed.append(fn)
         a = workers.strobe_timed_action(fn, ticks)
@@ -1563,11 +1769,12 @@ class StrobeGate:
                        "brake pair end (hand-back, ungated)",
                        handback=True)
                 for a in workers.strobe_brake_actions(1)]
-        if BDC not in self.sessions:
-            return False, "extended session not open for BDC", []
+        # Gate before session (Phase 14 D-M4).
         ok, why, actions = self._step_gate(gate, now)
         if not ok:
             return False, why, actions
+        if BDC not in self.sessions:
+            return False, "extended session not open for BDC", []
         for fn in (0x0C, 0x0D):
             if fn not in self.timed:
                 self.timed.append(fn)
@@ -1607,11 +1814,12 @@ class StrobeGate:
                            "a mapped output on this car (mirror "
                            "0x10/0x11, rear 0x20/0x21 only; front "
                            "elements unmapped in FLM01)"), []
-        if BDC not in self.sessions:
-            return False, "extended session not open for BDC", []
+        # Gate before session (Phase 14 D-M4).
         ok, why, actions = self._step_gate(gate, now)
         if not ok:
             return False, why, actions
+        if BDC not in self.sessions:
+            return False, "extended session not open for BDC", []
         return True, "held output", [self._hold(output, int(value))]
 
     def _hold(self, output, value):
@@ -1671,10 +1879,18 @@ class StrobeGate:
 
     def record_refusal(self, ecu, nrc, t):
         """Routine/output refused (e.g. 7F 31 22 conditions): report
-        honestly, never show ON. The side/output leaves active set."""
+        honestly, never show ON. The side/output leaves active set.
+        FLM refusal is sticky in composed state (Phase 17
+        D17-04): that side's tracked levels/last-frame are
+        cleared like _flm_stop, so the next compose cannot
+        silently re-emit the refused element at its old level;
+        re-lighting it needs an explicit new request.  STOP
+        remains the superset hand-back whatever was tracked."""
         if isinstance(ecu, int) and not isinstance(ecu, bool) \
-                and ecu in self.flm_active:
+                and ecu in (FLM_LEFT, FLM_RIGHT):
             self.flm_active.discard(ecu)
+            self._flm_levels[ecu] = [0] * 12
+            self._flm_last_frame[ecu] = None
         self._note(f"{_short_repr(ecu)} refused NRC {_short_repr(nrc)} at {t}: "
                    "not shown as on")
 
@@ -1724,10 +1940,10 @@ class StrobeGate:
     def timed_end_result(self, fn, ok, now):
         """Worker reports a timed-function end.  Failure keeps it
         awaiting (STOP re-emits); never claim clean meanwhile."""
-        if isinstance(fn, int) and not isinstance(fn, bool) and ok \
-                and fn in self.awaiting_timed:
+        if isinstance(fn, int) and not isinstance(fn, bool) \
+                and ok is True and fn in self.awaiting_timed:
             self.awaiting_timed.remove(fn)
-        elif not ok:
+        elif ok is not True:
             self._note(f"timed end 0x{fn:02X} unconfirmed; "
                        "STOP re-emits" if isinstance(fn, int)
                        else "timed end unconfirmed")
@@ -1735,10 +1951,10 @@ class StrobeGate:
         return self.state
 
     def flm_stop_result(self, ecu, ok, now):
-        if isinstance(ecu, int) and not isinstance(ecu, bool) and ok \
-                and ecu in self.awaiting_flm:
+        if isinstance(ecu, int) and not isinstance(ecu, bool) \
+                and ok is True and ecu in self.awaiting_flm:
             self.awaiting_flm.remove(ecu)
-        elif not ok:
+        elif ok is not True:
             self._note("FLM stop unconfirmed; STOP re-emits")
         self._maybe_stopped()
         return self.state
@@ -1755,13 +1971,18 @@ class StrobeGate:
         reclaims at ~15 s IO timeout). Never claim clean while any
         output is pending."""
         if isinstance(output, bool) or not isinstance(output, int) \
-                or not 0 <= output <= 0xFF:
+                or not 0 <= output <= 0xFF \
+                or output in VIRTUAL_HELD or output == 0xFE:
+            # Virtual/bulk outputs are never emitted in either
+            # direction (Phase 14 D-L3): a worker report naming
+            # one records nothing pending, so retry_handback can
+            # never crash the STOP path on it.
             self._note(f"hand-back result for bad output {output!r} "
                        "ignored")
             return self.state
         if output in self.awaiting_handback:
             self.awaiting_handback.remove(output)
-        if ok:
+        if ok is True:
             self._handback_tries.pop(output, None)
             self._off_fallback_sent.discard(output)
             if output in self.pending_handback:
@@ -1780,6 +2001,17 @@ class StrobeGate:
         the output stays pending and start stays refused."""
         actions = []
         for output in list(self.pending_handback):
+            if isinstance(output, bool) \
+                    or not isinstance(output, int) \
+                    or not 0 <= output <= 0xFF \
+                    or output in VIRTUAL_HELD or output == 0xFE:
+                # Skip-and-log (Phase 14 D-L3): a forged pending
+                # virtual/bulk output must not crash STOP retry.
+                self.pending_handback.remove(output)
+                self._note(f"pending hand-back output {output!r} "
+                           "refused (virtual/bulk never emitted); "
+                           "dropped from pending")
+                continue
             tries = self._handback_tries.get(output, 0) + 1
             self._handback_tries[output] = tries
             if tries <= self.handback_retries:

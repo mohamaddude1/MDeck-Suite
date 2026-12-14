@@ -6,6 +6,7 @@ canonical output against the Python originals over every vector.
 QNX compilation remains impossible here and is asserted as a clean
 refusal, never claimed."""
 import math
+import re
 import shutil
 import subprocess
 import sys
@@ -297,7 +298,7 @@ class NativeParity(unittest.TestCase):
             counts[line.split()[0]] = counts.get(line.split()[0], 0) + 1
         self.assertEqual(counts["allow"],
                          256 + 512 + len(range(0, 65536, 257)) + 15)
-        self.assertEqual(counts["bal"], 239)  # +3 phase-6 extremes
+        self.assertEqual(counts["bal"], 242)  # +3 P17 fix3 implausible
         # Cycle 2 guardrails vectors, exact per-kind counts.
         self.assertEqual(
             {k: counts[k] for k in (
@@ -311,7 +312,7 @@ class NativeParity(unittest.TestCase):
              "accent_start": 48, "accent_healthy": 11,
              "accent_restore": 1, "accent_serialize": 53,
              "accent_parse": 31})
-        self.assertEqual(len(c_lines), 1552 + 1232 + 55)  # phase 6
+        self.assertEqual(len(c_lines), 1552 + 1232 + 55 + 4)  # +P17 fix3
 
     def test_clang_also_compiles_if_present(self):
         clang = shutil.which("clang")
@@ -406,7 +407,13 @@ class NativeParity(unittest.TestCase):
             self.assertIn(token, cmake, token)
         for src in list((NATIVE / "src").glob("*")) + \
                 list((NATIVE / "include").glob("*")):
-            text = src.read_text()
+            # Phase 16 integration: ban proprietary headers
+            # in code, not in comments -- plugin_stub.c's
+            # ABI-honesty comment names the upstream header
+            # it deliberately does not include.
+            text = re.sub(r"/\*.*?\*/", "", src.read_text(),
+                          flags=re.S)
+            text = re.sub(r"//[^\n]*", "", text)
             for bad in ("#include <sys/neutrino", "bmw_list.h",
                         "AppFramework", "screen/screen.h"):
                 self.assertNotIn(bad, text, f"{src} {bad}")

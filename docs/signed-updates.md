@@ -1,19 +1,32 @@
 # Signed updates design — MDeck Suite connector 273 (Phase 9)
 
 Design only; no signing key exists and none is invented here.
-Current bundles (host RC 13.0.0-rc1, 36,937 B, sha256
-`6e4d873bb16ec9c28e63353507cda0629482e8a0e30d92dd13c6e3f9bccdc0b7`;
-installable 9.3.10-rc1 slim 8,862,743 B / 120 entries sha256
-`f00c1730000d13ebe9f2429a77e9f69408167f372cee9481e8a3f17ab0c9f6a1`
-+ full 18,638,237 B / 215 entries sha256
-`72e8b1f2e6d7af7b7bebf6e3596a848b21220f0df6b8cbddb3ff5ed0e3f0092b`,
+Current bundles (host RC 15.0.0-rc1, 36,930 B, sha256
+`035f9a702671bafc1e2710173eb83c21d398561e67ff178c3cf21e242aea4f6a`;
+installable 9.3.13-rc1 slim 8,904,574 B / 120 entries sha256
+`5e35578615e37dabe51dd8e1376c2a6d5fb491d271e6cb7b2c72fbe766ad5a48`
++ full 18,680,503 B / 215 entries sha256
+`2fd7935d8101461b06527a43113bdaef9b858823314450f7a3e8d34eaae71df8`,
 with `.zip.sha256` sidecars; candidate 11/11, car-proven 0/11,
 MDeck-native QNX 0/15, overall 60-70%; record
-`docs/phase13-integration.md`) are **UNSIGNED** sha256 hash-chain:
+`docs/phase15-integration.md`) are **UNSIGNED** sha256 hash-chain:
 tamper-evident against the manifest, **not** authentic. The update
 path must refuse unsigned bundles; manual installer use compares
 the bundle sha256 out-of-band until signing exists. Tier:
 built+mock-tested design + refusal semantics; not car-proven.
+Phase 15 signing readiness: counter_plan validates the maintainer's C02
+allocation plan before keygen; ceremony dry-run D01-D13 pins
+canonical 9.3.13 identity and rehearses distinct counters;
+A15-04 zip-differential checks mirrored in the signing tool
+(EOCD disk counts, central-directory offset, volume/
+create_system/internal_attr/DOS low byte) with tests;
+signing suite 40/40, minimum signable version 9.3.13;
+sign-verify refuses revoked/non-pinned keys per the installer's
+embedded slots (still empty). Decisions C01-C03 remain the maintainer's.
+Phase 15: the Design section below is reconciled with the
+implemented shape (detached `.sig.json` envelope, format 1);
+the earlier manifest-format-3 / `bundle-manifest.sig` design
+is superseded and must not be built.
 
 ## Threat model
 Assets: head-unit plugin folders (code that runs in iDrive),
@@ -37,28 +50,37 @@ Adversaries / failures:
 Out of scope: attacker with SSH root on the HU (already owns the
 box), BMW firmware signing, NBT-AAD's own update path.
 
-## Design
+## Design (implemented host shape; 273 verifier is the port)
 - Algorithm: Ed25519 (small keys/signatures, deterministic,
   verify-only code is tiny for QNX C port; no RNG needed at verify
-  time). Alternative ECDSA P-256 if a future QNX crypto library
-  forces it — decision recorded at implementation, not assumed.
-- Signed object: canonical bundle manifest bytes
-  (`bundle-manifest.json` exactly as generated: version, pins,
-  staging classes, payload policy, per-file sha256/size/connector/
-  class, chain_root). Signature file `bundle-manifest.sig`
-  (detached, base64) + `key_id` in manifest format 3. Signing the
-  manifest transitively signs every file via hash + chain.
-- Manifest format 3 adds: `signed: true`, `signature: {alg:
-  "ed25519", key_id, sig_file}`; verify refuses format<3 on the
-  update path, refuses `signed:true` without a valid signature
-  (already refused today), refuses unknown key_id.
-- Anti-downgrade: monotonic `release_counter` in signed manifest;
-  installer records highest installed counter; lower counter
-  refused unless the maintainer explicitly confirms a rollback install
-  (rollback to the kept previous bundle is always allowed — that
-  is recovery, not a downgrade attack path, and it is local).
-- Train/profile binding: accepted trains inside signed manifest;
-  gate screen 20 behaviour unchanged, fail-closed.
+  time), implemented pure-stdlib in `framework/signing/
+  mdeck_sign.py` with a verify-only copy in the installer.
+- Signed object: a detached `<bundle>.zip.sig.json` envelope
+  (format 1) whose signed payload binds bundle name + bundle
+  sha256 + `bundle-manifest.json` sha256 + monotonic
+  `release_counter`. The manifest hash transitively binds every
+  listed file; a signature cannot be transplanted onto another
+  bundle or a tampered manifest. There is no manifest format 3
+  and no `bundle-manifest.sig` (superseded Phase 9 sketch).
+- Trust: the installer's embedded `PINNED_PUBKEYS_HEX` /
+  `REVOKED_KEY_IDS` slots (still empty = UNSIGNED era) plus
+  out-of-band fingerprint/pin JSON publication. Verify refuses
+  revoked and non-pinned keys; with no pin it labels itself
+  self-consistency only, and a standalone tool copy labels
+  installer pin/revocation NOT checked (real-named bundles
+  refuse standalone rather than bless unvalidated).
+- Anti-downgrade: monotonic `release_counter` in the signed
+  envelope, bounded 0..999999999; sign-side counter-state
+  refuses reuse/decrease per key, the installer records the
+  highest installed counter, and a lower counter refuses
+  unless the maintainer explicitly confirms a rollback install (rollback
+  to the kept previous bundle is always allowed — that is
+  recovery, not a downgrade attack path, and it is local).
+  Slim/full counter allocation is ceremony decision C02,
+  validated by `counter_plan.py` before keygen.
+- Train/profile binding: the bundle manifest + installer
+  exact-version/train gates, unchanged and fail-closed; the
+  envelope binds the exact bundle bytes those gates judged.
 
 ## Key handling
 - One release keypair, generated offline by the maintainer (or Muse on his
@@ -105,11 +127,11 @@ plugin folders itself and never auto-installs while moving.
 
 ## Implementation checklist (when the maintainer says go)
 1. Key generation ceremony + fingerprint publication (the maintainer present).
-2. Manifest format 3 + sign/verify in release_core (stdlib has no
-   Ed25519: vendor a small public-domain verify implementation or
-   use a vetted library on the build PC; QNX verify port is
-   verify-only, ~few hundred lines C — licence of any vendored
-   code recorded in NOTICE).
+2. Done host-side: detached `.sig.json` envelope (format 1)
+   sign/verify in `framework/signing/mdeck_sign.py` + installer
+   verify-only copy. Remaining: the connector-273 QNX verifier
+   port (verify-only, ~few hundred lines C) against this exact
+   envelope shape — not a new manifest format.
 3. Tests: forged signature, wrong key, downgrade, revoked key,
    tampered manifest/file/licence, unsigned-on-update-path refusal,
    rollback after signed install — all synthetic, exact counts.

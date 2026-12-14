@@ -16,8 +16,18 @@ Public-safety rules (repo will be PUBLIC):
 - Borderline docs excluded (detailed gated/personal-only contents or
   step-by-step gated-bundle construction): see EXCLUDED_DOCS.
 - Sanitized: maintainer first name / GitHub handle, employer name,
-  home paths, fake test VIN. No real VIN/phone/email/Drive links or
-  keys were found in the source audit; the audit below re-checks.
+  home paths, fake test VIN -- except the intentional MIT
+  copyright name, which remains in LICENSE and in LICENSE_TEXT
+  below (the audit's maintainer-name hits are exactly those).
+  No real VIN/phone/email/Drive links or keys were found in the
+  source audit; the audit below re-checks.  Audit patterns are
+  split-concatenated so this script does not match itself.
+- docs/installer-exe-research.md is intentionally INCLUDED
+  (research notes only, no credential values) while
+  framework/installer-exe/ code is excluded (B14-4 split).
+- Re-prepare + full-tree re-audit after each phase lands and
+  before any push; a snapshot predating the current phase
+  must not be pushed as-is (B14-4).
 - Nothing here executes source-tree code; files are read as text.
 """
 import hashlib
@@ -45,6 +55,44 @@ EXCLUDED_DOCS = {
     "docs/phase11-audit-B-licence.md",
     "docs/phase12-audit-b-licence.md",
     "docs/phase13-audit-B-licence.md",
+    "docs/phase14-audit-B-licence.md",
+    # Phase 15 audit B15-02: B-licence audits are gated-
+    # contents detail and stay excluded (explicit list --
+    # phase15 was missing, so a naive re-prepare would
+    # have published it).  A/C/D audits and AB re-audits
+    # remain included per the established pattern
+    # (phase11/12 AB re-audits are in the export); a
+    # B-only re-audit would be excluded like the B audit.
+    "docs/phase15-audit-B-licence.md",
+    "docs/phase15-reaudit-B.md",
+    "docs/phase15-reaudit-B-licence.md",
+    # Phase 16 Team 2 licence doc is the same B-licence
+    # class (gated-contents census/provenance detail);
+    # excluded by explicit name, checked at integration.
+    "docs/phase16-team2-licence.md",
+    # RB16-02 (Phase 16 fix2): the Phase 16 re-audit docs
+    # are excluded as a class -- B-licence is gated-
+    # contents detail like the Phase 15 B re-audit, and
+    # A/C/D are excluded with it so a naive re-prepare
+    # cannot publish any of them.  Team 1/3 docs and the
+    # integration doc remain included per pattern.
+    "docs/phase16-reaudit-A-installer.md",
+    "docs/phase16-reaudit-B-licence.md",
+    "docs/phase16-reaudit-C-ui.md",
+    "docs/phase16-reaudit-D-logic.md",
+    # RB17-04 (Phase 17 Fix2): same class as Phase 16 --
+    # Team 2 licence doc + audit B are gated-contents
+    # detail, and audits A/C/D are excluded with them so
+    # a naive re-prepare cannot publish any Phase 17
+    # audit.  Team 1/3 docs remain included per pattern.
+    # The Fix2 licence doc itself is the same B-licence
+    # class and is excluded with them.
+    "docs/phase17-team2-licence.md",
+    "docs/phase17-audit-A-installer.md",
+    "docs/phase17-audit-B-licence.md",
+    "docs/phase17-audit-C-ui.md",
+    "docs/phase17-audit-D-logic.md",
+    "docs/phase17-fix2-licence.md",
     "docs/delivery-summary.md",  # personal delivery note, stale counts
     # Names direct PNGWing source URLs/hashes for reference-only
     # hero artwork (no redistribution licence); same class as
@@ -61,8 +109,10 @@ EXCLUDED_DIRS = (
     "inputs/", "repos/",
     "framework/installable-routes/", "framework/installable/",
     # Phase 13 audit B13-5: Windows installer-exe work is not
-    # cleared for the public export; exclude until Moe/coordinator
-    # deliberately includes it.
+    # cleared for the public export; exclude until the
+    # maintainer/coordinator deliberately includes it.  The
+    # research doc docs/installer-exe-research.md stays
+    # included on purpose (notes only, B14-4).
     "framework/installer-exe/",
     "framework/native/out-host/",
     "design/rounds/", "design/states/", "design/emulator-phase9/",
@@ -95,7 +145,7 @@ SANITIZE = [
     (r"\bMo" r"e\b", "the maintainer"),
     (r"\bKai" r"zen\b", "employer"),
     (r"/home/" r"hatch", "~"),
-    (r"WBS1234" r"5678901234", "WBS00000000000000"),
+    (r"WBS1234" r"5678901234", "WBS" "00000000000000"),
 ]
 
 def canonical_bundles():
@@ -141,7 +191,7 @@ upstream copyright and licence notices in full.
 
 | Project | Pin studied | Licence |
 | --- | --- | --- |
-| CalgonDD/Custom-ID6-Apps | `e1c34a20` = v1.8.9 | MIT core. Its AirPlay receiver is GPL-3.0 (separate program) and is **excluded** from this export and from any public bundle. |
+| CalgonDD/Custom-ID6-Apps | clone `e1c34a20`; installer exe asserted v1.8.9 (carved files are not claimed built from that commit) | MIT core. Its AirPlay receiver is GPL-3.0 (separate program) and is **excluded** from this export and from any public bundle. |
 | inotbarnacle/iDriveDeck | `9c947a55` (v0.7.20) | MIT in `source/`; no root LICENSE upstream. Prebuilt `packages/*.zip` payloads are **conditional / not cleared for public redistribution** and are excluded; rebuild from source or ask upstream. |
 | mygse/dds-owldrive-mg1 (OwlDrive, DDS Performance) | `13c2ecd0` = v2.34 | MIT, with inotbarnacle attribution; Barlow font OFL (font not included here). |
 
@@ -240,8 +290,10 @@ def main():
         "phone": r"\b\d{3}[- ]\d{3}[- ]\d{4}\b",
         "Drive link": r"drive\.google|docs\.google",
         "home path": r"/home/[a-z]+",
-        "private key": r"BEGIN (RSA |EC |OPENSSH )?PRIVATE KEY|sec_security",
-        "hero artwork": r"PNGWing|hero-src|hero-art|HERO-LICENCE",
+        "private key": r"BEGIN (?:RSA |EC |OPENSSH )?PRIVATE "
+                       r"KEY|sec_" r"security",
+        "hero artwork": r"PNG" r"Wing|hero-" r"src|hero-" r"art|"
+                        r"HERO-" r"LICENCE",
         "maintainer name/handle":
             r"\bMo" r"e\b|moha" r"maddude|Kai" r"zen",
     }
@@ -287,7 +339,10 @@ def main():
         "  bundle builders/installers for gated third-party payloads,",
         "  incl. dist bundles, assets and their tests",
         "- `framework/installer-exe/` — Windows installer work,",
-        "  not cleared for public export (Phase 13 audit B13-5)",
+        "  not cleared for public export (Phase 13 audit B13-5).",
+        "  `docs/installer-exe-research.md` is included on",
+        "  purpose: research notes only, no installer-exe code",
+        "  or binaries (Phase 14 audit B14-4 split confirmed)",
         "- All binaries: .zip/.so/.exe/.pak/.o/.pyc, native out-host",
         "- All PNGs: design screens/states/rounds/gallery/hero,",
         "  payload previews (UTF-8 snapshot limit; regenerate from",
@@ -303,27 +358,55 @@ def main():
         "## Sanitization",
         "",
         "Maintainer first name/GitHub handle, employer name, home",
-        "paths and a fake sequential test VIN replaced. Source audit",
+        "paths and a fake sequential test VIN replaced -- except",
+        "the intentional MIT copyright name, which remains in",
+        "`LICENSE` and in `prepare.py`'s generated `LICENSE_TEXT`;",
+        "the maintainer-name audit hits below are exactly those,",
+        "not leaks. Source audit",
         "found no real VIN, phone, email, Drive links/IDs, secrets",
         "or keys. BMW proprietary data (PSdZData/CAFD/DTC texts,",
         "framework libs) was never in the working tree export set.",
         "",
         "## Audit of this export",
         "",
+        "Hit counts below exclude EXPORT.md itself (it is",
+        "generated from this audit and quotes the hits, so",
+        "auditing it would be self-referential; B15-02).",
+        "",
     ]
+    # B14-4: label known false positives on the audit line
+    # itself, not only in the paragraph below, so a hit count
+    # never reads as an unexamined finding.
+    known_fp = {
+        "VIN-like (17 char)": "known false positive: the "
+            "sanitized fake VIN only",
+        "email": "known false positive: QNX symbol name, not "
+            "an email address",
+        "hero artwork": "known false positive: prose mentions "
+            "stating the exclusion; no artwork files included",
+        "maintainer name/handle": "intentional: MIT copyright "
+            "name in LICENSE + prepare.py LICENSE_TEXT only",
+    }
     for label, hits in audit.items():
         if hits:
             uniq = sorted({m for _, m in hits})
-            lines.append(f"- {label}: {len(hits)} hit(s) {uniq} "
-                         f"in {sorted({r for r, _ in hits})}")
+            note = (" (" + known_fp[label] + ")"
+                    if label in known_fp else "")
+            lines.append(f"- {label}: {len(hits)} hit(s) "
+                         f"(excl. EXPORT.md itself) {uniq} "
+                         f"in {sorted({r for r, _ in hits})}"
+                         + note)
         else:
-            lines.append(f"- {label}: clean")
+            lines.append(f"- {label}: clean "
+                         f"(excl. EXPORT.md itself)")
     lines += [
         "",
-        "Known false positives: `getpeername@libsocket.so.2` is a",
-        "QNX symbol name, not an email address; prepare.py hits",
-        "are its own audit-pattern/false-positive strings plus",
-        "the intentional MIT copyright name. Hash strings are",
+        "Known false positives are labelled on each audit line",
+        "above. `getpeername@libsocket" ".so.2` is a QNX symbol",
+        "name, not an email address. Audit patterns in",
+        "prepare.py are split-concatenated so it does not match",
+        "itself; its only maintainer-name hit is the intentional",
+        "MIT copyright name in LICENSE_TEXT. Hash strings are",
         "not Drive IDs. Licence/attribution: THIRD-PARTY-NOTICES.md;",
         "MDeck's own material is MIT-licensed (LICENSE, generated",
         "by prepare.py so a rerun cannot delete it).",

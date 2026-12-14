@@ -35,7 +35,7 @@ ECUS = (
     Ecu(0x67, 'iDrive controller', 'ZBE6', 'infotainment', False),
     Ecu(0x37, 'Amplifier', 'AMPTHB10', 'infotainment', False),
     Ecu(0x3F, 'Active Sound Design', 'ASD_10', 'infotainment', False),
-    Ecu(0x5D, 'KAFAS camera', 'KAFASG11', 'driver_assist', True),  # CORRECTED: registry JSON says 0x50; car/Team-C/OwlDrive say 0x5D
+    Ecu(0x5D, 'KAFAS camera', 'KAFASG11', 'driver_assist', True),  # CORRECTED 0x50->0x5D (docs/f90-ecu-registry.json corrected_from; upstream reader JSON is the 0x50 source)
     Ecu(0x22, 'Driver assistance (SAS)', 'SAS_G11', 'driver_assist', True),
     Ecu(0x21, 'Active cruise radar (FRR)', 'FRR_G11', 'driver_assist', True),
     Ecu(0x06, 'Surround camera (ICAM)', 'ICAM2', 'driver_assist', False),

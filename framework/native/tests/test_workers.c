@@ -41,7 +41,7 @@ int main(int argc, char **argv) {
     mw_launch launch;
     mw_clear clear;
     mw_xdrive xd;
-    mw_flm_pacer pacer;
+    mw_flm_pacer pacer, step_pacer;
     if (argc != 2) { fprintf(stderr, "usage: test_workers vectors\n"); return 2; }
     f = fopen(argv[1], "r");
     if (f == NULL) { perror("vectors"); return 2; }
@@ -50,6 +50,7 @@ int main(int argc, char **argv) {
     mw_clear_init(&clear);
     mw_xdrive_init(&xd);
     mw_flm_pacer_init(&pacer, 250, 1000);
+    mw_flm_pacer_init(&step_pacer, 250, 1000);
     while (fgets(line, sizeof line, f) != NULL) {
         char kind[32];
         long a, b, c, d, e, g, h, i3, j3, k3;
@@ -190,6 +191,22 @@ int main(int argc, char **argv) {
                        plan.actions[i].conditional ? "c" : "");
             }
             printf("\n");
+        } else if (strcmp(kind, "clear_abandon") == 0) {
+            /* Phase 14: mw_clear_abandon parity (stateful) */
+            int i, j;
+            mw_clear_abandon(&clear, &plan, &delay);
+            printf("clear_abandon %d %lld %d %d", clear.state,
+                   (long long)delay, plan.status, plan.n);
+            for (i = 0; i < plan.n; i++) {
+                printf(" %02x:", plan.actions[i].ecu);
+                for (j = 0; j < plan.actions[i].len; j++)
+                    printf("%02x", plan.actions[i].data[j]);
+                printf(":%d%s%s%s", plan.actions[i].kind,
+                       plan.actions[i].handback ? "h" : "",
+                       plan.actions[i].unverified ? "u" : "",
+                       plan.actions[i].conditional ? "c" : "");
+            }
+            printf("\n");
         } else if (strcmp(kind, "flap") == 0) {
             if (sscanf(line, "%*s %ld %ld %ld %ld %ld %ld %ld",
                        &a, &b, &c, &d, &e, &g, &h) != 7) return 3;
@@ -227,11 +244,15 @@ int main(int argc, char **argv) {
                 return 3;
             printf("lamp %d\n",
                    mw_lamp_allowed((int)a, (unsigned)b, (unsigned)c));
+        } else if (strcmp(kind, "strobe_pace_reset") == 0) {
+            mw_flm_pacer_init(&step_pacer, 250, 1000);
+            printf("strobe_pace_reset 0\n");
         } else if (strcmp(kind, "strobe_step") == 0) {
-            if (sscanf(line, "%*s %ld %ld %ld %ld %ld %ld %ld %ld",
-                       &a, &b, &c, &d, &e, &g, &h, &i3) != 8) return 3;
+            if (sscanf(line, "%*s %ld %ld %ld %ld %ld %ld %ld %ld %ld",
+                       &a, &b, &c, &d, &e, &g, &h, &i3, &j3) != 9)
+                return 3;
             mw_strobe_step((int)a, (int)b, (int)c, (int)d, e, g,
-                           (int)h, (int)i3, &plan);
+                           (int)h, (int)i3, j3, &step_pacer, &plan);
             print_plan("strobe_step", &plan);
         } else if (strcmp(kind, "strobe_stop") == 0) {
             if (sscanf(line, "%*s %ld", &a) != 1) return 3;
@@ -344,10 +365,10 @@ int main(int argc, char **argv) {
             printf("xd_reset 0\n");
         } else if (strcmp(kind, "xd_start") == 0) {
             int i, j;
-            if (sscanf(line, "%*s %ld %ld %ld %ld %ld %ld",
-                       &a, &b, &c, &d, &e, &g) != 6) return 3;
+            if (sscanf(line, "%*s %ld %ld %ld %ld %ld %ld %ld",
+                       &a, &b, &c, &d, &e, &g, &h) != 7) return 3;
             mw_xdrive_start(&xd, (int)a, (int)b, (int)c, d, e, (int)g,
-                            &plan, &delay);
+                            (int)h, &plan, &delay);
             printf("xd_start %d %lld %d %d", xd.state, (long long)delay,
                    plan.status, plan.n);
             for (i = 0; i < plan.n; i++) {
@@ -376,6 +397,13 @@ int main(int argc, char **argv) {
                        plan.actions[i].conditional ? "c" : "");
             }
             printf("\n");
+        } else if (strcmp(kind, "xd_identity") == 0) {
+            char hex[64]; unsigned char buf[32]; int n, idx = 0, r;
+            if (sscanf(line, "%*s %ld %63s", &a, hex) != 2) return 3;
+            n = parse_hex(hex, buf, sizeof buf);
+            r = mw_xdrive_identity((int)a, n < 0 ? NULL : buf,
+                                   n < 0 ? 0 : n, &idx);
+            printf("xd_identity %d %06x\n", r, idx);
         } else if (strcmp(kind, "xd_status") == 0) {
             mw_xdrive_status_plan(&plan);
             print_plan("xd_status", &plan);
@@ -399,6 +427,21 @@ int main(int argc, char **argv) {
                    mw_flap_reply_class(n < 0 ? NULL : buf,
                                        n < 0 ? 0 : n,
                                        (int)a, (int)b));
+        } else if (strcmp(kind, "flapnrc") == 0) {
+            char hex[64]; unsigned char buf[32]; int n;
+            if (sscanf(line, "%*s %63s %ld %ld", hex, &a, &b) != 3)
+                return 3;
+            n = parse_hex(hex, buf, sizeof buf);
+            printf("flapnrc %d\n",
+                   mw_flap_reply_nrc(n < 0 ? NULL : buf,
+                                     n < 0 ? 0 : n,
+                                     (int)a, (int)b));
+        } else if (strcmp(kind, "flapnext") == 0) {
+            if (sscanf(line, "%*s %ld %ld %ld %ld %ld",
+                       &a, &b, &c, &d, &e) != 5) return 3;
+            printf("flapnext %d\n",
+                   mw_flap_handback_next((int)a, (int)b, (int)c,
+                                         (int)d, (int)e));
         } else if (strcmp(kind, "strobe_timed") == 0) {
             if (sscanf(line, "%*s %ld %ld", &a, &b) != 2) return 3;
             mw_strobe_timed_action((int)a, (int)b, &plan);

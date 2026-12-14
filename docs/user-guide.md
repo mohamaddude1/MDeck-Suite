@@ -1,25 +1,31 @@
 # MDeck Suite — user guide
 
-Rewritten 2026-12-14 to bundle truth (Phase 13 INTEGRATION; candidate 11/11, car-proven 0/11, MDeck-native QNX 0/15, overall 60-70%).
+Rewritten 2026-12-14 to bundle truth (Phase 16 INTEGRATION; candidate 11/11, car-proven 0/11, MDeck-native QNX 0/15, overall 60-70%).
 **Nothing here has been installed or tested on the car yet.** MDeck is
 a local build for one exact car: 2019 BMW M5 F90 pre-LCI, iDrive 6
 (`NBTevo_W20204I`, V20153I framework pair), 1440×540 touch screen,
 twin-DME S63 (right `0x12`, left `0x13`), KAFAS `0x5D`, 36 ECUs.
 
-Current bundles (9.3.10-rc1, superseding 9.3.9-rc1/9.3.7-rc1/9.3.6-rc1/9.3.5-rc1/
+Current bundles (9.3.13-rc1, superseding 9.3.12-rc1/9.3.11-rc1/9.3.10-rc1/9.3.9-rc1/9.3.7-rc1/9.3.6-rc1/9.3.5-rc1/
 9.3.4-rc1/9.3.3-rc1/9.3.2-rc1/9.3.1-rc1/9.3.0-rc1/9.2.1-rc1 —
 do not install the old ones; this installer refuses superseded
 versions, and `dist/SUPERSEDED.txt` marks them evidence-only):
-- **Slim (start here): `mdeck-suite-9.3.10-rc1-slim.zip`** —
-  8,862,743 bytes, 120 entries, sha256 `f00c1730000d13ebe9f2429a77e9f69408167f372cee9481e8a3f17ab0c9f6a1`.
-  Conditional default set 260-270 only (not 'clean': 6
-  packages-inference files + trademark/provenance residuals
-  remain; MDeck art is motif-free and SportDeck/RoadJet
-  manifest/DescFile are iDriveDeck source-sourced, see Licences): no
+- **Slim (start here): `mdeck-suite-9.3.13-rc1-slim.zip`** —
+  8,904,574 bytes, 120 entries, sha256 `5e35578615e37dabe51dd8e1376c2a6d5fb491d271e6cb7b2c72fbe766ad5a48`.
+  Conditional default set 260-270 only (not 'clean': seven Cal
+  image packs (MService/SaveDiag/MTemps/MLaunch/MTools/MBoost/
+  MShift) are source-generated with Liberation Sans substitution
+  disclosed per pack, MStrobe pack partial (20/26 entries
+  regenerated, 6 carved verbatim), slim carved files 26
+  (25 ELF + MStrobe pack),
+  4 packages-inference files (SportDeck/RoadJet lib/worker) +
+  trademark residuals remain; MDeck art is motif-free and
+  SportDeck/RoadJet manifest/DescFile/images are iDriveDeck
+  source-sourced/generated, see Licences): no
   MCodes, no tune, no AirPlay, no GPL component, and no surplus
   tune/xDrive licence material.
-- **Full: `mdeck-suite-9.3.10-rc1.zip`** — 18,638,237 bytes,
-  215 entries, sha256 `72e8b1f2e6d7af7b7bebf6e3596a848b21220f0df6b8cbddb3ff5ed0e3f0092b`.
+- **Full: `mdeck-suite-9.3.13-rc1.zip`** — 18,680,503 bytes,
+  215 entries, sha256 `2fd7935d8101461b06527a43113bdaef9b858823314450f7a3e8d34eaae71df8`.
   Adds the optional groups below and is **personal-only as a
   whole — do not redistribute it** (MCodes/tune/AirPlay, see
   Licences).
@@ -36,7 +42,7 @@ authenticity). Destructive install/rollback require
 out-of-band).
 Both are installable candidates made of working upstream payloads
 (CalgonDD core MIT / iDriveDeck MIT in `source/` with packages
-inference for lib/worker/images only / OwlDrive MIT + Barlow OFL in fsrender; full adds the
+inference for lib/worker only (SportDeck/RoadJet; XDriveControl images in full remain package payload) / OwlDrive MIT + Barlow OFL in fsrender; full adds the
 GPL-3 AirPlay receiver) renumbered to MDeck connectors by
 manifest/DescFile config edits, plus exactly: replaced
 preview/header art where the folder notice lists it, MTools
@@ -49,7 +55,7 @@ payload yet** (0/15), the set is **0/11 car-proven**, and there is
 GUI/USB installer** in the bundle (the full bundle's optional
 274 is CalgonDD's upstream M Apps launcher, not an MDeck shell). The design screens in `design/` (01–13, 21–25) are
 the native design target with example values (labelled 9.3.x
-slim/full generically; exact bundle truth is 9.3.10-rc1 here and
+slim/full generically; exact bundle truth is 9.3.13-rc1 here and
 in `INSTALL.md`, cross-checked by `design/src/check_ui.py`);
 the installer screens (14–20) are a concept-wizard plan. What you
 will actually see after installing is the upstream menus listed
@@ -58,7 +64,7 @@ detection-only and untouched — MDeck never installs/updates/
 removes/renumbers/manages it, ships no second Android Auto
 path, and sends nothing to the cluster/HUD.
 
-## What ships by default (`apps/`, 66.9 MB uncompressed, 106 files, in both bundles)
+## What ships by default (`apps/`, 67.0 MB uncompressed, 106 files, in both bundles)
 
 | Conn | Menu text | Folder (upstream) | Size | Read/write + limits |
 |---|---|---|---|---|
@@ -118,14 +124,14 @@ will plan/install any personal-only app (271, 272, 105).
     DME `0x12` only** — the left bank is not commanded by this app.
 
 Check head-unit free space against the chosen set before copying:
-default 66.9 MB, plus 2.5 MB (271), 3.0–7.6 MB (one 272),
+default 67.0 MB, plus 2.5 MB (271), 3.0–7.6 MB (one 272),
 34.7 MB (274 instead of five defaults), 7.1 MB (all extras).
 `extras-usb/mtools-picture.png` (full and slim) goes on a USB
 stick root for the Tools car-picture install, not into Plugins.
 
 ## Known limits (precise, do not over-read the design screens)
 
-- **Fault scan exactness:** 9.3.10-rc1 HealthOwlFS ships the
+- **Fault scan exactness:** 9.3.13-rc1 HealthOwlFS ships the
   **exact-36 seed**: `apps/HealthOwlFS/units.prefs` (`U3 76 …`,
   36 ones/40 zeros) makes the full scan ask exactly the 36
   registry ECUs (incl. KAFAS `0x5D`, both DMEs; primary scan asks
@@ -184,7 +190,7 @@ authority if this guide and it ever differ.
 ### Before the car (PC)
 
 0. Verify first: compare `sha256sum
-   mdeck-suite-9.3.10-rc1-slim.zip` against the out-of-band hash
+   mdeck-suite-9.3.13-rc1-slim.zip` against the out-of-band hash
    at the top of this guide **before** extracting/running
    anything from the zip. (`sha256sum -c ...zip.sha256` only
    checks the sibling sidecar, which is not out-of-band.)
@@ -193,8 +199,14 @@ authority if this guide and it ever differ.
    install/dry-run; dry-run validates exactly what install
    validates; rollback needs bundle/plugins/backup/hash, no
    gateway):
-   `python3 installer.py --bundle mdeck-suite-9.3.10-rc1-slim.zip --plugins <copy-of-Plugins-or-empty-dir> --backup <fresh-backup-dir> --gateway <gateway-ip> --expected-sha256 <out-of-band hash> --dry-run`
-   Review the ADD/REPLACE/KEEP diff. Hashes verify first; a
+   `python3 installer.py --bundle mdeck-suite-9.3.13-rc1-slim.zip --plugins <copy-of-actual-car-Plugins> --backup <fresh-backup-dir> --gateway <gateway-ip> --expected-sha256 <out-of-band hash> --dry-run`
+   Use a copy of the **actual** car `Plugins/`: only then do the
+   foreign-connector/diagbridge scans run against the real
+   inventory (NBT-AAD/NBTApps included, detection-only). An empty
+   dir is a first-ever synthetic rehearsal only — it proves the
+   payload, clears nothing on the car, and the installer warns it
+   saw no inventory. Review the ADD/REPLACE/KEEP diff. Hashes
+   verify first; a
    connector clash with a foreign app (including UTF-16/entity/
    CDATA/namespaced manifest forms), or a foreign `diagbridge`
    with Owl apps selected, **refuses by name**. Personal-only
@@ -203,7 +215,7 @@ authority if this guide and it ever differ.
    `--only HealthOwlFS`.
 2. Rehearse on a synthetic Plugins copy: same command without
    `--dry-run`; then rollback with
-   `python3 installer.py --bundle mdeck-suite-9.3.10-rc1-slim.zip --plugins <dir> --backup <dir> --expected-sha256 <out-of-band hash> --rollback`
+   `python3 installer.py --bundle mdeck-suite-9.3.13-rc1-slim.zip --plugins <dir> --backup <dir> --expected-sha256 <out-of-band hash> --rollback`
    (`--rollback --dry-run` prints the delete/quarantine/restore
    plan) and confirm byte-identical. Rollback deletes only
    payload-matching files; anything added or changed inside an
@@ -215,6 +227,19 @@ authority if this guide and it ever differ.
 
 1. Park, charger on, head unit on, ENET cable in. Enable temporary
    SSH (Bavarian SSH client). Note head-unit IP + gateway IP.
+   **SSH-already-unlocked assumption (explicit):** MDeck does not
+   open SSH. Per Sq00ky issue #86 there is no Enavevo exploit for
+   opening SSH without the L4 key, so no MDeck route is built
+   around one; SSH must already be unlockable via your existing
+   legitimate unlock tooling before this step, otherwise stop.
+   See `docs/constraints.md`. Verify the SSH **host-key
+   fingerprint** against the one recorded from a previous trusted
+   parked session before typing anything; a changed/unexpected
+   host key = stop, never accept it blindly (no fingerprint is in
+   the bundle — it is car-specific; first-use recording on a wired
+   parked connection is not authenticity proof). One operator
+   only, no other SSH session copying into `Plugins/`, no iDrive
+   restart while a copy is in flight.
 2. **Gates — any failure is a refusal, stop:** train must be
    `NBTevo_W20204I`; framework hashes must match the manifest
    (`libAppFramework.A.so` sha256 `085b7f2a…`,
@@ -224,12 +249,28 @@ authority if this guide and it ever differ.
    connector — a foreign app on 260–274, or a **foreign
    `diagbridge`** binary anywhere in `Plugins/` (HealthOwlFS would
    adopt it ~12 s after start), means stop and resolve first.
-   Never delete foreign folders. Record module mileages first.
-3. Backup: copy every folder that will be replaced (same folder
-   names) to PC/USB outside `Plugins/`; verify hashes.
-4. Copy each selected group folder to
-   `/var/opt/hmi/data/ID5/Plugins/<Folder>/` exactly as named
-   (default = `apps/` only; optionals per the rules above).
+   Never delete foreign folders; NBT-AAD/NBTApps are foreign,
+   detection-only — never install/update/remove/renumber them.
+   If this inventory differs from the copy the PC dry-run used,
+   stop and re-run the dry-run against a fresh copy of the actual
+   car `Plugins/`. Record module mileages first.
+3. Backup: **first record a sha256 reference list** of every
+   original file that will be replaced (kept with the backup),
+   then copy every folder that will be replaced (same folder
+   names) to PC/USB outside `Plugins/` and verify the copies
+   against that recorded reference list.
+4. **Stage, then rename-publish:** copy each selected group
+   folder into a staging folder outside `Plugins/` on the same
+   filesystem (e.g. `/var/opt/hmi/data/ID5/mdeck-staging/<Folder>/`)
+   exactly as named (default = `apps/` only; optionals per the
+   rules above), verify staged hashes/modes, `sync`, then rename
+   each staged folder into
+   `/var/opt/hmi/data/ID5/Plugins/<Folder>/` and `sync` again.
+   Never copy directly into live `Plugins/` — an interrupted copy
+   must leave a partial staging folder, never a partial
+   `autoStart` folder. Rename publish is per folder, not atomic
+   for the set; restart only after every folder is renamed and
+   read back.
    `MDECK-NOTICE.txt` in each folder **does** go to the car
    (attribution); `licenses/`, `licenses-airplay/`,
    `bundle-manifest.json`/`.sha256`, `installer.py`,
@@ -241,7 +282,8 @@ authority if this guide and it ever differ.
    sets 755 programs/.so, 644 data, 755 folders).
 5. Read back every copied file and compare sha256 against
    `bundle-manifest.json` (stamped `gateway-ip.txt` excepted;
-   Owl `auto` files must match).
+   Owl `auto` files must match), check exec bits on
+   `*-qnx`/`fsrender`/`*.sh`/`*.so`, then `sync` before restart.
 6. Every app is `autoStart=yes`: **all selected apps load at
    iDrive restart, before any app is opened** — the restart is
    the load proof, so stage it: (a) default set **without**
@@ -257,11 +299,14 @@ authority if this guide and it ever differ.
 
 ### Rollback
 
-Manual SSH, parked: **first preserve anything added or changed
+Manual SSH, parked (same host-key check as install): **first
+preserve anything added or changed
 inside the added `Plugins/<Folder>/` folders since install**
 (settings/logs/notes) by moving it aside — do not blindly delete
 whole folders. Then delete the payload files, restore replaced
-folders from the step-3 backup byte-for-byte, restart iDrive,
+folders from the step-3 backup via staging + rename (verify
+against the recorded reference hash list, exec bits on
+`*-qnx`/`fsrender`/`*.sh`/`*.so`), `sync`, restart iDrive,
 verify My Vehicle + Android Auto. Accent/picture changes are
 restored manually in Tools (266). The PC equivalent
 (`installer.py --bundle <zip> --rollback --plugins <dir>
@@ -299,11 +344,16 @@ there is no one-click car rollback.
 Licences are per-file in `bundle-manifest.json` (machine-readable)
 and in full in `licenses/` plus each folder's `MDECK-NOTICE.txt`:
 CalgonDD core MIT; iDriveDeck MIT in `source/` (SportDeck/RoadJet
-manifest/DescFile source-sourced; lib/worker/images package
-scope inferred, image packs not exe-verbatim); OwlDrive
+manifest/DescFile source-sourced and image packs regenerated
+from source/ tools, fringe-pixel deltas vs package packs
+disclosed in the bundle NOTICE; lib/worker package scope
+inferred; XDriveControl in full: manifest/DescFile source,
+lib/worker/images package); OwlDrive
 MIT with Barlow OFL-1.1 in HealthOwlFS `fsrender` only; MDeck
 material MIT. The slim bundle is conditional (not 'clean':
-6 packages-inference files + carved private-build provenance +
+26 carved files (25 ELF + MStrobe pack, 6/26 entries carved;
+seven Cal packs source-generated Phase 15/16, Liberation Sans
+disclosed per pack) + 4 packages-inference files +
 upstream trademark names/artwork; MDeck's own replaced art is
 motif-free — no clean claim is made for the bundle as a whole). In the
 full bundle, MCodes, the tune apps and AirPlay are
@@ -316,8 +366,8 @@ redistribute the full bundle or those apps. NBT-AAD is PolyForm
 Noncommercial, foreign via NBTApps, detection-only and
 untouched, and no PolyForm software ships; its Required Notice
 is retained only for coexistence. See `docs/payload-map.md`
-(older exclusions there are superseded by Phase 13 truth in
-`docs/phase13-integration.md`).
+(older exclusions there are superseded by Phase 16 truth in
+`docs/phase16-integration.md`).
 
 ## Open decisions for the maintainer
 

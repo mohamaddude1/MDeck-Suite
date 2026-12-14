@@ -16,11 +16,12 @@ the same exclusions, canonical NOTICE/licences, policy, pins, class
 counts, hashes, hash chain, and the exact canonical zip encoding
 (local/central headers, EOCD, level-9 deflate bytes).
 
-RC version **13.0.0-rc1** (`bundle.RC_VERSION`, CLI default;
-Phase 13 INTEGRATION bump because audit-D tier wording
-altered writeops-manifest bytes — 12.0.1-rc1/12.0.0-rc1/
-10.0.0-rc1/9.0.0-rc1/7.0.0-rc1 never reused; 36,937 B, sha256
-`6e4d873bb16ec9c28e63353507cda0629482e8a0e30d92dd13c6e3f9bccdc0b7`,
+RC version **15.0.0-rc1** (`bundle.RC_VERSION`, CLI default;
+Phase 15 INTEGRATION bump because Team 1 writeops logic +
+feature-manifest phase 15 altered manifest bytes —
+14.0.0-rc1/13.0.0-rc1/12.0.1-rc1/12.0.0-rc1/
+10.0.0-rc1/9.0.0-rc1/7.0.0-rc1 never reused; 36,930 B, sha256
+`035f9a702671bafc1e2710173eb83c21d398561e67ff178c3cf21e242aea4f6a`,
 65 entries), `-rc1` because no QNX
 payload exists and the bundle is **UNSIGNED** — hash-chain internal
 consistency only, no authenticity claim; compare the bundle sha256
@@ -31,11 +32,11 @@ attrs, deterministic JSON, per-entry deflate level 9. Build twice
 
 ```sh
 cd framework/release
-python3 -m release_core.cli build --out /tmp/mdeck-13.0.0-rc1.zip
-python3 -m release_core.cli verify --bundle /tmp/mdeck-13.0.0-rc1.zip
+python3 -m release_core.cli build --out /tmp/mdeck-15.0.0-rc1.zip
+python3 -m release_core.cli verify --bundle /tmp/mdeck-15.0.0-rc1.zip
 # Install/rollback rehearsal FROM the packaged bundle (synthetic HU):
 python3 -m release_core.cli rehearse \
-    --bundle /tmp/mdeck-13.0.0-rc1.zip \
+    --bundle /tmp/mdeck-15.0.0-rc1.zip \
     --inventory ../fixtures/both-collisions.json \
     --workdir /tmp/mdeck-rc-work
 ```
@@ -45,8 +46,19 @@ rebuild-from-source (never redistribute `packages/*.zip`); AirPlay
 GPL-3 separate/excluded, 271 notice-only; NBT-AAD PolyForm excluded,
 foreign via NBTApps, detection-only, never staged/installed/
 updated/removed/renumbered/managed. Canonical installable
-candidate is 9.3.10-rc1 slim/full (candidate 11/11, car-proven
-0/11, native QNX 0/15, overall 60-70%; `docs/phase13-integration.md`);
+candidate is 9.3.13-rc1 slim/full (candidate 11/11, car-proven
+0/11, native QNX 0/15, overall 60-70%; `docs/phase15-integration.md`);
 PNGWing hero lineart is design-only reference/personal, out of
 this bundle, slim/full and public export. No BMW/QNX proprietary material is included.
 `--apply` is refused (exit 2) on every subcommand.
+
+Phase 14 porter readiness (`release_core/porter_readiness.py`):
+`--host` probes qcc/framework-pair/Go/Pillow (NOT READY on
+this box is correct), `--template`/`--check` validate porter
+evidence against pinned SDP 6.5 / qcc 4.4.2 / W20204I pair
+hashes / sonames / Go 1.27.3 and refuse bundled-pair
+evidence. Builds nothing; SDP licensing stays UNVERIFIED,
+native QNX 0/15. Record: `docs/phase14-team3-framework.md`.
+
+Phase 15 porter readiness: suite 9/9 (Team 1 readiness fixes);
+builds nothing, SDP licensing UNVERIFIED, native QNX 0/15.

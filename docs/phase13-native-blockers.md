@@ -1,5 +1,11 @@
 # MDeck Suite Phase 13 — native readiness: blocked items update
 
+> **Phase 14 addendum (2026-12-14):** canonical bundles are
+> now 9.3.10-rc1; no blocker changed status (native 0/15,
+> SDP UNVERIFIED). Porter evidence is now machine-checkable
+> (`framework/release/release_core/porter_readiness.py`).
+> Record: `docs/phase14-team3-framework.md`.
+
 2026-12-14, PC only. Research update from the pinned clones in
 `repos/` only (CalgonDD v1.8.9 line `e1c34a20`, iDriveDeck
 `9c947a55`, OwlDrive v2.34 `13c2ecd0`): no web, no author

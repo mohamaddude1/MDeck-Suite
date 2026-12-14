@@ -118,14 +118,15 @@ S['05-settings'] = (
   'detection-only, never installed/updated/removed/renumbered by MDeck, '
   'no second AA path, no HUD/cluster sender: '
   'not in layout targets, not in focus order, never toggles (checker asserts)',
-  'Cluster map value is Unknown until its source is proven, and is not '
-  'an AA sender (never G30 '
+  'Cluster map is concept only: value Unknown, source unproven, no '
+  'chevron into an unsourced setting, opens the concept explanation '
+  'only and writes nothing; not an AA sender (never G30 '
   'by assertion); day/night palette has NO row in current geometry '
   '(future manual row, see night/day spec)'],
  {'Accent':'focus accent panel','M Dark':'preview swatch (white outline = selected, accent ring = focus)',
   'Graphite':'preview swatch','Copper':'preview swatch',
   'Apply':'apply accent everywhere via MTools (parked)',
-  'Cluster map':'open cluster-map setting','Diagnostics':'open 12-service'},
+  'Cluster map':'concept explanation only (source unproven, writes nothing)','Diagnostics':'open 12-service'},
  'Static screen; preview is local only. Apply writes factory files from '
  'the tick, never from the tap handler; auto-revert rules in manifest s5.6.',
  {'loading':'current accent read first; swatches disabled until read returns',
@@ -288,7 +289,7 @@ S['13-updates'] = (
  'Static; check progress on tick if ever enabled. Nothing installs '
  'while driving, ever.',
  {'loading':'bundle version read on entry (packaging version, '
-          'current bundle 9.3.10-rc1; never an invented 1.0/Stable)',
+          'current bundle 9.3.13-rc1; never an invented 1.0/Stable)',
   'stale':'no check in v1: last check renders never; a future check '
           'must carry its age, never shown as current when old',
   'error':'check fail -> rollback kept, current version named',
@@ -304,7 +305,10 @@ INST_BIND = ['`installer.inventory_from_dir()/inventory_from_json()`, '
              'COLLISIONS/ACCEPTED_TRAINS/FOREIGN_HINTS`']
 S['14-installer-inventory'] = (
  'Installer: check the car first (concept wizard)', '14-installer-inventory.png '
- '(+ states/14-installer-nocar)', '1280x800', INST_BIND,
+ '(+ states/14-installer-nocar)', '1280x800', INST_BIND + [
+  'SSH precondition on 14/16/nocar (+day): already unlocked by '
+  'your tooling; MDeck does not open SSH; no Enavevo route; '
+  'stop if not (C15-01)'],
  {'Close':'close, nothing changed','Check again':'re-inventory',
   'Review changes':'go to dry run 15'},
  'Desktop: no freeze rule; still one job at a time, progress labelled. '
@@ -312,6 +316,7 @@ S['14-installer-inventory'] = (
  {'loading':'checking state: rows `--`, Review disabled until inventory done',
   'stale':'inventory older than this session -> Check again required',
   'error':'states/14-installer-nocar: no head unit, checks listed, '
+          'SSH precondition named (stop if not unlocked), '
           'retry primary, nothing changed',
   'busy':'install lock held (`installer._acquire_lock` Refusal) -> named, '
          'manual clear only',
@@ -336,7 +341,10 @@ S['15-installer-dryrun'] = (
 S['16-installer-backup'] = (
  'Installer: backup first', '16-installer-backup.png', '1280x800',
  INST_BIND + ['`installer.snapshot_tree()`, backup outside Plugins/, '
-              'size measured on copy (never invented)'],
+              'size measured on copy (never invented)',
+              'SSH precondition bullet first: already unlocked by '
+              'your tooling; MDeck does not open SSH; no Enavevo '
+              'route; stop if not (C15-01)'],
  {'Back':'back to 15','Change folder':'concept: PC folder you pick manually',
   'Start install':'concept: manual SSH copy, no start button; CLI has no backup check'},
  'Copy progress determinate; verify before Start install enables.',
@@ -620,12 +628,12 @@ per-frame screen writes, so animation is budgeted like data:
   display brightness, so night dimming stays the car's decision.
 - **Day (glare palette, spec-ready):** bg `#E9EEF4`, panel `#FFFFFF`,
   panel-focus `#DBE8F6`, text `#0D1624`, muted `#344458`, dim
-  `#46566A`, accent `#005EB8`, ok `#007448`, fault `#B21034`, warn
+  `#46566A`, accent `#0054A8`, ok `#007448`, fault `#B21034`, warn
   `#8A3E00`, fault-fill `#FCE4E9`, warn-fill `#FCF0D6`. Same semantic
   roles, darker meaning colours for light backgrounds. Contrast
-  re-checked mechanically: **day 36/36 pass, min 5.10:1** (day primary sub on accent); (ok on
+  re-checked mechanically: **day 36/36 pass, min 5.60:1** (day fault on panel-focus; day primary sub on accent 5.92:1, Phase 14 deeper day accent); (ok on
   panel-focus); installer primary button inverts to white label on
-  accent (6.38:1) — white-on-accent is day-installer-only, night
+  accent (7.41:1) — white-on-accent is day-installer-only, night
   installer primary keeps dark label (7.75:1); HU primary label is
   text-on-panel2 in both palettes (no fill to invert). Renders: all 25 screens in day palette,
   `states/*-day.png` (01/02 hand-built, 03-25 palette-swap with
@@ -807,14 +815,14 @@ and forbids unqualified blue-fill claims. Installer step rail:
 previous steps are panel2, never green -- example screens have not
 verified anything (R-CD-2; 18 Verify is now the active step).
 Bundle truth at runtime then: slim 120 entries / full 215 entries,
-default 66.9 MB / 106 files (superseded by fix2 note below).
+default 67.0 MB / 106 files (superseded by fix2 note below).
 Detail: docs/phase12-team2-ui.md. Before copies: rounds/p12-before/.
 ''')
 
 out.append('''## Phase 12 fix2 note (audit C C12-02..06 + lows + NBT-AAD)
 
-Bundle truth 9.3.10-rc1: slim 8,862,743 B (8.9 MB, 120 entries),
-full 18,638,237 B (18.6 MB, 215 entries), default 66.9 MB / 106
+Bundle truth 9.3.13-rc1: slim 8,904,574 B (8.9 MB, 120 entries),
+full 18,680,503 B (18.7 MB, 215 entries), default 67.0 MB / 106
 files. Installer rails + 13 carry the exact version; gallery and
 current design docs carry exact bytes; checker fails on a bump
 until relabelled wherever design states it.
@@ -856,8 +864,8 @@ rounds/p12fix2-before/.
 
 out.append('''## Phase 13 note (touch-zone mitigation, perf, hero guard)
 
-Bundle truth 9.3.10-rc1: slim 8,862,743 B (120 entries), full
-18,638,237 B (215 entries), default 66.9 MB / 106 files.
+Bundle truth 9.3.13-rc1: slim 8,904,574 B (120 entries), full
+18,680,503 B (215 entries), default 67.0 MB / 106 files.
 Touch beyond proven key row x316..1124 UNVERIFIED (49/92 HU
 targets outside it; design zone x180..1140 inferred). Floor-size
 targets 45 -> 36: 05 rows 84 tall, 09 buttons 264x88, 12 rows
@@ -879,8 +887,8 @@ path, no HUD/cluster sender. Before copies: rounds/p13-before/.
 
 out.append('''## Phase 13 fix note (audit C: stale state renders, Restore fill, footer legend)
 
-Bundle truth 9.3.10-rc1: slim 8,862,743 B (120 entries), full
-18,638,237 B (215 entries), default 66.9 MB / 106 files.
+Bundle truth 9.3.13-rc1: slim 8,904,574 B (120 entries), full
+18,680,503 B (215 entries), default 67.0 MB / 106 files.
 Installer state/day declared words carry the bundle rail line;
 any superseded bundle-version token in declared words, current
 design docs or render/gen sources fails generically against the
@@ -900,6 +908,101 @@ never in the public export. NBT-AAD foreign via NBTApps,
 detection-only, never installed/updated/removed/renumbered by
 MDeck, no second AA path, no HUD/cluster sender. Detail:
 phase13-fix-ui.md. Before copies: rounds/p13fix-before/.
+''')
+
+out.append('''## Phase 14 note (day accent, rail caption, onboarding/payload truth)
+
+Bundle truth 9.3.13-rc1: slim 8,904,574 B (120 entries), full
+18,680,503 B (215 entries), default 67.0 MB / 106 files. Day
+accent deepened #005EB8 -> #0054A8: day contrast 36/36, min
+5.10 -> 5.60:1 (fault on panel-focus; primary sub on accent
+5.92:1, white on accent 7.41:1); geometry/text/focus unchanged,
+switch trigger still TBD, glare/arm-length UNVERIFIED. Screen
+11 front/rear rail art now carries its own "2021 LCI art"
+caption adjacent to the rail (audit C nit), in addition to the
+top-view caption. Onboarding bookends 21/25 (night + day) state
+bundle 9.3.13-rc1 in the subtitle; guide remains concept, not
+in bundle. Payload/hero current-truth docs (payload-resources
+README/manifest/generator, HERO-LICENCE, NOTICES) are now
+checker-scanned for superseded versions + required phrases:
+shipped picture/previews are motif-free derivatives, design
+originals are inputs not the shipped files; PNGWing 2021 LCI
+lineart (the maintainer car pre-LCI, likeness UNVERIFIED) is personal-use
+only, never in bundles, never in the public export. Touch
+beyond proven key row x316..1124 UNVERIFIED (49/92 outside it;
+design zone x180..1140 inferred); controller is the fallback;
+capture protocol in phase13-ui.md. NBT-AAD foreign via NBTApps,
+detection-only, never installed/updated/removed/renumbered by
+MDeck, no second AA path, no HUD/cluster sender. Detail:
+phase14-ui.md. Before copies: rounds/p14-before/.
+''')
+
+out.append('''## Phase 14 FIX3 note (audit C14-01/03/04)
+
+Payload-resources: generator draws motif-free art only (single
+accent bar; three-bar mark removed) and neither README, manifest
+nor generator offers a live install route for the design files
+(do not install directly; shipped picture/previews are motif-free
+via the bundle builder, checker bans the mark/live route and
+hash-checks manifest vs files). Installer screens 14-20 + states
++ day: rows + step rail labelled status only, not clickable
+(STEPS DISPLAY ONLY rail head + shell line; only bottom buttons
+act, naming CLI/manual equivalents). Screen 05 Cluster map:
+concept only, source unproven, Unknown, no chevron, not an AA
+sender; destination is the concept explanation, writes nothing.
+The /// header/spine + M Dark split are concept motif only,
+shipped art is motif-free; labelled on 05/24, design unchanged.
+Bundle truth 9.3.13-rc1 unchanged; no bundle rebuild. Detail:
+../docs/phase14-fix3-ui.md. Before copies: rounds/p14fix3-before/.
+''')
+
+out.append('''## Phase 14 INTEGRATION note (9.3.13-rc1 relabel)
+
+Bundle truth 9.3.13-rc1: slim 8,904,574 B (120 entries), full
+18,680,503 B (215 entries), default 67.0 MB / 106 files.
+Version/size label only (rails 13-20,
+onboarding 21/25, states + day re-rendered). SportDeck/RoadJet
+images source-generated in bundle; slim conditional, full
+personal-only. Hero PNGWing 2021 LCI personal-use only, out
+of bundles/export; shipped art motif-free. Touch beyond
+proven key row x316..1124 UNVERIFIED. NBT-AAD foreign via
+NBTApps, detection-only. Detail: ../docs/phase14-integration.md.
+Before copies: rounds/p14int-before/.
+''')
+
+out.append('''## Phase 15 INTEGRATION note (9.3.13-rc1 relabel)
+
+Bundle truth 9.3.13-rc1: slim 8,904,574 B (120 entries), full
+18,680,503 B (215 entries), default 67.0 MB / 106 files.
+Version/size label only (rails 13-20,
+onboarding 21/25, installer states + day re-rendered;
+SSH-already-unlocked precondition retained on 14/16/nocar).
+Five CalgonDD image packs source-generated in bundle (slim
+carved 33 -> 28); slim conditional, not clean; full
+personal-only; UNSIGNED. Hero PNGWing 2021 LCI personal-use
+only, out of bundles/export; shipped art motif-free. Touch
+beyond proven key row x316..1124 UNVERIFIED. NBT-AAD foreign
+via NBTApps, detection-only. Detail:
+../docs/phase15-integration.md. Before copies:
+rounds/p15int-before/.
+''')
+
+out.append('''## Phase 16 INTEGRATION note (9.3.13-rc1 relabel)
+
+Bundle truth 9.3.13-rc1: slim 8,904,574 B (8.9 MB, 120
+entries), full 18,680,503 B (18.7 MB, 215 entries), default
+67.0 MB / 106 files (66,957,065 B). Rails 13-20, onboarding
+21/25, installer states + day relabelled and re-rendered;
+SSH-already-unlocked precondition retained; installer day
+tag at y660 clear of card/focus ring (RC15-03). MBoost/
+MShift image packs source-generated, MStrobe partial
+(20/26 entries, 6 carved verbatim); slim carved 28 -> 26,
+conditional, not clean; full personal-only; UNSIGNED.
+Hero PNGWing 2021 LCI personal-use only, out of bundles/
+export; shipped art motif-free. Touch beyond proven key
+row x316..1124 UNVERIFIED. NBT-AAD foreign via NBTApps,
+detection-only. Detail: ../docs/phase16-integration.md.
+Before copies: rounds/p16int-before/.
 ''')
 
 path = os.path.join(os.path.dirname(__file__), '..', 'SCREEN-SPECS.md')

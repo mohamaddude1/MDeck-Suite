@@ -108,6 +108,9 @@ def strobe_art(im,d):
     hero_art.plate_paste(im,(50,310,170,394),'rear',S,
         glow=((0.14,0.48,hero_art.TAIL,10),(0.86,0.48,hero_art.TAIL,10)))
     txt(d,110,398,'REAR',XB(15),MUT,anchor='ma')
+    # Phase 14 (audit C nit): caption adjacent to the front/rear
+    # rail art itself, not only under the top-view plate.
+    txt(d,110,428,'2021 LCI art',SB(15),DIM,anchor='ma')
     txt(d,1108,140,'Pattern preview · top view',SB(15),MUT,anchor='ra')
     hero_art.plate_paste(im,(648,160,1108,324),'top',S,
         glow=((0.03,0.24,hero_art.ACC,14),(0.03,0.76,hero_art.ACC,14),
@@ -157,7 +160,7 @@ def updates():
     im,d=shell('Home  ›  Updates','Future · 273 reserved',WARN)
     txt(d,110,110,'273',XB(34),ACC,anchor='ma'); txt(d,110,154,'reserved',SB(15),MUT,anchor='ma')
     txt(d,228,88,'Updates',XB(40),TXT)
-    rows=[('MDeck Suite','9.3.10-rc1 slim/full · no update check in v1',WARN),('NBT-AAD foreign','via NBTApps · detection only · not updated by MDeck',WARN),
+    rows=[('MDeck Suite','9.3.13-rc1 slim/full · no update check in v1',WARN),('NBT-AAD foreign','via NBTApps · detection only · not updated by MDeck',WARN),
           ('Last check','never · no check in v1',MUT)]
     for i,(n,v,c) in enumerate(rows):
         y=156+i*62

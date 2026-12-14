@@ -1,6 +1,17 @@
 /* Phase 9 workers implementation. Mirror of mdeck/workers.py.
  * Integer arithmetic only (milli-units) so C/Python parity is exact. */
 #include "mdeck_workers.h"
+/* Phase 17 D16-04: MSTROBE_GATES now has a consumer.  MDeck
+ * builds the Park/speed strobe gates IN (upstream CalgonDD
+ * native/build.sh:97-99 defaults MSTROBE_GATES=0, no Park/
+ * speed checks -- opposite default, MDeck decision).  The
+ * gate logic itself is mw_strobe_step/mw_strobe_sessions
+ * (gate3); this guard makes a gates-off compile refuse
+ * instead of silently shipping ungated strobe.  Unset (host
+ * parity vectors) keeps the gates: there is no bypass. */
+#if defined(MSTROBE_GATES) && MSTROBE_GATES == 0
+#error "MSTROBE_GATES=0 refused: MDeck strobe Park/speed gates are compiled in, no ungated build"
+#endif
 #include <string.h>
 #include <limits.h>
 
@@ -71,8 +82,12 @@ int mw_witness_read_plan(mdeck_plan *plan) {
 int mw_da2e_calibration(const int samples[12], int out[4]) {
     int i, distinct = 1;
     if (samples == NULL || out == NULL) return 0;
-    for (i = 0; i < 12; i++)
-        if (samples[i] < 0 || samples[i] > 0xFF) return 0;
+    /* Selector -1 = witness not captured (Phase 14), never
+     * fabricated as 0; bytes stay 0..0xFF. */
+    for (i = 0; i < 12; i++) {
+        int lo = (i % 3 == 2) ? -1 : 0;
+        if (samples[i] < lo || samples[i] > 0xFF) return 0;
+    }
     for (i = 1; i < 4; i++)
         if (samples[3 * i] == samples[0] &&
             samples[3 * i + 1] == samples[1]) distinct = 0;
@@ -84,7 +99,8 @@ int mw_da2e_calibration(const int samples[12], int out[4]) {
     if (samples[0] == 0 && samples[1] == 0 && samples[2] == 0x04) {
         for (i = 1; i < 4; i++)
             if (samples[3 * i] == 0 && samples[3 * i + 1] == 0 &&
-                samples[3 * i + 2] == 0x04) return 0;
+                (samples[3 * i + 2] == 0x04 ||
+                 samples[3 * i + 2] == -1)) return 0;
         out[0] = 1; out[1] = 0; out[2] = 0; out[3] = 1;
         return 1;
     }
@@ -106,13 +122,16 @@ void mw_twin_boost(int64_t r, int64_t l, int64_t ra, int64_t la, int alert_enabl
                    int64_t alert_delta, int64_t stale_ms, int64_t out[5]) {
     int rf, lf;
     if (out == NULL) return;
+    /* Host bounds (Phase 14): gauge -100..450 kPa (4205 abs
+     * 20..450, ambient positive), stale window <= 60 s.  An
+     * implausible bank is unknown/silent, never a headline. */
     if ((alert_enabled != 0 && alert_enabled != 1) ||
-        stale_ms < 0 || alert_delta < 0) {
+        stale_ms < 0 || stale_ms > 60000 || alert_delta < 0) {
         out[0] = 2; out[1] = MW_UNKNOWN; out[2] = MW_UNKNOWN;
         out[3] = -1; out[4] = 0; return;
     }
-    rf = r != MW_UNKNOWN && ra >= 0 && ra <= stale_ms;
-    lf = l != MW_UNKNOWN && la >= 0 && la <= stale_ms;
+    rf = r >= -100000 && r <= 450000 && ra >= 0 && ra <= stale_ms;
+    lf = l >= -100000 && l <= 450000 && la >= 0 && la <= stale_ms;
     if (!rf && !lf) {
         out[0] = 2; out[1] = MW_UNKNOWN; out[2] = MW_UNKNOWN;
         out[3] = -1; out[4] = 0; return;
@@ -129,7 +148,8 @@ void mw_twin_boost(int64_t r, int64_t l, int64_t ra, int64_t la, int alert_enabl
                             : (uint64_t)l - (uint64_t)r;
         out[2] = d > (uint64_t)INT64_MAX ? INT64_MAX : (int64_t)d;
     }
-    out[3] = r <= l ? DME_R : DME_L;
+    /* Equal banks: no weaker bank, -1 (Phase 17 D17-05). */
+    out[3] = r == l ? -1 : r < l ? DME_R : DME_L;
     out[4] = (alert_enabled && alert_delta > 0 && out[2] >= alert_delta)
                  ? 1 : 0;
 }
@@ -396,6 +416,20 @@ static int clear_finish(mw_clear *c, int verified, mdeck_plan *plan) {
     }
     return plan->status; /* R4 */
 }
+int mw_clear_abandon(mw_clear *c, mdeck_plan *plan, int64_t *delay_ms) {
+    /* Phase 14: bounded exit from an in-flight clear (incl.
+     * state 8 reread-unresolved, which otherwise wedged the
+     * flow).  Terminal not-verified (9), never a second erase,
+     * 10 01 restore hand-back iff 10 03 was emitted.  Outcome
+     * stays unresolved for the caller; idle/terminal INVALID. */
+    if (c == NULL || plan == NULL || delay_ms == NULL)
+        return MW_INVALID;
+    *delay_ms = 0;
+    if (c->state < 1 || c->state > 8 || c->state == 7) {
+        plan_init(plan, MW_INVALID); return MW_INVALID;
+    }
+    return clear_finish(c, 0, plan);
+}
 int mw_clear_reply(mw_clear *c, int code, mdeck_plan *plan, int64_t *delay_ms) {
     static const unsigned char erase[] = {0x14, 0xFF, 0xFF, 0xFF};
     static const unsigned char info[] = {0x31, 0x01, 0x0F, 0x06};
@@ -418,6 +452,10 @@ int mw_clear_reply(mw_clear *c, int code, mdeck_plan *plan, int64_t *delay_ms) {
         }
         if (c->state != 4 && code == 2) {
             c->session_needed = 1;
+            /* Phase 14: extended set when 10 03 is emitted, so a
+             * no-answer session reply still gets a 10 01 restore
+             * at finish/abandon; session_ok is the proof flag. */
+            c->extended = 1;
             c->state = 3; plan_init(plan, MW_OK);
             plan_add(plan, e, MW_DIAG, ext, 2); return plan->status; /* R4: truncation never silent OK */
         }
@@ -446,7 +484,16 @@ int mw_clear_reply(mw_clear *c, int code, mdeck_plan *plan, int64_t *delay_ms) {
             if (c->reread_fails < 5)
                 return clear_reread(c, plan, delay_ms);
             c->state = 8; plan_init(plan, MW_UNRESOLVED);
-            return MW_UNRESOLVED;
+            /* Phase 14 D-M6: exhaustion emits the 10 01
+             * hand-back restore; extended cleared so finish/
+             * abandon emit no duplicate, retry_reread recovery
+             * runs in default session. */
+            if (c->extended) {
+                static const unsigned char def[] = {0x10, 0x01};
+                c->extended = 0;
+                plan_addf(plan, e, MW_DIAG, def, 2, 1, 0, 0);
+            }
+            return plan->status;
         }
         return clear_finish(c, c->erase_ok && c->info_ok &&
             (!c->session_needed || c->session_ok), plan);
@@ -473,6 +520,36 @@ int mw_flap_reply_class(const unsigned char *reply, int len,
         return 3;
     }
     return 4;
+}
+int mw_flap_reply_nrc(const unsigned char *reply, int len,
+                      int hi, int lo) {
+    (void)hi; (void)lo;   /* a negative carries no identifier echo */
+    if (reply == NULL || len != 3) return -1;
+    if (reply[0] == 0x7F && reply[1] == 0x2F && reply[2] != 0x78)
+        return reply[2];
+    return -1;
+}
+int mw_flap_handback_next(int variant, int index, int reply_class,
+                          int nrc, int prev_class) {
+    /* Phase 14 D-M1 mirror of workers.flap_handback_next:
+     * nrc/prev_class -1 = none/unknown. */
+    int nids = variant == 3 ? 4 : variant == 4 ? 1 : 3;
+    if (variant < 0 || variant > 4 || index < 0 || index >= nids ||
+        reply_class < 0 || reply_class > 4 ||
+        nrc < -1 || nrc > 0xFF || prev_class < -1 || prev_class > 4)
+        return -1;
+    if (index + 1 >= nids) return -1;
+    if (variant == 3 && index == 0)
+        return (reply_class != 0 && nrc == 0x31) ? 1 : -1;
+    if (variant == 3 && index == 1) return 2;
+    if (variant == 0 && index == 1) {
+        if (reply_class == 0 || prev_class == -1 || prev_class == 0)
+            return -1;
+        return 2;
+    }
+    if (reply_class == 0)
+        return (variant == 0 && index == 0) ? 1 : -1;
+    return index + 1;
 }
 int mw_flap_actions(int mode, int variant, int owner, int park,
                     int64_t speed_mkph, int64_t age_ms, int confirm,
@@ -507,13 +584,14 @@ int mw_flap_actions(int mode, int variant, int owner, int park,
         for (j = 0; j < nids; j++) {
             unsigned char d[4] = {0x2F, (unsigned char)seq[j][0],
                                   (unsigned char)seq[j][1], 0x00};
+            /* Vacuum 60C1 unverified in every chain (D-M2). */
             if (j == 0) {
-                flap_pair(plan, d, 4, 1, variant == 4);
+                flap_pair(plan, d, 4, 1,
+                          seq[j][0] == 0x60 && seq[j][1] == 0xC1);
             } else {
-                plan_addf(plan, DME_R, MW_DIAG, d, 4, 1,
-                          variant == 4, 1);
-                plan_addf(plan, DME_L, MW_DIAG, d, 4, 1,
-                          variant == 4, 1);
+                int unv = seq[j][0] == 0x60 && seq[j][1] == 0xC1;
+                plan_addf(plan, DME_R, MW_DIAG, d, 4, 1, unv, 1);
+                plan_addf(plan, DME_L, MW_DIAG, d, 4, 1, unv, 1);
             }
         }
         return plan->status; /* R4: truncation never silent OK */
@@ -573,7 +651,8 @@ int mw_flap_probe_actions(int next_step, int mode, int owner, int park,
         if (next_step == -1) { d[1] = 0x61; d[2] = 0x1E; }
         *stage_sent = next_step == -1 ? 1 : 5;
         plan_init(plan, MW_OK);
-        flap_pair(plan, d, 4, 0, 0);
+        /* Vacuum 60C1 release unverified (D-M2). */
+        flap_pair(plan, d, 4, 0, next_step == -5);
         return plan->status; /* R4: truncation never silent OK */
     }
     variant = next_step == -2 ? 1 : next_step == -3 ? 2 :
@@ -593,7 +672,8 @@ static const int HELD_OUT[4] = {0x10, 0x11, 0x20, 0x21};
 static const int TIMED_FN[2] = {0x03, 0x05};
 int mw_strobe_step(int mask, int pwm, int ticks, int park,
                    int64_t speed_mkph, int64_t age_ms, int confirm,
-                   int session_mask, mdeck_plan *plan) {
+                   int session_mask, int64_t now_ms,
+                   mw_flm_pacer *pacer, mdeck_plan *plan) {
     int bit;
     if (plan == NULL) return MW_INVALID;
     if ((mask & ~0xFF) || (session_mask & ~0xFF) || pwm < 0 ||
@@ -611,6 +691,30 @@ int mw_strobe_step(int mask, int pwm, int ticks, int park,
     }
     if (!gate3(park, speed_mkph, age_ms)) {
         plan_init(plan, MW_GATE); return MW_GATE;
+    }
+    /* Canonical FLM pacing (Phase 17 D17-06): FLM actuation
+     * requires pacer + monotonic now_ms; both sides checked
+     * before anything is emitted (paced side refuses the
+     * whole step), recorded on emit.  pwm=0 stop hand-back
+     * never paced; non-FLM steps need no pacer. */
+    if (pwm > 0 && (mask & 0x30)) {
+        int64_t wait;
+        if (pacer == NULL) {
+            plan_init(plan, MW_GATE); return MW_GATE;
+        }
+        if (now_ms < 0) {
+            plan_init(plan, MW_INVALID); return MW_INVALID;
+        }
+        if ((mask & 0x10) &&
+            !mw_flm_pace_check(pacer, FLM_L, now_ms, 0, &wait)) {
+            plan_init(plan, MW_GATE); return MW_GATE;
+        }
+        if ((mask & 0x20) &&
+            !mw_flm_pace_check(pacer, FLM_R, now_ms, 0, &wait)) {
+            plan_init(plan, MW_GATE); return MW_GATE;
+        }
+        if (mask & 0x10) mw_flm_pace_record(pacer, FLM_L, now_ms);
+        if (mask & 0x20) mw_flm_pace_record(pacer, FLM_R, now_ms);
     }
     plan_init(plan, MW_OK);
     for (bit = 0; bit < 8; bit++) {
@@ -657,11 +761,14 @@ int mw_strobe_step(int mask, int pwm, int ticks, int park,
                           MW_DIAG, d, 28, 0, 0, 0);
             }
         } else {
+            /* pwm=0 dark step forces timed end (D-L4). */
+            int eff_ticks = pwm == 0 ? 1 : ticks;
             unsigned char d[7] = {0x2E, 0xD5, 0x42, 0x00,
                                   (unsigned char)TIMED_FN[bit - 6],
-                                  (unsigned char)(ticks >> 8),
-                                  (unsigned char)(ticks & 0xFF)};
-            plan_addf(plan, BDC, MW_DIAG, d, 7, ticks == 1, 0, 0);
+                                  (unsigned char)(eff_ticks >> 8),
+                                  (unsigned char)(eff_ticks & 0xFF)};
+            plan_addf(plan, BDC, MW_DIAG, d, 7, eff_ticks == 1,
+                      0, 0);
         }
     }
     return plan->status; /* R4: truncation never silent OK */
@@ -793,8 +900,12 @@ void mw_flm_pacer_init(mw_flm_pacer *p, int64_t min_toggle_ms,
                        int64_t cooldown_ms) {
     int i;
     if (p == NULL) return;
-    p->min_toggle_ms = min_toggle_ms < 0 ? 250 : min_toggle_ms;
-    p->cooldown_ms = cooldown_ms < 0 ? 1000 : cooldown_ms;
+    /* Out-of-domain config (Phase 14 host bound 0..60000) falls
+     * back to the defaults, never to an unbounded wait. */
+    p->min_toggle_ms = (min_toggle_ms < 0 || min_toggle_ms > 60000)
+        ? 250 : min_toggle_ms;
+    p->cooldown_ms = (cooldown_ms < 0 || cooldown_ms > 60000)
+        ? 1000 : cooldown_ms;
     for (i = 0; i < 2; i++) {
         p->last_ms[i] = -1;
         p->cooldown_until_ms[i] = 0;
@@ -840,7 +951,7 @@ int64_t mw_flm_pace_timeout(mw_flm_pacer *p, int ecu,
     int idx = flm_idx(ecu), mult;
     if (p == NULL || idx < 0 || now_ms < 0 || plan == NULL)
         return -1;
-    p->timeouts[idx]++;
+    if (p->timeouts[idx] < 1000) p->timeouts[idx]++;  /* saturate */
     mult = p->timeouts[idx] < 4 ? p->timeouts[idx] : 4;
     /* Monotonic: earlier-stamped timeout must not move the
      * cooldown or last-toggle backwards (Phase 13 D-L2). */
@@ -1027,7 +1138,12 @@ int mw_cbs_reset_took(const int64_t before[8], const int64_t after[8]) {
         before[1] > 0xFFFF || after[1] < 0 || after[1] > 0xFFFF)
         return 0;
     if (before[0] != after[0]) return 0;
-    return (after[5] == 0x64 || after[4] > before[4] ||
+    /* Took requires a change (Phase 17 D17-03, stricter than
+     * upstream cbs.h): avail rises to 100 from below, or
+     * count/value increase.  Already-100 / count-wrap with no
+     * other rise fails closed. */
+    return ((after[5] == 0x64 && before[5] < 0x64) ||
+            after[4] > before[4] ||
             after[1] > before[1]) ? 1 : 0;
 }
 int mw_cbs_family_version(int ecu, const unsigned char *reply, int len,
@@ -1199,19 +1315,40 @@ void mw_sport_channel(int64_t did, int64_t raw, int64_t out[2]) {
 void mw_xdrive_init(mw_xdrive *x) {
     if (x == NULL) return;
     x->state = 0; x->target = 1; x->tries = 0; x->polls = 0;
+    x->dsc_index = 0;
+}
+/* iDriveDeck dsc_control_table.h verified_write rows only
+ * (Phase 17 D17-02); DSC_G11 0F2100 is status-only. */
+static int xdrive_write_index(int index) {
+    return index == 0x0F1860 || index == 0x0F2510 ||
+           index == 0x0F2850;
+}
+int mw_xdrive_identity(int ecu, const unsigned char *reply, int len,
+                       int *index_out) {
+    int index;
+    if (index_out != NULL) *index_out = 0;
+    if (ecu != DSC || reply == NULL || len != 6 ||
+        reply[0] != 0x62 || reply[1] != 0xF1 || reply[2] != 0x50)
+        return -1;
+    index = (reply[3] << 16) | (reply[4] << 8) | reply[5];
+    if (index_out != NULL) *index_out = index;
+    return xdrive_write_index(index) ? 1 : 0;
 }
 int mw_xdrive_status_plan(mdeck_plan *plan) {
+    static const unsigned char ident[] = {0x22, 0xF1, 0x50};
     static const unsigned char cap[] = {0x22, 0xDB, 0xE1};
     static const unsigned char split[] = {0x22, 0xA1, 0x55};
     if (plan == NULL) return MW_INVALID;
     plan_init(plan, MW_OK);
+    plan_add(plan, DSC, MW_DIAG, ident, 3); /* identity first */
     plan_add(plan, DSC, MW_DIAG, cap, 3);
     plan_addf(plan, DSC, MW_DIAG, split, 3, 0, 1, 0); /* A155 UNVERIFIED */
     return plan->status; /* R4: truncation never silent OK */
 }
 int mw_xdrive_start(mw_xdrive *x, int target, int capability, int park,
                     int64_t speed_mkph, int64_t age_ms, int confirm,
-                    mdeck_plan *plan, int64_t *delay_ms) {
+                    int dsc_index, mdeck_plan *plan,
+                    int64_t *delay_ms) {
     unsigned char d[4] = {0x2E, 0xDB, 0xE1, 0};
     if (x == NULL || plan == NULL || delay_ms == NULL)
         return MW_INVALID;
@@ -1232,12 +1369,19 @@ int mw_xdrive_start(mw_xdrive *x, int target, int capability, int park,
         plan_init(plan, MW_GATE); return MW_GATE;
     }
     if (capability == target) {
+        /* Status verify read: allowed on status-only DSC. */
         static const unsigned char cap[] = {0x22, 0xDB, 0xE1};
         x->target = target; x->polls = 0; x->state = 3;
+        if (dsc_index != 0) x->dsc_index = dsc_index;
         plan_init(plan, MW_OK);
         plan_add(plan, DSC, MW_DIAG, cap, 3);
         return plan->status; /* R4: truncation never silent OK */
     }
+    if (!xdrive_write_index(dsc_index)) {
+        /* D17-02 fail closed: capability alone never writes. */
+        plan_init(plan, MW_GATE); return MW_GATE;
+    }
+    x->dsc_index = dsc_index;
     x->target = target; x->tries = 1; x->polls = 0; x->state = 2;
     d[3] = (unsigned char)target;
     plan_init(plan, MW_OK);
@@ -1296,9 +1440,15 @@ int mw_xdrive_reply(mw_xdrive *x, int code, int readback,
 }
 int mw_xdrive_restore_plan(mw_xdrive *x, mdeck_plan *plan) {
     /* Stateful hand-back: supersedes pending write/read-back,
-     * judged against AWD; read-back via mw_xdrive_reply. */
+     * judged against AWD; read-back via mw_xdrive_reply.
+     * Nothing pending: fresh write, needs bound verified-
+     * write identity else MW_GATE/no plan (D17-02). */
     static const unsigned char awd[] = {0x2E, 0xDB, 0xE1, 0x01};
     if (x == NULL || plan == NULL) return MW_INVALID;
+    if (x->state != 2 && x->state != 3 &&
+        !xdrive_write_index(x->dsc_index)) {
+        plan_init(plan, MW_GATE); return MW_GATE;
+    }
     x->target = 1; x->tries = 1; x->polls = 0; x->state = 2;
     plan_init(plan, MW_OK);
     plan_addf(plan, DSC, MW_DIAG, awd, 4, 1, 1, 0);

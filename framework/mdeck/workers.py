@@ -235,7 +235,11 @@ def da2e_calibration(samples):
     Park is not distinguishable: P must differ from every other
     position, or be 00 00 with selector 0x04 in P only (witness
     required).  Identical bytes in P/N/D (iDriveDeck variant) can
-    never calibrate -- fail closed."""
+    never calibrate -- fail closed.  Selector -1 means the 5542
+    witness was not captured for that cell (Phase 14): it is never
+    fabricated as 0.  Distinct Park bytes calibrate without relying
+    on an unknown selector; the 00 00 witness route refuses when a
+    colliding position's selector is unknown (it could be 0x04)."""
     try:
         p = samples["P"]
         others = [samples[k] for k in ("R", "N", "D")]
@@ -243,12 +247,15 @@ def da2e_calibration(samples):
         return None
     for s in [p] + others:
         if not (isinstance(s, (tuple, list)) and len(s) == 3
-                and all(type(x) is int and 0 <= x <= 0xFF for x in s)):
+                and all(type(x) is int and 0 <= x <= 0xFF
+                        for x in s[:2])
+                and type(s[2]) is int and -1 <= s[2] <= 0xFF):
             return None
     if all((o[0], o[1]) != (p[0], p[1]) for o in others):
         return (1, p[0], p[1], 1 if (p[0], p[1]) == (0, 0) else 0)
     if (p[0], p[1]) == (0, 0) and p[2] == 0x04 \
-            and all(o[2] != 0x04 or (o[0], o[1]) != (0, 0)
+            and all((o[0], o[1]) != (0, 0)
+                    or o[2] not in (0x04, -1)
                     for o in others):
         return (1, 0, 0, 1)
     return None
@@ -278,22 +285,37 @@ def decode_586f_milli_bar(raw):
     return raw
 
 
+# Host plausibility bound for gauge boost (Phase 14, not a car
+# fact): 4205 absolute decodes only 20..450 kPa and ambient is
+# positive, so gauge cannot exceed 450 kPa; -100 kPa is a vacuum
+# floor below any ambient this car can sit in.  A bank outside the
+# bound is corrupt/unknown, never a headline or a delta.
+TWIN_GAUGE_MIN_MKPA = -100000
+TWIN_GAUGE_MAX_MKPA = 450000
+# A stale window beyond 60 s makes "fresh" meaningless for a gauge.
+TWIN_STALE_MAX_MS = 60000
+
+
 def twin_boost(right_mkpa, left_mkpa, right_age_ms, left_age_ms,
                alert_enabled=0, alert_delta_mkpa=0, stale_ms=3000):
     """Per-bank gauge boost (abs-ambient, milli-kPa). Headline = lower
     bank, never averaged/merged. Alert off by default; threshold is an
     UNVERIFIED placeholder until baseline logs exist.
     Returns (status, headline, delta, weaker_ecu, alert) status:
-    0 both fresh, 1 one silent/stale (fault, no headline), 2 both bad."""
+    0 both fresh, 1 one silent/stale/implausible (fault, no
+    headline, weaker_ecu names that bank), 2 both bad/config bad."""
     if not all(_is_int(v) for v in (right_mkpa, left_mkpa,
                                     right_age_ms, left_age_ms,
                                     alert_enabled, alert_delta_mkpa,
                                     stale_ms)) \
-            or alert_enabled not in (0, 1) or stale_ms < 0 \
+            or alert_enabled not in (0, 1) \
+            or not 0 <= stale_ms <= TWIN_STALE_MAX_MS \
             or alert_delta_mkpa < 0:
         return (2, UNKNOWN, UNKNOWN, -1, 0)
-    rf = right_mkpa != UNKNOWN and 0 <= right_age_ms <= stale_ms
-    lf = left_mkpa != UNKNOWN and 0 <= left_age_ms <= stale_ms
+    rf = TWIN_GAUGE_MIN_MKPA <= right_mkpa <= TWIN_GAUGE_MAX_MKPA \
+        and 0 <= right_age_ms <= stale_ms
+    lf = TWIN_GAUGE_MIN_MKPA <= left_mkpa <= TWIN_GAUGE_MAX_MKPA \
+        and 0 <= left_age_ms <= stale_ms
     if not rf and not lf:
         return (2, UNKNOWN, UNKNOWN, -1, 0)
     if not rf or not lf:
@@ -302,7 +324,11 @@ def twin_boost(right_mkpa, left_mkpa, right_age_ms, left_age_ms,
         return (1, UNKNOWN, UNKNOWN, ECU_DME_L if rf else ECU_DME_R, 0)
     headline = min(right_mkpa, left_mkpa)
     delta = abs(right_mkpa - left_mkpa)
-    weaker = ECU_DME_R if right_mkpa <= left_mkpa else ECU_DME_L
+    # Equal banks have no weaker bank (Phase 17 D17-05): -1, as
+    # f90logic weaker_bank=None; never blame 0x12 at delta 0.
+    # (Status 1 above still names the silent/stale bank.)
+    weaker = -1 if delta == 0 else \
+        ECU_DME_R if right_mkpa < left_mkpa else ECU_DME_L
     alert = 1 if (alert_enabled and alert_delta_mkpa > 0
                   and delta >= alert_delta_mkpa) else 0
     return (0, headline, delta, weaker, alert)
@@ -667,6 +693,20 @@ class ClearFlow:
         self.reread_fails = 0
         return self._reread()
 
+    def abandon(self):
+        """Operator abandon of an in-flight clear (Phase 14): the
+        bounded exit that was missing -- state 8 (reread-unresolved)
+        otherwise wedged the flow (start refused, only retry_reread
+        available) and an extended session could be stranded.
+        Terminal not-verified (9), never a second erase, session
+        restore hand-back emitted iff 10 03 was emitted.  The clear
+        outcome stays UNRESOLVED for the caller (never retransmit;
+        resolve by a fresh read).  Idle/terminal: INVALID, no
+        actions (finish already emitted any restore)."""
+        if self.state not in (1, 2, 3, 4, 5, 6, 8):
+            return INVALID, self.state, [], 0
+        return self._finish(verified=False)
+
     @property
     def verified(self):
         return self.state == 7
@@ -685,6 +725,13 @@ class ClearFlow:
                 return OK, 2, [Action(e, b"\x14\xff\xff\xff")], 350
             if self.state in (1, 2) and code == 2:
                 self.session_needed = 1
+                # Phase 14: extended is set when 10 03 is EMITTED,
+                # not only on its positive reply -- a no-answer/
+                # malformed session reply may still have been
+                # carried out, so finish/abandon must emit the
+                # 10 01 restore.  session_ok stays the proof flag
+                # for the verified tier.
+                self.extended = 1
                 self.state = 3
                 return OK, 3, [Action(e, b"\x10\x03")], 0
             return self._reread()  # refused/no-answer/malformed
@@ -706,7 +753,19 @@ class ClearFlow:
                 if self.reread_fails < self.MAX_REREAD_FAILS:
                     return self._reread()
                 self.state = 8
-                return UNRESOLVED, 8, [], 0
+                # Phase 14 D-M6: exhaustion must not strand the
+                # extended session.  Emit the 10 01 hand-back
+                # restore alongside state 8 (upstream restores
+                # after the re-read attempt regardless); explicit
+                # retry_reread() recovery then runs in default
+                # session, and finish/abandon emit no duplicate
+                # because extended is cleared here.
+                acts = []
+                if self.extended:
+                    self.extended = 0
+                    acts = [Action(self.ecu, b"\x10\x01",
+                                   handback=True)]
+                return UNRESOLVED, 8, acts, 0
             # code 0 = positive re-read with ZERO DTCs.  Verified
             # only with the full cited sequence proven.
             return self._finish(verified=bool(
@@ -801,6 +860,25 @@ def flap_reply_class(reply, identifier):
     return 4
 
 
+def flap_reply_nrc(reply, identifier):
+    """Parsed NRC byte of a final negative 2F reply, else None.
+
+    Threaded into flap_handback_next (Phase 14 D-M1): reply
+    class 2 conflates NRC 22/31, but the regulated hand-back
+    chain falls through only on 0x31.  Positive, no-answer,
+    pending (0x78), malformed and wrong-SID replies have no
+    final NRC to thread.  Identifier is accepted for symmetry
+    with flap_reply_class (a negative carries no identifier
+    echo to bind)."""
+    if reply is None or not isinstance(reply, (bytes, bytearray)):
+        return None
+    reply = bytes(reply)
+    if len(reply) == 3 and reply[:2] == b"\x7f\x2f" \
+            and reply[2] != 0x78:
+        return reply[2]
+    return None
+
+
 def flap_second_bank(primary_action, primary_reply, identifier):
     """Release the conditional 0x13 action only on a parsed
     primary answer (positive or any final NRC).  No-answer,
@@ -832,24 +910,55 @@ def flap_handback_sequence(variant):
     return [(0x60, 0xFD), (0x61, 0x1E), (0x60, 0xC1)]
 
 
-def flap_handback_next(variant, index, reply_class, nrc=None):
+def flap_handback_next(variant, index, reply_class, nrc=None,
+                       prev_reply_class=None):
     """Next hand-back identifier index or -1 done, from the parsed
-    reply to sequence[index].  Positive ends the sequence except
-    unknown-variant 60FD (upstream also releases 611E) and
-    regulated 611E refused NRC 31 (falls through to 60FD)."""
-    seq = flap_handback_sequence(variant)
-    if not _is_int(index) or not 0 <= index < len(seq) \
-            or reply_class not in (0, 1, 2, 3, 4):
-        return -1
-    if reply_class == 0:
-        if variant == 0 and index == 0:
-            return 1
-        return -1
-    # Any failure (NRC or no-answer) advances upstream's chain,
-    # except a known electric/vacuum identifier is the whole job
-    # only when it positively released (handled above).
-    return index + 1 if index + 1 < len(seq) else -1
+    reply to sequence[index] (Phase 14 D-M1, upstream collector.c
+    flap mode 0).  ``nrc`` is the parsed NRC byte
+    (flap_reply_nrc); ``prev_reply_class`` is the primary class
+    of the previous identifier, required context for the
+    unknown-variant chain.
 
+    - Known regulated (3): 611E falls through to 60FD ONLY on
+      NRC 0x31; any other NRC, no-answer, or an unthreaded NRC
+      (class 2 without the byte) ends the chain as a failure.
+      After the fall-through 60FD, 611E is released again
+      whatever the 60FD result; a failed second 611E reaches
+      vacuum 60C1.
+    - Unknown (0): 60FD then 611E either way; if 60FD positively
+      released, the 611E release is terminal whatever its
+      result (vacuum is reached only when 60FD itself failed
+      and then 611E fails).  Without prev context the 611E step
+      is terminal -- vacuum is never reached on a guess.
+    - Known electric (1/2) / vacuum (4): positive ends; failure
+      advances the fallback chain (vacuum is the last step)."""
+    seq = flap_handback_sequence(variant)
+    if not _is_int(variant) or variant not in (0, 1, 2, 3, 4) \
+            or not _is_int(index) or not 0 <= index < len(seq) \
+            or not _is_int(reply_class) \
+            or reply_class not in (0, 1, 2, 3, 4) \
+            or (nrc is not None
+                and (not _is_int(nrc) or not 0 <= nrc <= 0xFF)) \
+            or (prev_reply_class is not None
+                and (not _is_int(prev_reply_class)
+                     or prev_reply_class not in (0, 1, 2, 3, 4))):
+        return -1
+    if index + 1 >= len(seq):
+        return -1
+    if variant == 3 and index == 0:
+        # 611E: positive released (done) or NRC 31 fall-through.
+        return 1 if reply_class != 0 and nrc == 0x31 else -1
+    if variant == 3 and index == 1:
+        return 2   # 60FD tried: release 611E again either way
+    if variant == 0 and index == 1:
+        # 611E after 60FD: vacuum only on double failure.
+        if reply_class == 0 or prev_reply_class in (None, 0):
+            return -1
+        return 2
+    if reply_class == 0:
+        # Positive ends, except unknown 60FD also releases 611E.
+        return 1 if variant == 0 and index == 0 else -1
+    return index + 1
 
 
 def flap_actions(mode, variant, owner, park, speed_mkph, age_ms, confirm):
@@ -874,10 +983,12 @@ def flap_actions(mode, variant, owner, park, speed_mkph, age_ms, confirm):
     if mode == 0:
         acts = []
         for idx, (hi, lo) in enumerate(flap_handback_sequence(variant)):
-            pair = _flap_pair(bytes([0x2F, hi, lo, 0x00]),
-                              handback=True,
-                              unverified=(variant == 4),
-                              confirm_target="flap:auto")
+            pair = _flap_pair(
+                bytes([0x2F, hi, lo, 0x00]), handback=True,
+                # Vacuum 60C1 is UNVERIFIED on this S63 in every
+                # chain, not only variant 4 (Phase 14 D-M2).
+                unverified=(hi, lo) == (0x60, 0xC1),
+                confirm_target="flap:auto")
             if idx:
                 # Later identifiers only on the reply chain.
                 pair = [Action(a.ecu, a.data, a.kind, handback=True,
@@ -973,8 +1084,11 @@ def flap_probe_actions(next_step, mode, owner, park, speed_mkph,
         stage, ids = table[next_step]
         acts = []
         for hi, lo, tail in ids:
-            acts += _flap_pair(bytes([0x2F, hi, lo]) + tail,
-                               confirm_target=f"flap:{mode}")
+            acts += _flap_pair(
+                bytes([0x2F, hi, lo]) + tail,
+                # Vacuum 60C1 release is UNVERIFIED (D-M2).
+                unverified=(hi, lo) == (0x60, 0xC1),
+                confirm_target=f"flap:{mode}")
         return OK, stage, acts
     if next_step in force_variant:
         variant = force_variant[next_step]
@@ -1131,6 +1245,12 @@ FLM01_ELEMENT_CODES = {"drl": 0, "low": 1, "high": 2,
 # hand-back.  Hand-back/stop itself is never paced or gated.
 FLM_MIN_TOGGLE_MS = 250
 FLM_TIMEOUT_COOLDOWN_MS = 1000
+# Host bounds (Phase 14): pacing config beyond 60 s is a caller
+# bug, not a show; the consecutive-timeout counter saturates
+# (backoff already caps at x4) so neither Python nor the C int
+# counter can grow without bound.
+FLM_PACE_MAX_MS = 60000
+FLM_TIMEOUT_COUNT_MAX = 1000
 
 
 def _flm_levels_frame(levels):
@@ -1235,9 +1355,12 @@ class FlmPacer:
 
     def __init__(self, min_toggle_ms=FLM_MIN_TOGGLE_MS,
                  cooldown_ms=FLM_TIMEOUT_COOLDOWN_MS):
-        if not _is_int(min_toggle_ms) or min_toggle_ms < 0 \
-                or not _is_int(cooldown_ms) or cooldown_ms < 0:
-            raise ValueError("FLM pacing bounds must be int >= 0")
+        if not _is_int(min_toggle_ms) \
+                or not 0 <= min_toggle_ms <= FLM_PACE_MAX_MS \
+                or not _is_int(cooldown_ms) \
+                or not 0 <= cooldown_ms <= FLM_PACE_MAX_MS:
+            raise ValueError(
+                f"FLM pacing bounds must be int 0..{FLM_PACE_MAX_MS}")
         self.min_toggle_ms = min_toggle_ms
         self.cooldown_ms = cooldown_ms
         self._last = {ECU_FLM_L: None, ECU_FLM_R: None}
@@ -1281,7 +1404,8 @@ class FlmPacer:
         if not self._ecu_ok(ecu) or not _is_int(now_ms) \
                 or now_ms < 0:
             return None, 0
-        self._timeouts[ecu] += 1
+        self._timeouts[ecu] = min(self._timeouts[ecu] + 1,
+                                  FLM_TIMEOUT_COUNT_MAX)
         backoff = self.cooldown_ms * min(self._timeouts[ecu], 4)
         # Monotonic enforcement (Phase 13 D-L2): a timeout
         # stamped earlier than the last toggle must not move
@@ -1318,7 +1442,8 @@ def session_action(ecu, extended):
 
 
 def strobe_step(mask, pwm, ticks, park, speed_mkph, age_ms,
-                confirm=None, session_mask=0):
+                confirm=None, session_mask=0, now_ms=None,
+                pacer=None):
     """One pattern step. Strict confirm + fresh Park/speed-0 gate
     checked before EVERY step (compiled in, no track bypass), and
     the step's outputs must be covered by session_mask -- the mask
@@ -1331,10 +1456,25 @@ def strobe_step(mask, pwm, ticks, park, speed_mkph, age_ms,
     pwm=0 is a dark step -- held outputs are handed back
     (per-output release, handback=True), FLM sides get routine
     stop (handback=True), never held-on at 100 or an all-zero
-    FLM frame.  Intermediate held values carry the unverified
-    linearity label.  Timed bits follow ticks (ticks=1 ends,
-    handback=True).  Confirm here is the canonical bare
-    confirm=1; naming the target is the adapter's job (header)."""
+    FLM frame, and timed bits are forced to ticks=1 (end,
+    handback=True) whatever ticks was passed (Phase 14 D-L4:
+    a pattern author using pwm as the step level must not
+    light the high beam on a dark step).  Intermediate held
+    values carry the unverified linearity label.  With pwm>0
+    timed bits follow ticks (ticks=1 ends, handback=True).
+    Confirm here is the canonical bare
+    confirm=1; naming the target is the adapter's job (header).
+    FLM pacing is canonical (Phase 17 D17-06): an FLM bit
+    (0x10/0x20) with pwm>0 requires a FlmPacer + monotonic
+    now_ms; both sides are checked before anything is emitted
+    (a paced side refuses the WHOLE step, no partial pattern)
+    and recorded on emit.  Missing/forged pacer or bad clock
+    fails closed (GATE/INVALID) -- a QNX worker driving steps
+    through this plan can no longer re-create the fast-toggle
+    FLM timeout by skipping the adapter.  pwm=0 FLM stop is
+    hand-back: never paced, no pacer needed.  Non-FLM steps
+    need no pacer.  Timeout cooldown: caller feeds reply
+    timeouts to pacer.timeout() (adapter flm_timeout does)."""
     if not _is_int(mask) or not _is_int(session_mask) \
             or not _is_int(pwm) or not _is_int(ticks) \
             or mask & ~0xFF or session_mask & ~0xFF \
@@ -1348,6 +1488,19 @@ def strobe_step(mask, pwm, ticks, park, speed_mkph, age_ms,
         return GATE, []      # no open session for these outputs
     if not gate_ok(park, speed_mkph, age_ms):
         return GATE, []
+    flm_on = [FLM[bit] for bit in (4, 5)
+              if mask & (1 << bit)] if pwm > 0 else []
+    if flm_on:
+        if not isinstance(pacer, FlmPacer):
+            return GATE, []   # FLM actuation unpaced: refused
+        if not _is_int(now_ms) or now_ms < 0:
+            return INVALID, []
+        for ecu in flm_on:
+            allowed, _wait = pacer.check(ecu, now_ms)
+            if not allowed:
+                return GATE, []   # paced/cooldown: whole step
+        for ecu in flm_on:
+            pacer.record(ecu, now_ms)
     out = []
     for bit in range(8):
         if not mask & (1 << bit):
@@ -1360,7 +1513,8 @@ def strobe_step(mask, pwm, ticks, park, speed_mkph, age_ms,
             out.append(flm_stop_action(FLM[bit]) if pwm == 0
                        else flm_frame_action(FLM[bit], pwm))
         else:
-            out.append(strobe_timed_action(TIMED[bit], ticks))
+            out.append(strobe_timed_action(
+                TIMED[bit], 1 if pwm == 0 else ticks))
     return OK, out
 
 
@@ -1652,7 +1806,15 @@ def cbs_reset_took(before, after):
             return 0
     if before[0] != after[0]:
         return 0
-    return 1 if (after[5] == 0x64 or after[4] > before[4]
+    # Took requires a CHANGE (Phase 17 D17-03, MDeck stricter
+    # than upstream CalgonDD cbs.h cbs_reset_took, whose bare
+    # after.avail==0x64 claimed took when the item was already
+    # at 100% before the reset): avail rises TO 100 from below,
+    # or count/value increase.  Count wrap 31->0 with avail
+    # already 100 and no value rise is indistinguishable from
+    # no-change, so it fails closed (not took), never guessed.
+    return 1 if ((after[5] == 0x64 and before[5] < 0x64)
+                 or after[4] > before[4]
                  or after[1] > before[1]) else 0
 
 
@@ -1847,6 +2009,13 @@ class CbsSequence:
             return self._cluster_relist()
         if self.state == "cluster-relist":
             items = cbs_parse_list(reply)
+            if not items:
+                # Phase 15 D-L4: a header-only list (62 10 01,
+                # zero items) is not relist evidence; it lands
+                # unresolved like a malformed relist, with the
+                # bounded retry / finish_unresolved recovery.
+                self.state = "unresolved"
+                return UNRESOLVED, self.state, []
             if items is None:
                 self.state = "unresolved"
                 return UNRESOLVED, self.state, []
@@ -2101,7 +2270,12 @@ class HistoryChange:
         if self.state not in ("idle", "done"):
             return UNRESOLVED, self.state, []
         if not isinstance(copy_name, str) or not copy_name \
-                or "/" in copy_name or len(copy_name) >= 40:
+                or "/" in copy_name or len(copy_name) >= 40 \
+                or copy_name in (".", "..") or "\\" in copy_name \
+                or any(ord(c) < 0x20 or ord(c) == 0x7F
+                       for c in copy_name):
+            # Phase 15 D-L4: the future file worker inherits
+            # this name; traversal/control shapes refuse here.
             return INVALID, self.state, []
         if not confirm_named(confirm, target_name):
             return CONFIRM, self.state, []
@@ -2227,7 +2401,11 @@ class HistoryChange:
 
     def _rewrite_steps(self, target, current_blob):
         records = history_split(target)
-        if records is None:
+        if records is None or not isinstance(
+                current_blob, (bytes, bytearray)):
+            # Unknown current file is never treated as empty
+            # (Phase 14 D-M3): caller terminates needs-restore
+            # instead of re-adding records without an erase.
             return None   # total function (R1): caller terminates
         steps, want = [], b""
         # Erase only if the file is currently non-empty (upstream
@@ -2287,6 +2465,10 @@ class HistoryChange:
 
     def _finish(self, file_blob):
         target = self._old if self._restoring else self._target
+        if not isinstance(file_blob, (bytes, bytearray)):
+            # Unknown file state (D-M3): needs-restore, no crash.
+            self.state, self.outcome = "done", "needs-restore"
+            return UNRESOLVED, self.state, []
         if bytes(file_blob) != target:
             return self._fail(file_blob)
         self.state = "done"
@@ -2303,8 +2485,17 @@ class HistoryChange:
         return OK, self.state, acts
 
     def _fail(self, file_blob):
-        if isinstance(file_blob, (bytes, bytearray)) \
-                and bytes(file_blob) == self._old:
+        if not isinstance(file_blob, (bytes, bytearray)):
+            # Current file unknown (could not be read back after
+            # a failed step): a restore rewrite built on a
+            # guessed-empty current would re-add the old records
+            # on top of whatever is actually there, with no
+            # erase (Phase 14 D-M3).  Needs-restore instead:
+            # copy named by copy_name, marker retained (no
+            # marker-remove emitted), nothing rewritten blind.
+            self.state, self.outcome = "done", "needs-restore"
+            return UNRESOLVED, self.state, []
+        if bytes(file_blob) == self._old:
             self.state, self.outcome = "done", "unchanged"
             return UNRESOLVED, self.state, [Action(
                 0, b"history-marker-remove", FILE_OP, handback=True)]
@@ -2362,6 +2553,63 @@ def sport_channel(did, raw):
     return (0, raw)
 
 
+# DSC identity gate (Phase 17 D17-02).  Two upstreams disagree:
+# OwlDrive xdrive_g30.c is capability-based (22 DBE1 reply
+# authorises the write, G30 dev car); iDriveDeck
+# dsc_control_table.h / COMPATIBILITY.md allowlists the WRITE
+# to F150 indices 0F1860/0F2510/0F2850 (verified_write=1) and
+# treats DSC_G11 0F2100 -- THIS F90's DSC -- as status-only
+# (verified_write=0, "switching remains unavailable").
+# MDeck follows the stricter upstream: a DBE1-shaped reply
+# alone never authorises a write.  Write requires an F150
+# identity (22 F150 from DSC 0x29) in the verified-write
+# allowlist.  DSC_G11/unknown/absent identity = status-only,
+# fail closed; there is NO caller bypass flag -- enabling
+# DSC_G11 needs car capture evidence + a deliberate
+# the maintainer-approved first-write change here, not a runtime switch.
+# Table: iDriveDeck dsc_control_table.h rows verbatim
+# (index -> SGBD, chassis, verified_write).
+XDRIVE_DSC_TABLE = {
+    0x0F1060: ("DSC_01", "F01", 0),
+    0x0F1620: ("DSC_25", "F25", 0),
+    0x0F1860: ("DSC_25", "F20", 1),
+    0x0F18F0: ("DSC_25", "F10", 0),
+    0x0F1F30: ("DSC_25", "F80", 0),
+    0x0F1C50: ("DSC_I1", "F56", 0),
+    0x0F1BD0: ("DSC_10", "F10", 0),
+    0x0F2100: ("DSC_G11", "G11", 0),   # this F90: status-only
+    0x0F2CE0: ("IB_G2X", "G26BEV", 0),
+    0x0F2510: ("DSC_G20", "G20", 1),
+    0x0F2850: ("DSC_G30N", "G30", 1),
+}
+XDRIVE_WRITE_INDICES = frozenset(
+    i for i, r in XDRIVE_DSC_TABLE.items() if r[2])
+
+
+def xdrive_identity_from_f150(ecu, reply):
+    """Bind a 22 F150 reply to DSC 0x29 identity.  Returns
+    dict(ecu,index,sgbd,chassis,known,verified_write) for a
+    well-formed reply from the DSC (unknown index: known
+    False, verified_write False = status-only), or None for
+    malformed/wrong-ECU replies.  Exact length only."""
+    if not _is_int(ecu) or ecu != ECU_DSC \
+            or not isinstance(reply, (bytes, bytearray)) \
+            or len(reply) != 6 or bytes(reply[:3]) != b"\x62\xf1\x50":
+        return None
+    index = (reply[3] << 16) | (reply[4] << 8) | reply[5]
+    row = XDRIVE_DSC_TABLE.get(index)
+    return {"ecu": ecu, "index": index,
+            "sgbd": row[0] if row else None,
+            "chassis": row[1] if row else None,
+            "known": row is not None,
+            "verified_write": bool(row and row[2])}
+
+
+def xdrive_identity_action():
+    """Canonical DSC identity read 22 F150 to 0x29 (D17-02)."""
+    return Action(ECU_DSC, b"\x22\xf1\x50")
+
+
 def xdrive_read_action():
     """Canonical capability/read-back 22 DBE1 to DSC 0x29 (D-H1)."""
     return Action(ECU_DSC, b"\x22\xdb\xe1")
@@ -2380,31 +2628,47 @@ def xdrive_write_action(target):
 
 @dataclass
 class XDrive:
-    """DSC 0x29 DBE1 longitudinal-torque-distribution switch (OwlDrive
-    xdrive_g30 + iDriveDeck xdrive_control sequences): capability read
-    22 DBE1 first, confirm + Park/speed-0, write 2E DBE1 <0 RWD|1 AWD>,
-    NRC 0x21 busy retry (bounded 6), read-back confirmation, restore
-    AWD always available. Auto-restores AWD next ignition (upstream).
-    F90 DSC_G11 mechanism: built+mock-tested, not car-proven."""
+    """DSC 0x29 DBE1 longitudinal-torque-distribution switch:
+    F150 identity first (write allowlist only, D17-02 --
+    DSC_G11 0F2100 on this F90 is status-only, write refused
+    fail-closed), capability read 22 DBE1, confirm +
+    Park/speed-0, write 2E DBE1 <0 RWD|1 AWD>, NRC 0x21 busy
+    retry (bounded 6), read-back confirmation.  AWD restore
+    hand-back always supersedes a pending write; with nothing
+    pending it is itself a write and needs the same identity
+    evidence (auto-restore next ignition is the status-only
+    hand-back).  Status reads stay available on any DSC."""
     state: int = 0    # 0 idle 1 capability 2 write-sent 3 readback 4 done
     target: int = 1
     tries: int = 0
     polls: int = 0
+    dsc_index: int = None   # F150 index bound at start/identity
     MAX_POLLS = 8     # 8 x 250 ms = 2 s read-back deadline (upstream)
 
     def status_plan(self):
-        # A155 split scaling is UNVERIFIED (car-verify); the read
-        # is labelled, never decoded here.
-        return OK, [xdrive_read_action(),
+        # Identity (22 F150) first, then capability; A155 split
+        # scaling is UNVERIFIED (car-verify), labelled, never
+        # decoded here.  Status-only on DSC_G11: these reads
+        # are the whole feature on this F90 (D17-02).
+        return OK, [xdrive_identity_action(), xdrive_read_action(),
                     Action(ECU_DSC, b"\x22\xa1\x55",
                            unverified=True)]
 
-    def start(self, target, capability, park, speed_mkph, age_ms, confirm):
+    def start(self, target, capability, park, speed_mkph, age_ms,
+              confirm, dsc_index=None):
         """capability: current DBE1 value 0/1, -1 absent/refused.
+        dsc_index: F150 index parsed from a DSC 22 F150 reply
+        (xdrive_identity_from_f150; adapter binds the reply,
+        canonical layer judges the index).  A write (capability
+        != target) requires dsc_index in XDRIVE_WRITE_INDICES;
+        DSC_G11 0F2100 / unknown / None = status-only, GATE
+        refusal, no write emitted (D17-02).  Capability ==
+        target is a status verify read, allowed on any DSC.
         A pending write/read-back (state 2/3) can never be
         overwritten by a second start (Phase 11 M3)."""
         if not _is_int(target) or not _is_int(capability) \
-                or target not in (0, 1) or capability not in (0, 1, -1):
+                or target not in (0, 1) or capability not in (0, 1, -1) \
+                or (dsc_index is not None and not _is_int(dsc_index)):
             return INVALID, self.state, [], 0
         if self.state in (2, 3):
             return UNRESOLVED, self.state, [], 0
@@ -2419,9 +2683,19 @@ class XDrive:
             return GATE, self.state, [], 0
         if capability == target:
             # Cached capability is not proof: verify by read-back
-            # instead of claiming the mode.
+            # instead of claiming the mode.  Read-only, so the
+            # identity gate does not block it (status-only DSC
+            # still gets status); identity is bound for restore.
             self.target, self.polls, self.state = target, 0, 3
+            if dsc_index is not None:
+                self.dsc_index = dsc_index
             return OK, 3, [xdrive_read_action()], 0
+        if dsc_index not in XDRIVE_WRITE_INDICES:
+            # D17-02 fail closed: DBE1 capability alone (OwlDrive
+            # rule) does not authorise writing to a DSC neither
+            # upstream verified -- DSC_G11 included.
+            return GATE, self.state, [], 0
+        self.dsc_index = dsc_index
         self.target, self.tries, self.polls, self.state = target, 1, 0, 2
         return OK, 2, [xdrive_write_action(target)], 0
 
@@ -2457,12 +2731,20 @@ class XDrive:
         return INVALID, self.state, [], 0
 
     def restore_plan(self):
-        """Hand-back to AWD: always available, never gated, and
-        stateful -- it supersedes any pending write/read-back
-        (target=1, write-sent) so the restore read-back is judged
-        against AWD, and a later start is not wedged UNRESOLVED
-        by the old target (Phase 12 D-M4).  Emits the write only;
-        reply() emits the read-back."""
+        """Hand-back to AWD, stateful: supersedes any pending
+        write/read-back (target=1, write-sent) so the restore
+        read-back is judged against AWD, and a later start is
+        not wedged UNRESOLVED by the old target (Phase 12
+        D-M4).  Pending supersede is never gated.  With nothing
+        pending, restore is a fresh 2E DBE1 write, so it needs
+        the same F150 write-allowlist identity bound at start
+        (D17-02): status-only/unknown DSC (DSC_G11) returns
+        (GATE, []) -- nothing was written by MDeck, and the
+        car auto-restores AWD next ignition (upstream).
+        Emits the write only; reply() emits the read-back."""
+        if self.state not in (2, 3) \
+                and self.dsc_index not in XDRIVE_WRITE_INDICES:
+            return GATE, []
         self.target, self.tries, self.polls, self.state = 1, 1, 0, 2
         act = xdrive_write_action(1)
         act.handback = True

@@ -4,12 +4,21 @@
 #   make host   Host-stub build with the compiler on this box (gcc/clang).
 #               Proves the portable C99 logic, visibility, soname and nm
 #               gates. Produces NO car artifact.
-#   make qnx    Real QNX build. Requires a licensed QNX SDP 6.5 (qcc
+#   make qnx    REFUSES (Phase 15 D-M6): there is no real QNX
+#               payload build yet -- no RHMI C++ plugin, DescFiles,
+#               worker executable or HSFZ/lease sources exist, so
+#               "qnx" must never emit a success banner over the
+#               link-shape stub.  Native payload stays 0/15.
+#   make qnx-stub
+#               Stub link-shape compile only (plugin_stub.c,
+#               pluginAppInfo returns NULL, no framework object).
+#               Requires a licensed QNX SDP 6.5 (qcc
 #               4.4.2,gcc_ntoarmv7le[_gpp]) and porter-supplied HU
-#               framework libs in $(NBTEVO_FRAMEWORKS_DIR). Refuses
-#               cleanly when either is absent -- that refusal is the
-#               correct result on this box. Nothing BMW/QNX-proprietary
-#               is bundled here; the porter supplies it under licence.
+#               framework libs in $(NBTEVO_FRAMEWORKS_DIR), hash-
+#               checked in qnx-check.  The result is NOT a payload:
+#               do not stage or install it.  Nothing BMW/QNX-
+#               proprietary is bundled here; the porter supplies
+#               it under licence.
 #
 # Flags mirror upstream (citations in README.md / ../QNX-PORT.md s2):
 #   CalgonDD native/build.sh:21-22,32,46; iDriveDeck native/build.sh
@@ -30,10 +39,23 @@ QNX_CONFIGURATION ?= /etc/qnx
 NBTEVO_FRAMEWORKS_DIR ?= ./frameworks
 NBTEVO_RUNTIME_DIR ?= ./runtime
 QNX_OUT = out-qnx
-# MDeck compiles the strobe gates IN (upstream ships MSTROBE_GATES=0).
+# MDeck compiles the strobe gates IN (upstream ships MSTROBE_GATES=0,
+# CalgonDD native/build.sh:97-99).  Consumed by src/mdeck_workers.c:
+# MSTROBE_GATES=0 is a compile-time #error, no ungated build (P17).
 MSTROBE_GATES = 1
+# qcc lookup: PATH first, then $(QNX_HOST)/usr/bin/qcc -- upstream
+# prepends that dir to PATH (CalgonDD/iDriveDeck native/build.sh:12,
+# OwlDrive tools/build.sh:19); a porter with QNX_HOST set but PATH
+# not exported must not false-refuse (Phase 17 D16-04).  Override
+# with QCC=/path/to/qcc.
+QCC ?= $(shell command -v qcc 2>/dev/null || \
+    { test -x "$(QNX_HOST)/usr/bin/qcc" && \
+      echo "$(QNX_HOST)/usr/bin/qcc"; })
+QNX_NM ?= $(shell command -v arm-unknown-nto-qnx6.5.0eabi-nm 2>/dev/null || \
+    { test -x "$(QNX_HOST)/usr/bin/arm-unknown-nto-qnx6.5.0eabi-nm" && \
+      echo "$(QNX_HOST)/usr/bin/arm-unknown-nto-qnx6.5.0eabi-nm"; })
 
-.PHONY: all host test qnx qnx-check clean
+.PHONY: all host test qnx qnx-stub qnx-check clean
 all: host
 
 host: $(OUT)/test_native $(OUT)/test_workers $(OUT)/libMDeckCodes.so $(OUT)/mdeckcodes-qnx-stub
@@ -46,7 +68,7 @@ $(OUT)/mdeck_logic.o: src/mdeck_logic.c include/mdeck_logic.h | $(OUT)
 	$(HOST_CC) $(HOST_CFLAGS) -c $< -o $@
 
 $(OUT)/mdeck_workers.o: src/mdeck_workers.c include/mdeck_workers.h | $(OUT)
-	$(HOST_CC) $(HOST_CFLAGS) -c $< -o $@
+	$(HOST_CC) $(HOST_CFLAGS) -DMSTROBE_GATES=$(MSTROBE_GATES) -c $< -o $@
 
 $(OUT)/plugin_stub.o: src/plugin_stub.c include/mdeck_logic.h | $(OUT)
 	$(HOST_CC) $(HOST_CFLAGS) -c $< -o $@
@@ -93,57 +115,100 @@ test-asan: | $(OUT)
 # pluginAppInfo.
 .PHONY: nm-gate
 nm-gate:
-	@if nm -D -u $(SO) | grep -Eq '[[:space:]]U[[:space:]]+mdeck_'; then \
-	    echo "$(SO) imports an unlinked mdeck_ function" >&2; exit 1; fi
+	@command -v nm >/dev/null 2>&1 || { \
+	    echo "REFUSED: nm not found -- sole-export pluginAppInfo" \
+	         "gate cannot run, not a silent pass" >&2; exit 1; }
+	@if nm -D -u $(SO) | grep -Eq '[[:space:]]U[[:space:]]+(mdeck_|mw_)'; then \
+	    echo "$(SO) imports an unlinked mdeck_/mw_ function" >&2; exit 1; fi
 	@exports=$$(nm -D --defined-only $(SO) | awk '{print $$NF}' | sort); \
 	if [ "$$exports" != "pluginAppInfo" ]; then \
 	    echo "$(SO) exports [$$exports], want exactly [pluginAppInfo]" >&2; \
 	    exit 1; fi
-	@echo "nm gate OK: $(SO) exports=pluginAppInfo, no undefined mdeck_*"
+	@echo "nm gate OK: $(SO) exports=pluginAppInfo, no undefined mdeck_*/mw_*"
 
-# ---- QNX mode: turnkey on an SDP host, refusal here ----
+# ---- QNX mode: stub link shape only; real payload refuses ----
+# Gate provenance (docs/phase16-team3-native.md gate table):
+# qcc presence/licence + pair presence + compile/link flags are
+# upstream-derived; the bounded-token qcc -V parse, the pair
+# sha256 check AT BUILD TIME, and the qnx refusal / qnx-stub
+# banner are MDeck-added safety (upstream hashes qualify cars
+# at install time; no upstream build script hashes the pair or
+# parses qcc -V output).  Pinned W20204I (= V20153I) hashes:
+# iDriveDeck source/docs/installer-profiles.json:75-82.
+PAIR_HASHES = libAppFramework.A.so:085b7f2a9f96734be51621a70a04c24d01525eb5e9852f45c845a7d2f4ae4c67 libCoreFramework.A.so:56705e56c349d9ae57a7782bd39b795cfc01391ba8ff155046f32fbe8ffad2cb
+
 qnx-check:
-	@command -v qcc >/dev/null 2>&1 || { \
+	@test -n "$(QCC)" -a -x "$(QCC)" || { \
 	    echo "REFUSED: qcc not found -- licensed QNX SDP 6.5 required" \
-	         "(QNX_HOST=$(QNX_HOST)); nothing QNX-compiled" >&2; exit 1; }
-	@qcc -V >/dev/null 2>&1 || { \
+	         "(PATH and QNX_HOST=$(QNX_HOST)/usr/bin checked);" \
+	         "nothing QNX-compiled" >&2; exit 1; }
+	@"$(QCC)" -V >/dev/null 2>&1 || { \
 	    echo "REFUSED: qcc present but unlicensed (OwlDrive" \
 	         "tools/build.sh:132 licence check)" >&2; exit 1; }
-	@for lib in libAppFramework.A.so libCoreFramework.A.so; do \
+	@"$(QCC)" -V 2>&1 | python3 -c "import re,sys; sys.exit(0 if re.search(r'(?<![0-9.])4\.4\.2(?![0-9]|\.[0-9])', sys.stdin.read()) else 1)" || { \
+	    echo "REFUSED: qcc present but does not report 4.4.2" \
+	         "as a bounded version token (14.4.20 / 4.4.20 /" \
+	         "4.4.2.1 are not 4.4.2; SDP 8.0 evaluation is" \
+	         "not SDP 6.5); nothing QNX-compiled" >&2; exit 1; }
+	@for pair in $(PAIR_HASHES); do \
+	    lib=$${pair%:*}; want=$${pair#*:}; \
 	    test -f "$(NBTEVO_FRAMEWORKS_DIR)/$$lib" || { \
 	        echo "REFUSED: missing private framework" \
 	             "$(NBTEVO_FRAMEWORKS_DIR)/$$lib (porter-supplied," \
-	             "never bundled)" >&2; exit 1; }; done
-	@echo "QNX toolchain + framework inputs present"
+	             "never bundled)" >&2; exit 1; }; \
+	    got=$$(python3 -c "import hashlib,sys;print(hashlib.sha256(open(sys.argv[1],'rb').read()).hexdigest())" "$(NBTEVO_FRAMEWORKS_DIR)/$$lib"); \
+	    test "$$got" = "$$want" || { \
+	        echo "REFUSED: private framework $$lib sha256" \
+	             "$$got != pinned W20204I pair $$want;" \
+	             "stop, do not build against an unknown pair" >&2; \
+	        exit 1; }; done
+	@echo "QNX toolchain 4.4.2 + pinned framework pair present"
 
 qnx: qnx-check
+	@echo "REFUSED: no real QNX payload build exists yet (no RHMI" \
+	      "C++ plugin, DescFiles, worker executable or HSFZ/lease" \
+	      "sources; MDeck-native QNX 0/15).  'make qnx-stub' builds" \
+	      "the link-shape stub only -- NOT a payload, do not stage" \
+	      "or install it." >&2; exit 1
+
+qnx-stub: qnx-check
 	mkdir -p $(QNX_OUT)
 	@for pair in libm.so:libm.so.2 libsocket.so:libsocket.so.3 \
 	    libstdc++.so:libstdc++.so.6; do \
 	    name=$${pair%:*}; versioned=$${pair#*:}; \
 	    if test -f "$(NBTEVO_RUNTIME_DIR)/$$versioned"; then \
 	        ln -sf "$(NBTEVO_RUNTIME_DIR)/$$versioned" "$(QNX_OUT)/$$name"; \
+	    else \
+	        echo "NOTE: runtime $$versioned absent in" \
+	             "$(NBTEVO_RUNTIME_DIR); stub is not stageable" \
+	             "(it never is -- link shape only)"; \
 	    fi; done
 	# C worker: CalgonDD build.sh:21 + iDriveDeck -mno-unaligned-access.
 	QNX_HOST=$(QNX_HOST) QNX_TARGET=$(QNX_TARGET) \
 	QNX_CONFIGURATION=$(QNX_CONFIGURATION) \
-	qcc -V4.4.2,gcc_ntoarmv7le -Wc,-std=c99 -include stddef.h \
+	$(QCC) -V4.4.2,gcc_ntoarmv7le -Wc,-std=c99 -include stddef.h \
 	    -mno-unaligned-access -Wall -Wextra -Werror \
 	    -DMSTROBE_GATES=$(MSTROBE_GATES) -Iinclude -O2 -fPIC \
 	    -fvisibility=hidden -c src/mdeck_logic.c \
 	    -o $(QNX_OUT)/mdeck_logic.o
 	QNX_HOST=$(QNX_HOST) QNX_TARGET=$(QNX_TARGET) \
 	QNX_CONFIGURATION=$(QNX_CONFIGURATION) \
-	qcc -V4.4.2,gcc_ntoarmv7le -Wc,-std=c99 -include stddef.h \
+	$(QCC) -V4.4.2,gcc_ntoarmv7le -Wc,-std=c99 -include stddef.h \
 	    -mno-unaligned-access -Wall -Wextra -Werror \
 	    -DMSTROBE_GATES=$(MSTROBE_GATES) -Iinclude -O2 -fPIC \
 	    -fvisibility=hidden -c src/mdeck_workers.c \
 	    -o $(QNX_OUT)/mdeck_workers.o
 	# Plugin stub stands in for the RHMI C++ plugin until that port
-	# exists; real plugin line (CalgonDD build.sh:22,46 + iDriveDeck
-	# -D_QNX_SOURCE + OwlDrive visibility/exclude-libs):
+	# exists; it is NOT the upstream ABI (upstream pluginAppInfo
+	# is a PluginAppInfo struct object, e.g. CalgonDD
+	# native/src/mboost.cpp:783, built -Isdk against bmw_list.h;
+	# the stub exports a same-named C function returning NULL).
+	# Real plugin line (CalgonDD native/build.sh:22,44-46 +
+	# iDriveDeck native/build.sh:22,50-52 + OwlDrive
+	# tools/build.sh:37-38,83-85 visibility/exclude-libs):
 	#   qcc -V4.4.2,gcc_ntoarmv7le_gpp -lang-c++ -Wc,-std=gnu++98 \
 	#     -D_QNX_SOURCE -mno-unaligned-access -Wall -Wextra -Werror \
+	#     -Isdk \
 	#     -O2 -fno-exceptions -fvisibility=hidden \
 	#     -fvisibility-inlines-hidden -fPIC -shared <plugin>.cpp \
 	#     $(QNX_OUT)/mdeck_logic.o \
@@ -153,7 +218,7 @@ qnx: qnx-check
 	#     -Wl,--allow-shlib-undefined -Wl,-soname,libMDeck<Name>.so
 	QNX_HOST=$(QNX_HOST) QNX_TARGET=$(QNX_TARGET) \
 	QNX_CONFIGURATION=$(QNX_CONFIGURATION) \
-	qcc -V4.4.2,gcc_ntoarmv7le -Wc,-std=c99 -include stddef.h \
+	$(QCC) -V4.4.2,gcc_ntoarmv7le -Wc,-std=c99 -include stddef.h \
 	    -mno-unaligned-access -Wall -Wextra -Werror -Iinclude -O2 \
 	    -fPIC -fvisibility=hidden -shared src/plugin_stub.c \
 	    $(QNX_OUT)/mdeck_logic.o $(QNX_OUT)/mdeck_workers.o \
@@ -162,11 +227,23 @@ qnx: qnx-check
 	    -L$(QNX_OUT) -lm -lsocket -Wl,--exclude-libs,ALL \
 	    -Wl,--allow-shlib-undefined -Wl,-soname,libMDeckCodes.so \
 	    -o $(QNX_OUT)/libMDeckCodes.so
-	@if arm-unknown-nto-qnx6.5.0eabi-nm -D -u $(QNX_OUT)/libMDeckCodes.so \
-	    | grep -Eq '[[:space:]]U[[:space:]]+mdeck_'; then \
-	    echo "libMDeckCodes.so imports an unlinked mdeck_ function" >&2; \
+	@test -n "$(QNX_NM)" -a -x "$(QNX_NM)" || { \
+	    echo "REFUSED: arm-unknown-nto-qnx6.5.0eabi-nm not found" \
+	         "(PATH and QNX_HOST=$(QNX_HOST)/usr/bin checked) --" \
+	         "sole-export gate cannot run, stub not verified" >&2; \
+	    exit 1; }
+	@if "$(QNX_NM)" -D -u $(QNX_OUT)/libMDeckCodes.so \
+	    | grep -Eq '[[:space:]]U[[:space:]]+(mdeck_|mw_)'; then \
+	    echo "libMDeckCodes.so imports an unlinked mdeck_/mw_ function" >&2; \
 	    exit 1; fi
-	@echo "QNX build OK (still needs parked-car gate before any install)"
+	@exports=$$("$(QNX_NM)" -D --defined-only \
+	    $(QNX_OUT)/libMDeckCodes.so | awk '{print $$NF}' | sort); \
+	if [ "$$exports" != "pluginAppInfo" ]; then \
+	    echo "libMDeckCodes.so exports [$$exports], want exactly [pluginAppInfo]" >&2; \
+	    exit 1; fi
+	@echo "QNX STUB link-shape only: plugin_stub.c, NOT a payload," \
+	      "do not stage or install; MDeck-native QNX remains 0/15," \
+	      "parked-car gate still required before any install"
 
 clean:
 	rm -rf $(OUT) $(QNX_OUT)

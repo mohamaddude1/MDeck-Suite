@@ -204,6 +204,12 @@ class TestFaultClear(unittest.TestCase):
         # ...explicit resolve with fresh read does (D-M6)
         ok, _ = c.resolve_unresolved_reply(0x12, bytes.fromhex("59020c1381042f"), 4)
         self.assertTrue(ok)
+        # Phase 15 D-H2: the pre-clear snapshot is consumed;
+        # re-arming needs a fresh reply-parsed snapshot.
+        self.assertFalse(c.request_clear(
+            0x12, VehicleGate(4, True, 0, True, False), 4)[0])
+        c.record_snapshot_reply(
+            0x12, bytes.fromhex("59020c1381042f"), 4)
         c.request_clear(0x12, VehicleGate(4, True, 0, True, False), 4)
         ok, act = c.confirm(0x12, ["138104"],
                             VehicleGate(4, True, 0, True, False), 4)
@@ -348,7 +354,7 @@ class TestMediums(unittest.TestCase):
 
     def test_xdrive_bounded_and_restore_always(self):
         xd = w.XDrive()
-        xd.start(0, 1, 1, 0, 0, 1)
+        xd.start(0, 1, 1, 0, 0, 1, dsc_index=0x0F2850)
         xd.reply(0, -1)
         for _ in range(7):
             st, state, acts, _ = xd.reply(-1, -1)
@@ -357,6 +363,7 @@ class TestMediums(unittest.TestCase):
         self.assertEqual((st, state, acts), (w.UNRESOLVED, 4, []))
         wo = writeops.XDrive()
         wo.capability(b"\x62\xdb\xe1\x01")
+        wo.identity_from_f150(bytes.fromhex("62f1500f2850"))
         self.assertEqual(len(wo.restore(NOW)), 1)  # write; reply->read
         wo.write_reply(b"\x6e\xdb\xe1", 1)
         self.assertEqual(len(wo.pending_actions), 1)

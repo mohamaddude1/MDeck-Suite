@@ -166,7 +166,13 @@ class TestM1FlapHandback(unittest.TestCase):
         flap.handback_reply(0x12, b"\x7f\x2f\x31")      # 611E NRC31
         flap.handback_reply(0x13, b"\x7f\x2f\x31")
         flap.handback_reply(0x12, b"\x6f\x60\xfd")      # fallthrough
-        ok, _why, _acts = flap.handback_reply(0x13, b"\x6f\x60\xfd")
+        _ok, _why, acts = flap.handback_reply(0x13, b"\x6f\x60\xfd")
+        # Phase 14 D-M1: 611E is released again after the 60FD
+        # fall-through; chain confirms only after it answers.
+        self.assertEqual([a.payload for a in acts],
+                         [b"\x2f\x61\x1e\x00"])
+        flap.handback_reply(0x12, b"\x6f\x61\x1e")
+        ok, _why, _acts = flap.handback_reply(0x13, b"\x6f\x61\x1e")
         self.assertTrue(ok)
         self.assertEqual(flap.pending_handback, [])
 
@@ -231,6 +237,7 @@ class TestM4XDrivePhase(unittest.TestCase):
     def test_duplicate_write_reply_never_resends(self):
         xd = writeops.XDrive()
         xd.capability(b"\x62\xdb\xe1\x01")
+        xd.identity_from_f150(bytes.fromhex("62f1500f2850"))  # verified-write DSC (D17-02)
         ok, _, _acts = xd.set_mode(0, GATE, NOW, confirm="xdrive:0")
         self.assertTrue(ok)
         self.assertEqual(xd.write_reply(b"\x6e\xdb\xe1"),
@@ -271,6 +278,10 @@ class TestM5TuneConditional(unittest.TestCase):
         ok, _, acts = ts.write_reply(0x12, b"\x6e\xf0\x01")
         self.assertTrue(ok)
         self.assertEqual([a.ecu for a in acts], [0x13])
+        # Phase 15 D-M3: read-back judged only after the
+        # second-bank write reply too.
+        self.assertFalse(ts.readback({0x12: 1, 0x13: 1})[0])
+        ts.write_reply(0x13, b"\x6e\xf0\x01")
         self.assertTrue(ts.readback({0x12: 1, 0x13: 1})[0])
         self.assertEqual(ts.current, 1)
         self.assertFalse(ts.unresolved)
@@ -506,7 +517,7 @@ class TestA3SigningSidecar(unittest.TestCase):
         sign = load_module("mdeck_sign_phase13",
                            FW / "signing" / "mdeck_sign.py")
         slim = (FW / "installable-routes" / "dist"
-                / "mdeck-suite-9.3.10-rc1-slim.zip")
+                / "mdeck-suite-9.3.13-rc1-slim.zip")
         if not slim.is_file():
             self.skipTest("canonical slim bundle absent")
         with tempfile.TemporaryDirectory() as td:
@@ -517,9 +528,9 @@ class TestA3SigningSidecar(unittest.TestCase):
             err = io.StringIO()
             with redirect_stderr(err):
                 manifest = sign.validate_real_bundle(
-                    copy, "mdeck-suite-9.3.10-rc1-slim")
+                    copy, "mdeck-suite-9.3.13-rc1-slim")
             self.assertEqual(manifest["bundle"],
-                             "mdeck-suite-9.3.10-rc1-slim")
+                             "mdeck-suite-9.3.13-rc1-slim")
             self.assertNotIn("sidecar", err.getvalue())
 
     def test_ceremony_wording_not_out_of_band_sidecar(self):

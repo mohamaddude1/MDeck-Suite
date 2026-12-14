@@ -1,5 +1,13 @@
 # MDeck Phase 13 Team 3 — slim-conditional substance reduction (PREPARED)
 
+> **Phase 14 addendum (2026-12-14):** the prepared Phase 13
+> reductions integrated as canonical 9.3.10-rc1. Phase 14
+> prepares the next narrowing (SportDeck/RoadJet image
+> packs regenerated from source/, inference 6 -> 4)
+> behind `--phase14-slim`. Record:
+> `docs/phase14-team3-framework.md`. Figures below are the
+> Phase 13 prepared-state record (9.3.9-rc1 era).
+
 2026-12-14, PC only. Nothing on the car, nothing pushed, no
 authors contacted, `framework/installer-exe/` untouched,
 NBT-AAD foreign via NBTApps, detection-only, untouched.

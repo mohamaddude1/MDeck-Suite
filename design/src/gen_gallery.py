@@ -66,21 +66,21 @@ SCREENS = [
   'Tap row; rotate+Press; BACK home',
   'Writes confirm-first parked, never default; example state'),
  ('13-updates.png', 'Updates (273 absent in bundle, future mock)',
-  'Bundle 9.3.10-rc1, no channel, last check never, rollback kept (example); NBT-AAD foreign detection-only',
+  'Bundle 9.3.13-rc1, no channel, last check never, rollback kept (example); NBT-AAD foreign detection-only',
   'Back default; Check now explains only, installs nothing',
   'Not installed in v1; no unsigned update path'),
  ('14-installer-inventory.png', 'Installer plan: check car (concept wizard)',
-  'Sidecar verify first, slim/full choice, train/hashes, ENET/SSH inventory',
+  'Sidecar verify first, slim/full choice, train/hashes, ENET/SSH inventory; SSH precondition stated (already unlocked by your tooling, MDeck does not open SSH, no Enavevo route, stop if not)',
   'Desktop click: Close / Check again / Review changes',
   'Shipped: installer.py CLI + manual SSH; refusal fails closed to 20'),
  ('15-installer-dryrun.png', 'Installer plan: review plan, choices are CLI flags',
-  'Default 66.9 MB per-app sizes; slim/full, 271/272/105 personal-only, 274 instead, extras',
+  'Default 67.0 MB per-app sizes; slim/full, 271/272/105 personal-only, 274 instead, extras',
   'Desktop click: Back / Print plan (default, CLI prints diff, no printer) / Make backup (manual SSH); optionals are CLI rows, each separate risk, no tick boxes',
   'CLI --dry-run; seed shipped; gateway auto; gates OFF 265; --allow-personal-only'),
  ('16-installer-backup.png', 'Installer plan: backup first (SSH)',
   'SSH copy out, hash verify, mileages, gateway auto exceptions, chmod 755',
   'Desktop click: Back (default) / Change folder (PC folder you pick) / Start SSH copy (locked; manual SSH, no start button; CLI has no backup check)',
-  'Example plan, no backup verified yet; rollback Not ready until verified'),
+  'Example plan, no backup verified yet; rollback Not ready until verified; SSH precondition bullet first (already unlocked, stop if not)'),
  ('17-installer-progress.png', 'Installer plan: copying via SSH (62% example)',
   'Step 4 of 5, example progress, gateway auto exceptions + chmod, Back locked',
   'Stop between folders only while writing (manual SSH: stop copy yourself)',
@@ -98,7 +98,7 @@ SCREENS = [
   'Desktop click: Copy details (no GUI, note it yourself) / Close',
   'Nothing changed; note hashes/clash, never delete foreign, never force'),
  ('21-onboard-welcome.png', 'First run 1/5: welcome',
-  '11 apps 260-270; exact-36 seed shipped; 260 single-bank; 265 gates OFF',
+  'Bundle 9.3.13-rc1 subtitle; 11 apps 260-270; exact-36 seed shipped; 260 single-bank; 265 gates OFF',
   'Spatial Skip guide then Start (default focus); BACK exits guide',
   'Guide concept not in bundle; 2021 LCI lineart, your car pre-LCI, likeness unverified'),
  ('22-onboard-touch.png', 'First run 2/5: tap or turn the dial',
@@ -114,7 +114,7 @@ SCREENS = [
   'Tap swatch / Back / Use accent',
   'Tools-owned apps only; exact hex via SSH; restarts iDrive'),
  ('25-onboard-done.png', 'First run 5/5: guide done (example)',
-  'Gauges 260 single-bank, Strobe (parked only) gates OFF, manual SSH rollback',
+  'Bundle 9.3.13-rc1 subtitle; Gauges 260 single-bank, Strobe (parked only) gates OFF, manual SSH rollback',
   'Spatial Accent again then Open Gauges (default focus)',
   'Guide concept not in bundle; 2021 LCI lineart, your car pre-LCI, likeness unverified'),
 ]
@@ -198,9 +198,43 @@ def gallery_md():
         'any screen/state, superseded bundle versions are '
         'banned generically vs runtime truth and installer '
         'bundle rails are pixel-checked (OCR-free); detail '
-        'phase13-fix-ui.md.',
+        'phase13-fix-ui.md. Phase 14: deeper day accent '
+        '(#0054A8; day contrast min 5.10 -> 5.60:1), 11 front/rear '
+        'rail carries its own 2021 LCI art caption, onboarding '
+        'bookends 21/25 state bundle 9.3.13-rc1, payload/hero '
+        'docs scanned for bundle/art truth (shipped picture is '
+        'motif-free derivative, design original is input not '
+        'shipped; PNGWing lineart personal-use only, out of '
+        'slim/full + public export); detail phase14-ui.md. '
+        'Phase 14 FIX3 (audit C): payload-resources generator '
+        'draws motif-free art only and offers no live install '
+        'route for design files (do not install directly; '
+        'shipped art motif-free via builder); installer rows + '
+        'step rail labelled status only, not clickable; Cluster '
+        'map is concept only, source unproven, no chevron; the '
+        '/// header/spine + M Dark split are concept motif only, '
+        'shipped art is motif-free -- a native build must not '
+        'carry the motif into shipped payload art. '
+        'Phase 14 INTEGRATION: bundles 9.3.13-rc1 (slim '
+        '8,904,574 B, full 18,680,503 B); '
+        'rails/onboarding/states/day relabelled '
+        'and re-rendered, detail ../docs/phase14-integration.md.',
+        'Phase 15 INTEGRATION: bundles 9.3.13-rc1 (slim '
+        '8,904,574 B, full 18,680,503 B); '
+        'rails/onboarding/states/day relabelled '
+        'and re-rendered, SSH precondition retained, five '
+        'CalgonDD image packs source-generated (slim carved '
+        '28, conditional), detail ../docs/phase15-integration.md.',
+        'Phase 16 INTEGRATION: bundles 9.3.13-rc1 (slim '
+        '8,904,574 B 8.9 MB, full 18,680,503 B 18.7 MB, '
+        'default 67.0 MB); rails/onboarding/states/day '
+        'relabelled and re-rendered, SSH precondition '
+        'retained, MBoost/MShift source-generated + '
+        'MStrobe partial 20/26 (slim carved 26, '
+        'conditional), installer day tag y660, detail '
+        '../docs/phase16-integration.md.',
         '',
-        'Bundle truth 9.3.10-rc1 (exact version/bytes/entry counts '
+        'Bundle truth 9.3.13-rc1 (exact version/bytes/entry counts '
         'cross-checked against the dist zips by check_ui.py at '
         'runtime; contact sheet proves layout/colour only -- open '
         'screens full-size to read installer text; contrast 36/36 '
@@ -208,10 +242,10 @@ def gallery_md():
         'floor 14px, decision points >=15px, glare/arm-length '
         'UNVERIFIED):',
         '',
-        '- slim 8,862,743 B (8.9 MB) default-only, 120 entries; '
-        'full 18,638,237 B (18.6 MB) with personal-only optionals, '
+        '- slim 8,904,574 B (8.9 MB) default-only, 120 entries; '
+        'full 18,680,503 B (18.7 MB) with personal-only optionals, '
         '215 entries',
-        '- default 11 apps 260-270 = 66.9 MB uncompressed (106 files); '
+        '- default 11 apps 260-270 = 67.0 MB uncompressed (106 files); '
         '264 Fault codes is HealthOwlFS, exact-36 seed shipped via '
         'units.prefs; 265 menu Strobe (parked only), gates OFF; '
         '260 right bank 0x12 only',

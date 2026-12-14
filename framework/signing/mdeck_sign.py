@@ -41,6 +41,22 @@ keygen / sign / verify.  HONESTY RULES, enforced in code:
   manifest sha256 + a monotonic release_counter, so a signature
   cannot be transplanted onto another bundle or a tampered
   manifest, and downgrade checks have a number to compare.
+* Phase 15 (AB14-01/D-L1/D-L5): a standalone copy (no project
+  tree layout, no installer beside it) refuses verify of a
+  real-named bundle with that reason named -- never
+  "malformed envelope" -- and refuses keygen with an accurate
+  project-tree-unknown message.  Pin-slot parsing requires
+  exactly one plain top-level assignment per slot (AugAssign/
+  AnnAssign/conditional reassign refuse); envelope format and
+  caller pin inputs are type-strict and named when wrong.
+* Phase 14 FIX2 (A14-A6/A2): verify also checks the
+  installer's embedded PINNED_PUBKEYS_HEX / REVOKED_KEY_IDS
+  slots (parsed as literals, never executed) -- a revoked or
+  non-pinned key refuses here exactly as the installer would
+  refuse it, instead of printing "authenticated".  If
+  installer.py is not beside this tool, verify output labels
+  itself pin-consistency only.  Zip local headers are anchored
+  at offset 0 and at the central directory, same as installer.
 
 The installer ships a verify-only copy of the curve code
 (installable-routes/installer.py); tests pin both against the
@@ -182,11 +198,30 @@ def verify(pub, msg, sig):
 
 # --- Bundle signature envelope -----------------------------------
 SIG_FORMAT = 1
-PROJECT_ROOT = Path(__file__).resolve().parents[2]
+
+
+def _project_root():
+    """Project root only when this file sits in the real tree
+    layout (framework/signing/ under a root carrying
+    docs/constraints.md + framework/mdeck/); a standalone copy
+    returns None instead of inventing a tree from parents[2]
+    (AB14-01: /tmp/mdeck_sign.py made every keygen path
+    "inside the project tree (/)")."""
+    here = Path(__file__).resolve().parent
+    if here.name != "signing" or here.parent.name != "framework":
+        return None
+    root = here.parent.parent
+    if (root / "docs" / "constraints.md").is_file() and \
+            (root / "framework" / "mdeck").is_dir():
+        return root
+    return None
+
+
+PROJECT_ROOT = _project_root()
 # Keep in sync with installer.MIN_BUNDLE_VERSION /
 # MAX_RELEASE_COUNTER (tests assert equality): signing a
 # superseded real bundle is refused, not rehearsed.
-MIN_SIGNABLE_VERSION = (9, 3, 10, 1)  # 9.3.10-rc1
+MIN_SIGNABLE_VERSION = (9, 3, 13, 1)  # 9.3.13-rc1
 MAX_RELEASE_COUNTER = 999999999
 _BUNDLE_NAME_RE = re.compile(
     r"mdeck-suite-(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)"
@@ -251,9 +286,13 @@ def _parse_json_no_dup(data, what):
                          % (what, exc.__class__.__name__))
 
 
-def _check_zip_container(zip_path):
+def _check_zip_container(zip_path, entry_count=None):
     """Refuse prepended/appended junk and zip comments (same
-    polyglot rule as the installer) before signing bytes."""
+    polyglot rule as the installer) before signing bytes.
+    A15-04 mirror: EOCD entry counts must equal the central-
+    directory entry count, exactly as the installer requires,
+    so signer and installer never disagree about what a
+    bundle contains."""
     size = os.path.getsize(zip_path)
     with open(zip_path, "rb") as fh:
         head = fh.read(4)
@@ -264,12 +303,20 @@ def _check_zip_container(zip_path):
         raise ValueError("bundle zip has prepended/appended "
                          "junk or a comment (polyglot refused)")
     import struct as _struct
-    (_sig, disk, cd_disk, _nd, _nt, cd_size, cd_offset,
-     comment_len) = _struct.unpack("<IHHHHIIH", tail)
+    (_sig, disk, cd_disk, n_disk, n_total, cd_size,
+     cd_offset, comment_len) = _struct.unpack(
+         "<IHHHHIIH", tail)
     if comment_len or disk or cd_disk \
             or cd_offset + cd_size != size - 22:
         raise ValueError("bundle zip comment/multi-disk/"
                          "directory mismatch refused")
+    if entry_count is not None and not (
+            n_disk == n_total == entry_count):
+        raise ValueError(
+            "bundle zip EOCD entry counts %d/%d != central "
+            "directory entries %d (extractor differential "
+            "refused)" % (n_disk, n_total, entry_count))
+    return cd_offset
 
 
 def key_id(pub):
@@ -281,11 +328,34 @@ def fingerprint(pub):
     return " ".join(h[i:i + 4] for i in range(0, 64, 4))
 
 
-def _check_local_headers(zip_path, infos):
+def _check_local_headers(zip_path, infos, cd_offset=None):
     """R-A4 FIX2 (same rule as installer): local headers must
-    agree with central directory; no gap/overlap."""
+    agree with central directory; no gap/overlap.  A14-A2:
+    first entry anchored at offset 0 and last entry's data
+    ending exactly at the central directory (fake-first-
+    header / hidden-gap polyglots refuse to sign/verify)."""
     import struct as _struct
+    # A15-04 mirror: EOCD counts checked against the actual
+    # central directory on every path, even when the caller
+    # already read the container (installer parity).
+    checked_offset = _check_zip_container(
+        zip_path, entry_count=len(infos))
+    if cd_offset is not None and cd_offset != checked_offset:
+        raise ValueError("bundle zip central directory offset "
+                         "changed between reads; refusing")
+    cd_offset = checked_offset
     ordered = sorted(infos, key=lambda i: i.header_offset)
+    if not ordered:
+        if cd_offset != 0:
+            raise ValueError("bundle zip has hidden bytes "
+                             "before an empty central "
+                             "directory; refusing")
+        return
+    if ordered[0].header_offset != 0:
+        raise ValueError(
+            "bundle zip first entry %s does not start at "
+            "offset 0 (fake-first-header polyglot); refusing"
+            % ordered[0].filename)
     with open(zip_path, "rb") as fh:
         for idx, info in enumerate(ordered):
             fh.seek(info.header_offset)
@@ -310,12 +380,17 @@ def _check_local_headers(zip_path, infos):
                     "bundle entry %s local header != central "
                     "directory; refusing to sign"
                     % info.filename)
-            if idx + 1 < len(ordered) and \
-                    info.header_offset + 30 + nlen + elen \
-                    + csize != ordered[idx + 1].header_offset:
+            want_end = (ordered[idx + 1].header_offset
+                        if idx + 1 < len(ordered) else cd_offset)
+            if info.header_offset + 30 + nlen + elen \
+                    + csize != want_end:
                 raise ValueError(
-                    "bundle entry %s local data gap/overlap; "
-                    "refusing to sign" % info.filename)
+                    "bundle entry %s local data does not end "
+                    "at the %s (gap/overlap/hidden bytes); "
+                    "refusing" % (info.filename,
+                                  "next entry"
+                                  if idx + 1 < len(ordered)
+                                  else "central directory"))
 
 
 def bundle_identity(zip_path):
@@ -330,7 +405,7 @@ def bundle_identity(zip_path):
     if (_st.st_mode & 0o170000) != 0o100000:
         raise ValueError("bundle is not a regular file: %s"
                          % zip_path)
-    _check_zip_container(zip_path)
+    cd_offset = _check_zip_container(zip_path)
     h = hashlib.sha256()
     with open(zip_path, "rb") as fh:
         for chunk in iter(lambda: fh.read(1024 * 1024), b""):
@@ -342,7 +417,8 @@ def bundle_identity(zip_path):
         if len({n.lower() for n in names}) != len(names):
             raise ValueError("bundle zip has case-colliding "
                              "entries")
-        _check_local_headers(zip_path, z.infolist())
+        _check_local_headers(zip_path, z.infolist(),
+                             cd_offset=cd_offset)
         for info in z.infolist():
             name = info.filename
             if not name or name.startswith("/") \
@@ -362,6 +438,23 @@ def bundle_identity(zip_path):
                     "bundle entry %s is not a regular file "
                     "(type %o: symlink/FIFO/dir/device); "
                     "refusing to sign" % (name, mode))
+            # A15-04 mirror: central disk/system/attr fields
+            # a different extractor could honour differently
+            # (multi-disk start, DOS attributes in the
+            # external-attr low byte, internal attrs).
+            # Shipped entries are create_system 3, volume 0,
+            # internal_attr 0, low byte 0 (installer parity).
+            if info.volume != 0 or info.create_system != 3 \
+                    or info.internal_attr != 0 \
+                    or (info.external_attr & 0xFF):
+                raise ValueError(
+                    "bundle entry %s central disk/system/attr "
+                    "fields refused (volume=%d "
+                    "create_system=%d internal_attr=%d "
+                    "external low byte=%d); refusing to sign"
+                    % (name, info.volume, info.create_system,
+                       info.internal_attr,
+                       info.external_attr & 0xFF))
             if info.comment or info.extra or info.flag_bits \
                     or not perm or perm & 0o7022:
                 raise ValueError(
@@ -437,7 +530,9 @@ def read_counter_state(path):
         p, MAX_COUNTER_STATE_BYTES, "counter-state")
     state = _parse_json_no_dup(raw, "counter-state")
     keys = None
-    if isinstance(state, dict) and state.get("format") == 1 \
+    if isinstance(state, dict) \
+            and type(state.get("format")) is int \
+            and state.get("format") == 1 \
             and set(state) == {"format", "kind",
                                "signing_key_id",
                                "highest_release_counter",
@@ -449,7 +544,9 @@ def read_counter_state(path):
         if _valid_counter_entry(state.get("signing_key_id"),
                                 entry):
             keys = {state["signing_key_id"]: entry}
-    elif isinstance(state, dict) and state.get("format") == 2 \
+    elif isinstance(state, dict) \
+            and type(state.get("format")) is int \
+            and state.get("format") == 2 \
             and set(state) == {"format", "kind", "keys"} \
             and state.get("kind") == "mdeck-counter-state" \
             and isinstance(state.get("keys"), dict) \
@@ -597,19 +694,621 @@ def make_signature(seed, zip_path, release_counter):
                 sign(seed, payload)).decode()}
 
 
+def _installer_pin_slots(installer_path=None):
+    """(pinned_hex tuple, revoked_key_ids frozenset) parsed as
+    literals from the installer's PINNED_PUBKEYS_HEX /
+    REVOKED_KEY_IDS assignments (A14-A6), or None if
+    installer.py is not beside this tool.  Source is parsed
+    with ast, never executed.  Phase 15 AB14-01: exactly one
+    plain top-level Assign per slot is required -- any other
+    module-level Assign/AugAssign/AnnAssign/Delete to those
+    names, including inside module-level If/Try bodies,
+    refuses (an AugAssign/conditional reassign parsed as
+    empty slots here while the installer runtime pinned the
+    key).  Phase 16 RA15A-02/R-L2: the same refusal covers
+    every other rebind form in module-executed scope (module
+    and class bodies, decorators/defaults/annotations,
+    comprehensions): walrus, for/with/except/match targets,
+    import/from-import/star-import bindings, def/class names
+    equal to a slot, attribute/subscript stores naming a
+    slot (globals()["PINNED_PUBKEYS_HEX"] = ...), setattr/
+    delattr with a slot-name constant, any `global` naming a
+    slot, and any module-executed use of exec/eval/globals/
+    locals/vars/__builtins__.  Phase 17 RA16A-01: a body
+    CAN execute at import (module-level call, applied
+    decorator, descriptor __set_name__, metaclass __init__,
+    immediately-invoked lambda), and a static call graph
+    cannot prove otherwise, so the dynamic-rebind
+    primitives themselves are refused in EVERY scope:
+    exec/eval/globals/locals/vars/compile/__builtins__/
+    __import__/getattr/setattr/delattr names (Phase 17 FIX1:
+    getattr in every scope, closing the computed-name
+    getattr(m, 'set' + 'attr') aliasing residual -- the
+    real installer contains no getattr at all),
+    builtins/importlib/ctypes/gc/operator imports (operator
+    for attrgetter), exec/eval/__dict__/__globals__/
+    __setattr__/__delattr__/__getattribute__/__subclasses__/
+    __code__/__closure__/__loader__/__spec__/__base__/
+    __bases__/__mro__/import_module/attrgetter attributes,
+    and attribute/subscript stores naming a slot.  Module-executed scope also
+    refuses any getattr/importlib/builtins name and any
+    attribute/subscript access on a slot itself.  Slot
+    literals must be exactly immutable: PINNED_PUBKEYS_HEX
+    a tuple literal, REVOKED_KEY_IDS frozenset(...) of a
+    tuple/set literal -- list/set literals refuse, so an
+    alias cannot mutate a slot after the assignment.
+    Class-body and comprehension-target bindings are
+    class/comprehension locals, not module rebinds, and
+    stay allowed; the real installer uses none of the
+    refused primitives anywhere (explicit os.O_NONBLOCK/
+    O_NOFOLLOW access, no getattr).  A static parser still
+    cannot cover all of Python (e.g. __class__ chains the
+    installer legitimately uses for exc.__class__.__name__);
+    this is defence-in-depth -- the shipped installer is
+    hash-pinned inside both bundles and validate_real_bundle
+    executes that same file.  Spaced hex is normalised like
+    the installer accepts.  Malformed/non-literal slots raise
+    ValueError -- verify must fail closed, not bless a key
+    the installer would refuse."""
+    import ast as _ast
+    if installer_path is None:
+        installer_path = (Path(__file__).resolve().parent.parent
+                          / "installable-routes" / "installer.py")
+    installer_path = Path(installer_path)
+    if not installer_path.is_file():
+        return None
+    raw, _st = _read_capped_no_follow(
+        installer_path, 2 * 1024 * 1024, "installer.py")
+    try:
+        tree = _ast.parse(raw.decode("utf-8"))
+    except (UnicodeDecodeError, SyntaxError) as exc:
+        raise ValueError(
+            "installer.py unparseable (%s); refusing to verify "
+            "against unreadable pin slots"
+            % exc.__class__.__name__) from exc
+    slot_names = ("PINNED_PUBKEYS_HEX", "REVOKED_KEY_IDS")
+    found = {}
+
+    def refuse(name, what):
+        raise ValueError(
+            "installer %s %s; refusing to verify against "
+            "ambiguous pin slots" % (name, what))
+
+    # RA15A-02/R-L2: a `global` naming a slot anywhere (class
+    # body executes at import; a function so declaring could
+    # rebind when called) is refused outright.  Reading a
+    # slot never needs the declaration.
+    # RA16A-01: likewise the dynamic-rebind primitives are
+    # refused in every scope -- any body may be called at
+    # import (direct call, decorator, __set_name__, metaclass
+    # __init__, IIFE), so "body does not execute" cannot be
+    # assumed for a crafted file.  The real installer
+    # contains none of these anywhere.
+    _BANNED_NAMES = ("exec", "eval", "globals", "locals",
+                     "vars", "compile", "__builtins__",
+                     "__import__", "getattr", "setattr",
+                     "delattr", "attrgetter")
+    _BANNED_ATTRS = ("exec", "eval", "__dict__",
+                     "__globals__", "__setattr__",
+                     "__delattr__", "__getattribute__",
+                     "attrgetter", "__subclasses__",
+                     "__code__", "__closure__",
+                     "__loader__", "__spec__", "__base__",
+                     "__bases__", "__mro__", "import_module",
+                     "__builtins__", "__import__",
+                     "f_globals", "f_locals")
+    for node in _ast.walk(tree):
+        if isinstance(node, _ast.Global):
+            for name in node.names:
+                if name in slot_names:
+                    refuse(name, "is declared global")
+        elif isinstance(node, _ast.Name) and isinstance(
+                node.ctx, _ast.Load) \
+                and node.id in _BANNED_NAMES:
+            refuse(node.id,
+                   "is used somewhere in the installer "
+                   "(dynamic rebind cannot be audited "
+                   "statically; a called body executes at "
+                   "import)")
+        elif isinstance(node, _ast.Attribute):
+            if node.attr in _BANNED_ATTRS:
+                refuse(node.attr,
+                       "is accessed somewhere in the "
+                       "installer (dynamic rebind cannot "
+                       "be audited statically)")
+            if isinstance(node.ctx, (_ast.Store, _ast.Del)) \
+                    and node.attr in slot_names:
+                refuse(node.attr,
+                       "is stored/deleted as an attribute "
+                       "somewhere in the installer, not "
+                       "one plain top-level assignment")
+        elif isinstance(node, _ast.Subscript):
+            if isinstance(node.ctx, (_ast.Store, _ast.Del)) \
+                    and isinstance(node.slice,
+                                   _ast.Constant) \
+                    and node.slice.value in slot_names:
+                refuse(node.slice.value,
+                       "is stored/deleted by subscript "
+                       "somewhere in the installer, not "
+                       "one plain top-level assignment")
+        elif isinstance(node, _ast.Import):
+            for alias in node.names:
+                if alias.name.split(".")[0] in (
+                        "builtins", "importlib",
+                        "ctypes", "gc", "operator"):
+                    refuse(alias.name,
+                           "is imported somewhere in the "
+                           "installer (dynamic import cannot "
+                           "be audited statically)")
+        elif isinstance(node, _ast.ImportFrom):
+            if (node.module or "").split(".")[0] in (
+                    "builtins", "importlib", "ctypes", "gc",
+                    "operator"):
+                refuse(node.module,
+                       "is imported somewhere in the "
+                       "installer (dynamic import cannot "
+                       "be audited statically)")
+            for alias in node.names:
+                if alias.name in _BANNED_NAMES:
+                    refuse(alias.name,
+                           "is imported somewhere in the "
+                           "installer (dynamic rebind cannot "
+                           "be audited statically)")
+        elif isinstance(node, _ast.Call) and isinstance(
+                node.func, _ast.Name) \
+                and node.func.id == "getattr" \
+                and len(node.args) >= 2 and isinstance(
+                    node.args[1], _ast.Constant) \
+                and node.args[1].value in (
+                    _BANNED_NAMES + _BANNED_ATTRS
+                    + slot_names):
+            refuse(str(node.args[1].value),
+                   "is fetched via getattr somewhere in "
+                   "the installer (dynamic rebind cannot "
+                   "be audited statically)")
+
+    def target_names(target):
+        if isinstance(target, _ast.Name):
+            return [target.id]
+        if isinstance(target, _ast.Starred):
+            return target_names(target.value)
+        if isinstance(target, (_ast.Tuple, _ast.List)):
+            names = []
+            for elt in target.elts:
+                names += target_names(elt)
+            return names
+        return []
+
+    # RA16A-01: module-executed scope additionally refuses
+    # getattr/importlib/builtins by name (dynamic-import
+    # spellings __import__('builtins').exec,
+    # getattr(__import__('builtins'), 'exec'),
+    # importlib.import_module('builtins').exec); Phase 17
+    # FIX1 refuses getattr in every scope above and the
+    # real installer contains none.
+    _DANGEROUS = ("exec", "eval", "globals", "locals",
+                  "vars", "__builtins__", "__import__",
+                  "getattr", "setattr", "delattr",
+                  "importlib", "builtins", "compile")
+
+    def walk_expr(node):
+        """Refuse rebind forms in an expression that executes
+        at import time (module/class scope, decorator, default,
+        annotation, comprehension)."""
+        if node is None:
+            return
+        if isinstance(node, _ast.Lambda):
+            # Defaults execute at def time; the body does not.
+            for default in node.args.defaults + \
+                    node.args.kw_defaults:
+                walk_expr(default)
+            return
+        if isinstance(node, _ast.NamedExpr):
+            if isinstance(node.target, _ast.Name) and \
+                    node.target.id in slot_names:
+                refuse(node.target.id,
+                       "is rebound by a walrus assignment, "
+                       "not one plain top-level assignment")
+            walk_expr(node.value)
+            return
+        if isinstance(node, _ast.Name):
+            if isinstance(node.ctx, _ast.Load) and \
+                    node.id in _DANGEROUS:
+                refuse(node.id,
+                       "is used in module-executed scope "
+                       "(exec/eval/globals-style rebind "
+                       "cannot be audited statically)")
+            return
+        if isinstance(node, _ast.Attribute):
+            if isinstance(node.ctx, (_ast.Store, _ast.Del)) \
+                    and node.attr in slot_names:
+                refuse(node.attr,
+                       "is stored/deleted as an attribute, "
+                       "not one plain top-level assignment")
+            # RA16A-01: any attribute access on a slot in
+            # executed scope (PINNED_PUBKEYS_HEX.append(...),
+            # REVOKED_KEY_IDS.add(...)) refuses; the exact
+            # immutable literals below make alias mutation
+            # impossible at runtime as well.
+            if isinstance(node.value, _ast.Name) and \
+                    node.value.id in slot_names:
+                refuse(node.value.id,
+                       "is accessed via attribute %s in "
+                       "module-executed scope, not one "
+                       "plain top-level assignment"
+                       % node.attr)
+            if node.attr in ("exec", "eval"):
+                refuse(node.attr,
+                       "is used in module-executed scope "
+                       "(exec/eval/globals-style rebind "
+                       "cannot be audited statically)")
+            walk_expr(node.value)
+            return
+        if isinstance(node, _ast.Subscript):
+            if isinstance(node.ctx, (_ast.Store, _ast.Del)) \
+                    and isinstance(node.slice, _ast.Constant) \
+                    and node.slice.value in slot_names:
+                refuse(node.slice.value,
+                       "is stored/deleted by subscript, not "
+                       "one plain top-level assignment")
+            if isinstance(node.ctx, (_ast.Store, _ast.Del)) \
+                    and isinstance(node.value, _ast.Name) \
+                    and node.value.id in slot_names:
+                refuse(node.value.id,
+                       "is stored/deleted by subscript in "
+                       "module-executed scope, not one "
+                       "plain top-level assignment")
+            walk_expr(node.value)
+            walk_expr(node.slice)
+            return
+        if isinstance(node, _ast.Call):
+            if isinstance(node.func, _ast.Name) and \
+                    node.func.id in ("setattr", "delattr"):
+                for arg in node.args:
+                    if isinstance(arg, _ast.Constant) and \
+                            arg.value in slot_names:
+                        refuse(arg.value,
+                               "is set/deleted via %s, not one "
+                               "plain top-level assignment"
+                               % node.func.id)
+            walk_expr(node.func)
+            for arg in node.args:
+                walk_expr(arg)
+            for keyword in node.keywords:
+                walk_expr(keyword.value)
+            return
+        if isinstance(node, (_ast.ListComp, _ast.SetComp,
+                             _ast.DictComp,
+                             _ast.GeneratorExp)):
+            # Targets are comprehension locals (no module
+            # rebind); iterables/conditions/element execute,
+            # and a walrus there binds the module scope.
+            for gen in node.generators:
+                walk_expr(gen.iter)
+                for cond in gen.ifs:
+                    walk_expr(cond)
+            if isinstance(node, _ast.DictComp):
+                walk_expr(node.key)
+                walk_expr(node.value)
+            else:
+                walk_expr(node.elt)
+            return
+        for child in _ast.iter_child_nodes(node):
+            if isinstance(child, _ast.expr):
+                walk_expr(child)
+            elif isinstance(child, _ast.keyword):
+                walk_expr(child.value)
+
+    def walk_signature(node):
+        """Decorators/defaults/annotations execute at def
+        time even though the body does not."""
+        for decorator in node.decorator_list:
+            walk_expr(decorator)
+        args = node.args
+        for arg in (list(args.posonlyargs) + list(args.args)
+                    + list(args.kwonlyargs)
+                    + [args.vararg, args.kwarg]):
+            if arg is not None:
+                walk_expr(arg.annotation)
+        for default in args.defaults + args.kw_defaults:
+            walk_expr(default)
+        walk_expr(node.returns)
+        for param in getattr(node, "type_params", []) or []:
+            walk_expr(getattr(param, "bound", None))
+            walk_expr(getattr(param, "default", None))
+
+    def walk_pattern(node, namespace):
+        for child in _ast.walk(node):
+            bound = getattr(child, "name", None)
+            if namespace == "module" and isinstance(
+                    child, (_ast.MatchAs, _ast.MatchStar)) \
+                    and bound in slot_names:
+                refuse(bound,
+                       "is bound by a match pattern, not one "
+                       "plain top-level assignment")
+            if namespace == "module" and isinstance(
+                    child, _ast.MatchMapping) and \
+                    child.rest in slot_names:
+                refuse(child.rest,
+                       "is bound by a match pattern, not one "
+                       "plain top-level assignment")
+            if isinstance(child, _ast.MatchValue):
+                walk_expr(child.value)
+            elif isinstance(child, _ast.MatchClass):
+                walk_expr(child.cls)
+
+    def walk_stmt(node, top_level, namespace):
+        module = namespace == "module"
+        if isinstance(node, (_ast.FunctionDef,
+                             _ast.AsyncFunctionDef)):
+            if module and node.name in slot_names:
+                refuse(node.name,
+                       "is rebound by a function definition, "
+                       "not one plain top-level assignment")
+            walk_signature(node)
+            # Body bindings are locals; the all-scope
+            # RA16A-01 primitive scan above covers a body
+            # that a module-level call/decorator runs.
+            return
+        if isinstance(node, _ast.ClassDef):
+            if module and node.name in slot_names:
+                refuse(node.name,
+                       "is rebound by a class definition, "
+                       "not one plain top-level assignment")
+            for decorator in node.decorator_list:
+                walk_expr(decorator)
+            for base in node.bases:
+                walk_expr(base)
+            for keyword in node.keywords:
+                walk_expr(keyword.value)
+            for param in getattr(node, "type_params",
+                                 []) or []:
+                walk_expr(getattr(param, "bound", None))
+                walk_expr(getattr(param, "default", None))
+            for stmt in node.body:
+                # Class body executes at import; its plain
+                # bindings are class attributes, not module
+                # rebinds (global naming a slot already
+                # refused above).
+                walk_stmt(stmt, False, "class")
+            return
+        if isinstance(node, _ast.Assign):
+            names = []
+            for target in node.targets:
+                names += target_names(target)
+            hits = [n for n in names if n in slot_names]
+            walk_expr(node.value)
+            for target in node.targets:
+                if not isinstance(target, _ast.Name):
+                    walk_expr(target)
+            if module and hits:
+                plain = top_level and len(node.targets) == 1 \
+                    and isinstance(node.targets[0], _ast.Name) \
+                    and len(hits) == 1 \
+                    and hits[0] not in found
+                if not plain:
+                    refuse(hits[0],
+                           "is assigned more than once or not "
+                           "as one plain top-level assignment")
+                value = node.value
+                # RA16A-01: exact immutable literal types
+                # only.  A list/set literal normalised like
+                # tuple/frozenset here while .append/.add
+                # (directly or via an alias) pinned/revoked
+                # at runtime; tuple/frozenset cannot be
+                # mutated through any alias.
+                if hits[0] == "PINNED_PUBKEYS_HEX":
+                    if not isinstance(value, _ast.Tuple):
+                        refuse(hits[0],
+                               "is not a tuple literal "
+                               "(mutable/non-literal slot "
+                               "refused)")
+                else:
+                    if not (isinstance(value, _ast.Call)
+                            and isinstance(value.func,
+                                           _ast.Name)
+                            and value.func.id == "frozenset"
+                            and not value.keywords
+                            and len(value.args) <= 1
+                            and (not value.args
+                                 or isinstance(
+                                     value.args[0],
+                                     (_ast.Tuple, _ast.Set)))):
+                        refuse(hits[0],
+                               "is not a frozenset(...) "
+                               "literal (mutable/non-literal "
+                               "slot refused)")
+                    value = value.args[0] if value.args \
+                        else _ast.Tuple(elts=[],
+                                        ctx=_ast.Load())
+                try:
+                    found[hits[0]] = _ast.literal_eval(value)
+                except (ValueError, SyntaxError) as exc:
+                    raise ValueError(
+                        "installer %s is not a plain "
+                        "literal; refusing to verify "
+                        "against unparseable pin slots"
+                        % hits[0]) from exc
+            return
+        if isinstance(node, (_ast.AugAssign, _ast.AnnAssign)):
+            hits = [n for n in target_names(node.target)
+                    if n in slot_names]
+            if module and hits:
+                refuse(hits[0],
+                       "uses %s, not one plain top-level "
+                       "assignment" % node.__class__.__name__)
+            if not isinstance(node.target, _ast.Name):
+                walk_expr(node.target)
+            walk_expr(getattr(node, "value", None))
+            walk_expr(getattr(node, "annotation", None))
+            return
+        if isinstance(node, _ast.Delete):
+            for target in node.targets:
+                hits = [n for n in target_names(target)
+                        if n in slot_names]
+                if module and hits:
+                    refuse(hits[0],
+                           "is deleted at module level, not "
+                           "one plain top-level assignment")
+                if not isinstance(target, _ast.Name):
+                    walk_expr(target)
+            return
+        if isinstance(node, _ast.Import):
+            if module:
+                for alias in node.names:
+                    bound = alias.asname or \
+                        alias.name.split(".")[0]
+                    if bound in slot_names:
+                        refuse(bound,
+                               "is bound by an import, not one "
+                               "plain top-level assignment")
+            return
+        if isinstance(node, _ast.ImportFrom):
+            if module:
+                for alias in node.names:
+                    if alias.name == "*":
+                        refuse("PINNED_PUBKEYS_HEX/"
+                               "REVOKED_KEY_IDS",
+                               "could be bound by a star "
+                               "import, not one plain "
+                               "top-level assignment")
+                    bound = alias.asname or alias.name
+                    if bound in slot_names:
+                        refuse(bound,
+                               "is bound by a from-import, not "
+                               "one plain top-level assignment")
+            return
+        if isinstance(node, (_ast.For, _ast.AsyncFor)):
+            hits = [n for n in target_names(node.target)
+                    if n in slot_names]
+            if module and hits:
+                refuse(hits[0],
+                       "is bound by a for target, not one "
+                       "plain top-level assignment")
+            if not isinstance(node.target, _ast.Name):
+                walk_expr(node.target)
+            walk_expr(node.iter)
+            for stmt in node.body + node.orelse:
+                walk_stmt(stmt, False, namespace)
+            return
+        if isinstance(node, (_ast.With, _ast.AsyncWith)):
+            for item in node.items:
+                walk_expr(item.context_expr)
+                if item.optional_vars is not None:
+                    hits = [n for n in target_names(
+                        item.optional_vars)
+                        if n in slot_names]
+                    if module and hits:
+                        refuse(hits[0],
+                               "is bound by a with target, not "
+                               "one plain top-level assignment")
+                    if not isinstance(item.optional_vars,
+                                      _ast.Name):
+                        walk_expr(item.optional_vars)
+            for stmt in node.body:
+                walk_stmt(stmt, False, namespace)
+            return
+        if isinstance(node, _ast.Match):
+            walk_expr(node.subject)
+            for case in node.cases:
+                walk_pattern(case.pattern, namespace)
+                walk_expr(case.guard)
+                for stmt in case.body:
+                    walk_stmt(stmt, False, namespace)
+            return
+        type_alias = getattr(_ast, "TypeAlias", None)
+        if type_alias is not None and isinstance(
+                node, type_alias):
+            if module and node.name.id in slot_names:
+                refuse(node.name.id,
+                       "is bound by a type alias, not one "
+                       "plain top-level assignment")
+            walk_expr(node.value)
+            return
+        # Compound/other statements (If/Try/While/Expr/...):
+        # bodies and expressions execute at import time.
+        for child in _ast.iter_child_nodes(node):
+            if isinstance(child, _ast.stmt):
+                walk_stmt(child, False, namespace)
+            elif isinstance(child, _ast.expr):
+                walk_expr(child)
+            elif isinstance(child, _ast.ExceptHandler):
+                if module and child.name in slot_names:
+                    refuse(child.name,
+                           "is bound by an except target, not "
+                           "one plain top-level assignment")
+                walk_expr(child.type)
+                for stmt in child.body:
+                    walk_stmt(stmt, False, namespace)
+
+    for stmt in tree.body:
+        walk_stmt(stmt, True, "module")
+    if set(found) != set(slot_names):
+        raise ValueError("installer pin slots missing; refusing "
+                         "to verify without them")
+    pinned, revoked = (found["PINNED_PUBKEYS_HEX"],
+                       found["REVOKED_KEY_IDS"])
+
+    def normalised(value, pattern):
+        # RA16A-01: tuple (pinned) / tuple-or-set literal
+        # inside frozenset(...) (revoked) only; list and
+        # bare set values never reach here and refuse.
+        if isinstance(value, str) or not isinstance(
+                value, (tuple, set)):
+            return None
+        out = []
+        for item in value:
+            if not isinstance(item, str):
+                return None
+            compact = re.sub(r"\s", "", item).lower()
+            if not re.fullmatch(pattern, compact):
+                return None
+            out.append(compact)
+        return out
+
+    pinned_norm = normalised(pinned, r"[0-9a-f]{64}")
+    if pinned_norm is None:
+        raise ValueError("installer PINNED_PUBKEYS_HEX malformed; "
+                         "refusing to verify")
+    revoked_norm = normalised(revoked, r"[0-9a-f]{16}")
+    if revoked_norm is None:
+        raise ValueError("installer REVOKED_KEY_IDS malformed; "
+                         "refusing to verify")
+    return (tuple(pinned_norm), frozenset(revoked_norm))
+
+
 def check_signature(sig, zip_path, expected_pub=None,
                     expected_fingerprint=None):
     """(ok, reason).  expected_pub (bytes) / expected_fingerprint
     (grouped sha256 of the public key) is the out-of-band pin;
     without either, a valid signature only proves the envelope
-    is self-consistent, which the reason states."""
+    is self-consistent, which the reason states -- unless the
+    installer's embedded pin slot names the key.  A14-A6: a
+    revoked key, or a key outside a non-empty embedded pin
+    slot, refuses here exactly as the installer refuses it."""
+    # Phase 15 D-L5: caller-input errors name the input, they
+    # are not envelope errors.
+    if expected_pub is not None and (
+            not isinstance(expected_pub, (bytes, bytearray))
+            or len(expected_pub) != 32):
+        return False, ("expected_pub caller input malformed: "
+                       "must be 32-byte public key bytes")
+    if expected_fingerprint is not None and not isinstance(
+            expected_fingerprint, str):
+        return False, ("expected_fingerprint caller input "
+                       "malformed: must be a grouped-hex string")
     try:
         if not isinstance(sig, dict) or set(sig) != {
                 "format", "alg", "key_id", "public_key_b64",
                 "bundle", "bundle_sha256", "manifest_sha256",
                 "release_counter", "signature_b64"} \
+                or type(sig.get("format")) is not int \
                 or sig.get("format") != SIG_FORMAT \
-                or sig.get("alg") != "ed25519":
+                or sig.get("alg") != "ed25519" \
+                or not all(isinstance(sig.get(k), str) for k in (
+                    "key_id", "public_key_b64", "bundle",
+                    "bundle_sha256", "manifest_sha256",
+                    "signature_b64")):
             return False, "unknown/malformed signature envelope"
         pub = base64.b64decode(sig["public_key_b64"], validate=True)
         raw_sig = base64.b64decode(sig["signature_b64"],
@@ -618,6 +1317,34 @@ def check_signature(sig, zip_path, expected_pub=None,
             return False, "key/signature length malformed"
         if sig.get("key_id") != key_id(pub):
             return False, "key_id does not match embedded public key"
+        # A14-A6: installer embedded pin/revocation slots.
+        try:
+            slots = _installer_pin_slots()
+        except ValueError as exc:
+            return False, str(exc)
+        embedded_pinned = False
+        if slots is None:
+            slots_note = ("; installer pin/revocation NOT "
+                          "checked (installer.py not beside "
+                          "signing tool; pin-consistency only)")
+        else:
+            pinned_hex, revoked_ids = slots
+            if key_id(pub) in revoked_ids:
+                return False, (
+                    "key %s is REVOKED in installer "
+                    "REVOKED_KEY_IDS; the installer would "
+                    "refuse this signature" % key_id(pub))
+            if pinned_hex and pub.hex() not in pinned_hex:
+                return False, (
+                    "public key %s is not in installer "
+                    "PINNED_PUBKEYS_HEX; the installer would "
+                    "refuse this signature" % key_id(pub))
+            embedded_pinned = bool(pinned_hex)
+            slots_note = ("; installer pin/revocation slots "
+                          "checked (%s)"
+                          % ("key is embedded-pinned"
+                             if embedded_pinned else
+                             "slots empty, UNSIGNED era"))
         if expected_pub is not None and pub != expected_pub:
             return False, ("public key %s != trusted key %s "
                            "(fingerprint %s)"
@@ -628,10 +1355,23 @@ def check_signature(sig, zip_path, expected_pub=None,
                 hashlib.sha256(pub).hexdigest():
             return False, ("fingerprint %s != pinned fingerprint"
                            % fingerprint(pub))
-        bundle, bsha, msha = bundle_identity(zip_path)
+        try:
+            bundle, bsha, msha = bundle_identity(zip_path)
+        except Exception as exc:
+            return False, ("bundle identity refused: %s%s"
+                           % (exc, slots_note))
         if _bundle_version(bundle) is not None:
-            validate_real_bundle(zip_path, bundle,
-                                 expected_sha256=bsha)
+            try:
+                validate_real_bundle(zip_path, bundle,
+                                     expected_sha256=bsha)
+            except ValueError as exc:
+                # AB14-01/D-L1: standalone (no installer beside
+                # the tool) this is the installer-missing
+                # refusal, named as such with the NOT-checked
+                # label -- never "malformed envelope", and
+                # never silently blessed.
+                return False, ("real bundle validation "
+                               "refused: %s%s" % (exc, slots_note))
         for field, want in (("bundle", bundle),
                             ("bundle_sha256", bsha),
                             ("manifest_sha256", msha)):
@@ -647,15 +1387,22 @@ def check_signature(sig, zip_path, expected_pub=None,
         payload = signed_payload(bundle, bsha, msha, counter)
         if not verify(pub, payload, raw_sig):
             return False, "Ed25519 signature does not verify"
-        if expected_pub is None and expected_fingerprint is None:
+        if expected_pub is None and expected_fingerprint is None \
+                and not embedded_pinned:
             return True, ("signature valid for key %s but NO "
                           "trusted key was pinned: this proves "
                           "self-consistency only, not authenticity. "
-                          "Compare fingerprint %s out-of-band."
-                          % (key_id(pub), fingerprint(pub)))
+                          "Compare fingerprint %s out-of-band.%s"
+                          % (key_id(pub), fingerprint(pub),
+                             slots_note))
+        if expected_pub is None and expected_fingerprint is None:
+            return True, ("signature valid; bundle authenticated "
+                          "by installer-embedded pinned key %s, "
+                          "release_counter %d%s"
+                          % (key_id(pub), counter, slots_note))
         return True, ("signature valid; bundle authenticated by "
-                      "trusted key %s, release_counter %d"
-                      % (key_id(pub), counter))
+                      "trusted key %s, release_counter %d%s"
+                      % (key_id(pub), counter, slots_note))
     except Exception as exc:
         return False, "malformed signature envelope (%s)" % \
             exc.__class__.__name__
@@ -697,8 +1444,11 @@ def _read_pub(text):
         pin = _parse_json_no_dup(text.encode(), "pubkey pin")
         if not isinstance(pin, dict) or set(pin) != {
                 "format", "kind", "key_id", "public_key_hex",
-                "fingerprint"} or pin.get("format") != 1 \
-                or pin.get("kind") != "mdeck-pubkey-pin":
+                "fingerprint"} or type(pin.get("format")) is not int \
+                or pin.get("format") != 1 \
+                or pin.get("kind") != "mdeck-pubkey-pin" \
+                or not all(isinstance(pin.get(k), str) for k in (
+                    "key_id", "public_key_hex", "fingerprint")):
             raise ValueError("malformed pubkey pin file")
         raw = bytes.fromhex(re.sub(r"\s", "",
                                    str(pin["public_key_hex"])))
@@ -795,6 +1545,15 @@ def main(argv=None):
     try:
         if args.cmd == "keygen":
             out = Path(args.out).resolve()
+            if PROJECT_ROOT is None:
+                print("REFUSED: standalone signing tool: "
+                      "project tree unknown (this copy is not "
+                      "in framework/signing/ of an MDeck tree), "
+                      "so in-tree key placement cannot be "
+                      "checked; run keygen from the project "
+                      "tree with --out outside it",
+                      file=sys.stderr)
+                return 2
             if out == PROJECT_ROOT or \
                     PROJECT_ROOT in out.parents:
                 print("REFUSED: private key must not live inside "

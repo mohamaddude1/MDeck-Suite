@@ -261,3 +261,54 @@ personal-only). Tests ci.sh **791 exit 0** + bundle **147/147**
 = **938**; signing **9/9**; UI checker **ALL CHECKS PASS**.
 Candidate **11/11**, car-proven **0/11**, native QNX **0/15**,
 overall **60-70%** unchanged. Record `docs/phase13-integration.md`.
+
+## Phase 14 addendum — 14.0.0-rc1 current host RC bundle
+
+Fix1 logic (writeops-manifest phase 14) changed
+writeops-manifest bytes, so 13.0.0-rc1 is never reused
+(pipeline refuses it; unbumped hash `cd4c02ba0e4b011d81d348d9397c586c4aa5b3a0d3c0e2b99e7c040b153d200f`
+reproduced at integration). Current
+default (`bundle.RC_VERSION`): **14.0.0-rc1**, 36,936 B,
+sha256 `e338542d4aaaf05f5f2b2f9ce862c04b0bae6e972c16160b3d2c21ad26f5aa8e`,
+chain_root `f82cb8b4be79b703d45fb0b1239b85de56177ef672ca2861fc2c96d7479623e2`,
+65 entries, UNSIGNED, classes A=0 B=12 C=1 D=0 E=2; test pin
+repinned. Installable candidate is **9.3.11-rc1** slim
+(8,871,416 B, 120 entries, sha256
+`039d6d42552b1643d4ec1c0a8dd9f88c8407e5e89dacef22710e953b8a072891`,
+conditional) + full (18,646,956 B, 215 entries, sha256
+`0a9b1e3ea08d67a8a0f91daeab687085295d3e121efe66360a896541d53d9a9b`,
+personal-only). Tests ci.sh **847 exit 0** + bundle **164/164**
+= **1011**; signing **26/26**; porter **6/6**; UI checker **ALL CHECKS PASS**.
+Candidate **11/11**, car-proven **0/11**, native QNX **0/15**,
+overall **60-70%** unchanged. Record `docs/phase14-integration.md`.
+
+## Phase 15 addendum — 15.0.0-rc1 current host RC bundle
+
+Team 1 writeops logic + feature-manifest phase 15 changed
+manifest bytes, so 14.0.0-rc1 is never reused (pipeline
+refuses it; unbumped hash `04f37f3b6983ff6e7885f85c47d69a9a9ce23d7d4705d4d7cd3270a47cffea59`
+measured at integration). Current
+default (`bundle.RC_VERSION`): **15.0.0-rc1**, 36,930 B,
+sha256 `035f9a702671bafc1e2710173eb83c21d398561e67ff178c3cf21e242aea4f6a`,
+chain_root `7dc9da59f3cf0c24a221fd275c1d5ce8711d989f5a861c469e546437cc646e25`,
+65 entries, UNSIGNED, classes A=0 B=12 C=1 D=0 E=2; test pin
+repinned. Installable candidate is **9.3.12-rc1** slim
+(8,873,902 B, 120 entries, sha256
+`b333ef91b92ca8affecb2341237c14f0e8e1d6a5ca00fb9012e38ccc764f28a0`,
+conditional) + full (18,649,825 B, 215 entries, sha256
+`56a2f1e47c3ef1c81e283b97030c7004b7ed4846ed9201984f6a6d516d6e511e`,
+personal-only). Tests ci.sh **865 exit 0** + bundle **179/179**
+= **1044**; signing **37/37**; porter **9/9**; UI checker **ALL CHECKS PASS**.
+Candidate **11/11**, car-proven **0/11**, native QNX **0/15**,
+overall **60-70%** unchanged. Record `docs/phase15-integration.md`.
+
+
+Phase 16 INTEGRATION: host RC unchanged **15.0.0-rc1**
+(36,930 B, UNSIGNED; no writeops logic change). Installable
+candidate is **9.3.13-rc1** slim (8,904,574 B, 120 entries,
+sha256 `5e35578615e37dabe51dd8e1376c2a6d5fb491d271e6cb7b2c72fbe766ad5a48`,
+conditional) + full (18,680,503 B, 215 entries, sha256
+`2fd7935d8101461b06527a43113bdaef9b858823314450f7a3e8d34eaae71df8`,
+personal-only). Tests ci.sh **878 exit 0** + bundle **196/196**
+= **1074**; signing **40/40**; porter **10/10**; UI checker
+**ALL CHECKS PASS**. Record `docs/phase16-integration.md`.

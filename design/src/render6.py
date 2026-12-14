@@ -72,7 +72,7 @@ def i_shell(step, title, sub, chip='NBTevo_W20204I', chip_col=OK):
     txt(d, IW - 48 - w + 36, 39, chip, MO(15), TXT)
     # left step rail (display only)
     rr(d, (48, 104, 328, 768), 20, fill=PANEL, outline=LINE)
-    txt(d, 80, 132, 'STEPS', XB(15), DIM, spacing=3)
+    txt(d, 80, 132, 'STEPS · DISPLAY ONLY', XB(15), DIM, spacing=2)
     for i, name in enumerate(STEPS):
         y = 176 + i * 80  # pitch 80: active Verify box clears bundle text
         # Phase 12 (R-CD-2): previous steps are NOT green "done" -- these
@@ -102,13 +102,17 @@ def i_shell(step, title, sub, chip='NBTevo_W20204I', chip_col=OK):
             -1: ('Stopped safely.', 'Nothing was changed.')}[step]
     txt(d, 80, 692, foot[0], SB(15), MUT)
     txt(d, 80, 716, foot[1], SB(15), MUT)
-    txt(d, 80, 552, 'Bundle 9.3.10-rc1', B(16), TXT)
+    txt(d, 80, 552, 'Bundle 9.3.13-rc1', B(16), TXT)
     txt(d, 80, 578, 'slim 8.9 MB · 120 entries', SB(16), MUT)
-    txt(d, 80, 604, 'full 18.6 MB · 215 entries', SB(16), MUT)
+    txt(d, 80, 604, 'full 18.7 MB · 215 entries', SB(16), MUT)
     txt(d, 80, 636, 'NBT-AAD foreign', SB(16), MUT)
     txt(d, 80, 660, 'Detection only', B(16), WARN)
     txt(d, 356, 104, title, XB(42), TXT)
     txt(d, 356, 160, sub, SB(19), MUT)
+    # C14-03: rows + step rail look clickable but are not targets
+    # (only the bottom buttons act, naming CLI/manual equivalents).
+    txt(d, 356, 188, 'Rows + steps: status only — not clickable · '
+        'only the buttons below act (CLI/manual)', SB(15), WARN)
     return im, d
 
 def i_btn(d, box, label, kind='normal', focused=False, sub=None):
@@ -150,12 +154,15 @@ def inst_inventory():
     i_row(d, 304, 'ENET + temporary SSH inventory',
           'List Plugins/ + every connector · foreign clash or diagbridge = refuse by name', 'Manual', WARN)
     i_row(d, 392, 'CLI choice: slim or full — verify .zip.sha256 sidecar first',
-          'Pick the zip in the CLI · Slim 8.9 MB default-only · Full 18.6 MB · default 66.9 MB', 'CLI choice', WARN)
+          'Pick the zip in the CLI · Slim 8.9 MB default-only · Full 18.7 MB · default 67.0 MB', 'CLI choice', WARN)
     i_row(d, 480, 'NBT-AAD foreign (via NBTApps) + foreign plugins',
           'Detection only · never installed/updated/removed/renumbered by MDeck', 'Foreign', WARN)
     rr(d, (356, 568, 1232, 656), 16, fill=PANEL2, outline=LINE)
-    txt(d, 388, 588, 'First: sha256sum -c the .zip.sha256 sidecar — before extracting.', B(18), TXT)
-    txt(d, 388, 616, 'Then PC dry-run. No GUI/USB installer; car copy is SSH, the maintainer-gated, parked.', SB(16), WARN)
+    txt(d, 388, 578, 'First: sha256sum -c the .zip.sha256 sidecar — before extracting.', B(18), TXT)
+    # C15-01/CD14-01: SSH-already-unlocked precondition, explicit
+    # on screen (docs/constraints.md); SB(16) decision-point size.
+    txt(d, 388, 604, 'SSH must already be unlocked by your tooling — MDeck does not open SSH; no Enavevo route. Stop if not.', SB(16), WARN)
+    txt(d, 388, 628, 'Then PC dry-run. No GUI/USB installer; car copy is SSH, the maintainer-gated, parked.', SB(16), MUT)
     i_btn(d, BACK, 'Close')
     i_btn(d, SEC, 'Check again', sub='manual SSH inventory')
     i_btn(d, PRIM, 'Review changes  ›', 'primary', focused=True, sub='CLI --dry-run next')
@@ -165,7 +172,7 @@ def inst_dryrun():
     # Bundle 9.3.x apps/ group exactly: folder -> menu text + size.
     # Optional groups are named below; NBT-AAD/foreign never retired.
     im, d = i_shell(1, 'Review plan — choices are CLI flags',
-                    'installer.py --dry-run prints this diff. Default 11 apps 260–270 = 66.9 MB (106 files, sizes rounded).',
+                    'installer.py --dry-run prints this diff. Default 11 apps 260–270 = 67.0 MB (106 files, sizes rounded).',
                     chip='NBTevo_W20204I (example)', chip_col=WARN)
     rr(d, (356, 216, 1232, 656), 16, fill=PANEL, outline=LINE)
     txt(d, 388, 234, 'CONNECTOR', XB(15), DIM, spacing=2)
@@ -227,12 +234,16 @@ def inst_backup():
     i_row(d, 392, 'Rollback path',
           'Car: delete added, restore backup via SSH · PC copy: --rollback', 'Not ready', WARN)
     rr(d, (356, 480, 1232, 656), 16, fill=PANEL2, outline=LINE)
-    txt(d, 388, 504, 'Before you start', XB(20), TXT)
+    txt(d, 388, 496, 'Before you start', XB(20), TXT)
+    # C15-01/CD14-01: precondition bullet first, SB(16); the other
+    # three bullets follow at 32px pitch inside the same box.
+    d.ellipse([388 * R.S, 540 * R.S, 400 * R.S, 552 * R.S], fill=WARN)
+    txt(d, 416, 532, 'SSH must already be unlocked by your tooling — MDeck does not open SSH; no Enavevo route. Stop if not.', SB(16), WARN)
     for i, s in enumerate(['Parked, charger on. Sidecar verified. ENET in, temporary SSH.',
                            'Stamp gateway-ip.txt EXCEPT HealthOwlFS/ExhaustOwl keep "auto".',
                            'After copy: chmod 755 *-qnx / fsrender / *.sh, read back sha256.']):
-        d.ellipse([388 * R.S, (548 + i * 36) * R.S, 400 * R.S, (560 + i * 36) * R.S], fill=ACC)
-        txt(d, 416, 540 + i * 36, s, SB(17), MUT)
+        d.ellipse([388 * R.S, (572 + i * 32) * R.S, 400 * R.S, (584 + i * 32) * R.S], fill=ACC)
+        txt(d, 416, 564 + i * 32, s, SB(16), MUT)
     # C11-02: safe default Back; Start visible-disabled until the
     # backup-verified state (then it enables, still not default).
     i_btn(d, BACK, '‹  Back', focused=True)
@@ -250,7 +261,7 @@ def inst_progress():
     txt(d, 1200, 272, '62%', XB(30), ACC, anchor='ra')
     rr(d, (388, 336, 1200, 360), 12, fill=(35, 48, 64))
     rr(d, (388, 336, 388 + 812 * 0.62, 360), 12, fill=ACC)
-    txt(d, 388, 376, 'Default 260–270 · 66.9 MB · gateway-ip.txt (auto: HealthOwlFS/ExhaustOwl) · chmod 755', SB(15), MUT)
+    txt(d, 388, 376, 'Default 260–270 · 67.0 MB · gateway-ip.txt (auto: HealthOwlFS/ExhaustOwl) · chmod 755', SB(15), MUT)
     rows = [('Bundle hashes verified (PC CLI)', 'done (example)', WARN), ('Replaced folders backed up (SSH)', 'done (example)', WARN),
             ('Copy folders + gateway IP (auto exceptions) + chmod', 'now', ACC), ('Read back + sha256 check', 'next', DIM),
             ('Restart iDrive (hold volume knob)', 'next', DIM)]
@@ -369,8 +380,8 @@ def hu_footer(d, right, back='step back'):
 def ob_welcome():
     im, d = hu_shell(1, 'Welcome to MDeck')
     hero_art.hero_side_paste(im, (196, 188, 760, 380), S)
-    txt(d, 228, 150, 'Concept guide (example): 11 apps, 260–270 · '
-        + hero_art.art_short(), SB(18), MUT)
+    txt(d, 228, 150, 'Concept guide · bundle 9.3.13-rc1 · 11 apps 260–270 · '
+        + hero_art.art_short(), SB(16), MUT)
     items = [('Fault codes (264)', 'exact-36 seed shipped · ENET needed'),
              ('Gauges (260)', 'shipped: right bank 0x12 only'),
              ('Strobe (parked only) (265)', 'gates OFF — parked discipline is yours')]
@@ -426,6 +437,9 @@ def ob_accent():
     im, d = hu_shell(4, 'Pick your accent')
     txt(d, 228, 136, 'Tools (266) only. White inner = selected · blue ring = focus · blue spine = primary (no HU fill).',
         SB(17), MUT)
+    # C14-04: M Dark split is concept motif only; shipped art motif-free.
+    txt(d, 228, 160, 'Motif split: concept only · shipped art motif-free',
+        SB(15), WARN)
     sw = [('M DARK', ML, MDK, MR, True), ('GRAPHITE', (70, 80, 94), (45, 54, 66), (30, 36, 46), False),
           ('COPPER', (190, 120, 80), (140, 85, 55), (95, 58, 38), False)]
     for i, (name, c1, c2, c3, sel) in enumerate(sw):
@@ -460,8 +474,8 @@ def ob_accent():
 def ob_done():
     im, d = hu_shell(5, 'Guide done (example)', 'Guide concept')
     hero_art.hero_side_paste(im, (196, 188, 760, 380), S)
-    txt(d, 228, 150, 'M5 F90 pre-LCI · twin DME · '
-        + hero_art.art_short(), SB(19), MUT)
+    txt(d, 228, 150, 'M5 F90 pre-LCI · twin DME · bundle 9.3.13-rc1 · '
+        + hero_art.art_short(), SB(17), MUT)
     items = [('Gauges first (260)', 'right bank 0x12 only in shipped bundle'),
              ('Strobe (parked only) (265)', 'gates OFF — park first, every time'),
              ('Rollback kept', 'PC backup · car restore is manual SSH')]

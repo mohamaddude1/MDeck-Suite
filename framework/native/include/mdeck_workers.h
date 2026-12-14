@@ -85,14 +85,17 @@ int mw_da2e_park(int b3, int b4, int calibrated, int park_b3, int park_b4,
                  int witness, int need_witness);
 
 int mw_witness_read_plan(mdeck_plan *plan);
-/* samples: P,R,N,D each (b3,b4,selector); out[4] calibrated,
+/* samples: P,R,N,D each (b3,b4,selector; selector -1 = witness
+ * not captured, Phase 14); out[4] calibrated,
  * park_b3, park_b4, need_witness; returns 1 calibrated 0 refused. */
 int mw_da2e_calibration(const int samples[12], int out[4]);
 
 /* 260 Gauges: upstream unsigned 4205/586F forms only. */
 int64_t mw_decode_4205_milli_kpa(int64_t raw);
 int64_t mw_decode_586f_milli_bar(int64_t raw);
-/* out[5]: status, headline, delta, weaker_ecu, alert (off by default) */
+/* out[5]: status, headline, delta, weaker_ecu, alert (off by
+ * default).  Gauge bound -100000..450000 mkPa, stale <=60000 ms
+ * (Phase 14 host bounds); implausible bank = silent/unknown. */
 void mw_twin_boost(int64_t right_mkpa, int64_t left_mkpa, int64_t right_age_ms,
                    int64_t left_age_ms, int alert_enabled,
                    int64_t alert_delta_mkpa, int64_t stale_ms, int64_t out[5]);
@@ -146,6 +149,9 @@ int mw_clear_start(mw_clear *c, int ecu, int64_t fault_count, int park,
 int mw_clear_reply(mw_clear *c, int code, mdeck_plan *plan,
                    int64_t *delay_ms);
 int mw_clear_retry_reread(mw_clear *c, mdeck_plan *plan, int64_t *delay_ms);
+/* Phase 14 abandon: in-flight (1-6,8) -> terminal 9 not-verified,
+ * restore hand-back iff 10 03 was emitted, never a second erase. */
+int mw_clear_abandon(mw_clear *c, mdeck_plan *plan, int64_t *delay_ms);
 
 /* 264 exhaust flap: mode 0 hand-back (always) 1 open 2 closed.
  * Variant resolution is upstream force/NRC: mw_flap_variant(stage,
@@ -161,18 +167,57 @@ int mw_flap_variant(int stage, int reply);
  * 4 no-answer/malformed/wrong-echo/pending (second bank withheld). */
 int mw_flap_reply_class(const unsigned char *reply, int len,
                         int hi, int lo);
+/* Parsed final NRC byte, or -1 (positive/no-answer/pending/
+ * malformed): threaded into the hand-back chain (Phase 14
+ * D-M1; class 2 conflates NRC 22/31, regulated falls through
+ * only on 0x31). */
+int mw_flap_reply_nrc(const unsigned char *reply, int len,
+                      int hi, int lo);
+/* Next hand-back identifier index or -1 done. nrc/prev_class
+ * -1 = none/unknown context. Regulated 611E falls through
+ * only on NRC 0x31; unknown positive 60FD -> 611E is terminal
+ * (vacuum only on double failure). Vacuum 60C1 actions are
+ * unverified=1 in every chain (D-M2). */
+int mw_flap_handback_next(int variant, int index, int reply_class,
+                          int nrc, int prev_class);
 int mw_flap_probe_actions(int next_step, int mode, int owner, int park,
                           int64_t speed_mkph, int64_t age_ms, int confirm,
                           int *stage_sent, mdeck_plan *plan);
+
+/* FLM pacing: min toggle interval + timeout cooldown backoff
+ * (host bounds 0..60000 ms, timeout counter saturates at 1000;
+ * hand-back never paced).  Index 0=0x43 1=0x44. */
+typedef struct {
+    int64_t min_toggle_ms, cooldown_ms;
+    int64_t last_ms[2], cooldown_until_ms[2];
+    int timeouts[2];
+} mw_flm_pacer;
+void mw_flm_pacer_init(mw_flm_pacer *p, int64_t min_toggle_ms,
+                       int64_t cooldown_ms);
+/* 1 allowed 0 wait (*wait_ms set); handback always allowed. */
+int mw_flm_pace_check(mw_flm_pacer *p, int ecu, int64_t now_ms,
+                      int handback, int64_t *wait_ms);
+void mw_flm_pace_record(mw_flm_pacer *p, int ecu, int64_t now_ms);
+/* Timeout: stop hand-back plan + cooldown; returns cooldown
+ * until ms, or -1 on bad input. */
+int64_t mw_flm_pace_timeout(mw_flm_pacer *p, int ecu,
+                            int64_t now_ms, mdeck_plan *plan);
+void mw_flm_pace_success(mw_flm_pacer *p, int ecu);
 
 /* 265 MStrobe: mask bits mirror/rear/FLM/timed (see workers.py). */
 /* confirm=1 exactly and session_mask covering mask (sessions
  * opened via mw_strobe_sessions first) are required per step.
  * pwm drives held + FLM: pwm=0 is a dark step (held hand-back,
- * FLM routine stop, handback=1), never held-on at 100. */
+ * FLM routine stop, timed bits forced ticks=1 end, handback=1),
+ * never held-on at 100 (Phase 14 D-L4). */
+/* FLM bits with pwm>0 require pacer + now_ms (Phase 17
+ * D17-06 canonical pacing; NULL pacer/bad clock/paced side
+ * refuses the whole step, MW_GATE/MW_INVALID, nothing
+ * emitted).  pwm=0 FLM stop hand-back never paced. */
 int mw_strobe_step(int mask, int pwm, int ticks, int park,
                    int64_t speed_mkph, int64_t age_ms, int confirm,
-                   int session_mask, mdeck_plan *plan);
+                   int session_mask, int64_t now_ms,
+                   mw_flm_pacer *pacer, mdeck_plan *plan);
 /* always available; mask ignored, alias of stop-all (FIX2 D-M4) */
 int mw_strobe_stop(int mask, mdeck_plan *plan);
 int mw_strobe_stop_all(mdeck_plan *plan);  /* full hand-back, any mask */
@@ -197,25 +242,6 @@ int mw_flm_element_plan(int ecu, int element, int pwm,
                         mdeck_plan *plan);
 int mw_flm_channel_plan(int ecu, int channel, int pwm,
                         mdeck_plan *plan);
-/* FLM pacing: min toggle interval + timeout cooldown backoff
- * (host bounds; hand-back never paced).  Index 0=0x43 1=0x44. */
-typedef struct {
-    int64_t min_toggle_ms, cooldown_ms;
-    int64_t last_ms[2], cooldown_until_ms[2];
-    int timeouts[2];
-} mw_flm_pacer;
-void mw_flm_pacer_init(mw_flm_pacer *p, int64_t min_toggle_ms,
-                       int64_t cooldown_ms);
-/* 1 allowed 0 wait (*wait_ms set); handback always allowed. */
-int mw_flm_pace_check(mw_flm_pacer *p, int ecu, int64_t now_ms,
-                      int handback, int64_t *wait_ms);
-void mw_flm_pace_record(mw_flm_pacer *p, int ecu, int64_t now_ms);
-/* Timeout: stop hand-back plan + cooldown; returns cooldown
- * until ms, or -1 on bad input. */
-int64_t mw_flm_pace_timeout(mw_flm_pacer *p, int ecu,
-                            int64_t now_ms, mdeck_plan *plan);
-void mw_flm_pace_success(mw_flm_pacer *p, int ecu);
-
 /* 266 MTools */
 /* Restart gated (confirm=1 + Park/speed-0) for apply and restore;
  * restore file-op always emitted, restart only when gated. */
@@ -254,15 +280,26 @@ uint32_t mw_fnv1a(const unsigned char *data, size_t len);
 
 /* 269 Sport channel + xDrive switch */
 void mw_sport_channel(int64_t did, int64_t raw, int64_t out[2]);
-typedef struct { int state, target, tries, polls; } mw_xdrive;
+/* Identity gate (Phase 17 D17-02): write only on iDriveDeck
+ * verified-write F150 indices 0F1860/0F2510/0F2850; DSC_G11
+ * 0F2100 (this F90)/unknown/none = status-only, MW_GATE, no
+ * bypass.  dsc_index 0 = none bound. */
+typedef struct { int state, target, tries, polls, dsc_index; } mw_xdrive;
 void mw_xdrive_init(mw_xdrive *x);
+/* 22 F150 reply from DSC: 1 verified-write, 0 status-only
+ * (known or unknown index), -1 malformed/wrong ECU. */
+int mw_xdrive_identity(int ecu, const unsigned char *reply, int len,
+                       int *index_out);
 int mw_xdrive_status_plan(mdeck_plan *plan);
 int mw_xdrive_start(mw_xdrive *x, int target, int capability, int park,
                     int64_t speed_mkph, int64_t age_ms, int confirm,
-                    mdeck_plan *plan, int64_t *delay_ms);
+                    int dsc_index, mdeck_plan *plan,
+                    int64_t *delay_ms);
 int mw_xdrive_reply(mw_xdrive *x, int code, int readback,
                     mdeck_plan *plan, int64_t *delay_ms);
-int mw_xdrive_restore_plan(mw_xdrive *x, mdeck_plan *plan); /* stateful hand-back */
+/* Pending supersede always; nothing pending needs bound
+ * verified-write identity else MW_GATE, no plan (D17-02). */
+int mw_xdrive_restore_plan(mw_xdrive *x, mdeck_plan *plan);
 
 /* 272 Tune slot interlocks/ownership: actions are MW_PLACEHOLDER,
  * ecu 0, unsendable; vendor profile supplies real twin-DME bytes. */

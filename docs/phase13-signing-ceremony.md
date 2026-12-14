@@ -1,5 +1,13 @@
 # MDeck Suite Phase 13 — signing ceremony readiness (dry-run)
 
+> **Phase 14 addendum (2026-12-14):** canonical bundles are
+> now 9.3.10-rc1 slim/full (Phase 13 integration), still
+> UNSIGNED, no real key. C02 now has a plan validator
+> (`framework/signing/counter_plan.py`) and the dry-run
+> gained D13 pair rehearsal + pinned canonical hashes.
+> Record: `docs/phase14-team3-framework.md`. The 9.3.9-rc1
+> figures below are the Phase 13 prepared-state record.
+
 2026-12-14, PC only. **No real/release key was created, pinned
 or published.** Canonical bundles remain **9.3.9-rc1 slim
 (conditional, default 260-270, 8,931,691 B, 120 entries,

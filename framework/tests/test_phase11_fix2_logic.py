@@ -76,7 +76,7 @@ class TestH1History(unittest.TestCase):
 class TestH2XDriveBound(unittest.TestCase):
     def test_native_mirror_contract_python_side(self):
         xd = w.XDrive()
-        xd.start(0, 1, 1, 0, 0, 1)
+        xd.start(0, 1, 1, 0, 0, 1, dsc_index=0x0F2850)
         xd.reply(0, -1)
         for i in range(7):
             st, state, acts, delay = xd.reply(-1, -1)
@@ -89,7 +89,7 @@ class TestH2XDriveBound(unittest.TestCase):
 
     def test_pending_start_not_overwritten(self):
         xd = w.XDrive()
-        xd.start(0, 1, 1, 0, 0, 1)
+        xd.start(0, 1, 1, 0, 0, 1, dsc_index=0x0F2850)
         st, state, acts, _ = xd.start(1, 0, 1, 0, 0, 1)
         self.assertEqual((st, state, acts), (w.UNRESOLVED, 2, []))
         self.assertEqual(xd.target, 0)
@@ -204,12 +204,17 @@ class TestMediums(unittest.TestCase):
 
         xd = writeops.XDrive()
         xd.capability(b"\x62\xdb\xe1\x01")
+        xd.identity_from_f150(bytes.fromhex("62f1500f2850"))  # verified-write DSC (D17-02)
         self.assertTrue(xd.set_mode(0, GATE, NOW, confirm="xdrive:0")[0])
         self.assertFalse(xd.set_mode(1, GATE, NOW, confirm="xdrive:1")[0])
         # Caller-supplied target cannot override stored target.
         ok, msg = xd.readback(b"\x62\xdb\xe1\x00", 1)
         self.assertFalse(ok)
         self.assertTrue(xd.unresolved)
+        # Phase 14 D-L1: read-back in write phase is dropped;
+        # write reply first, then read-back confirms.
+        self.assertFalse(xd.readback(b"\x62\xdb\xe1\x00", 0)[0])
+        xd.write_reply(b"\x6e\xdb\xe1", 0)
         self.assertTrue(xd.readback(b"\x62\xdb\xe1\x00", 0)[0])
 
     def test_m3_unknown_outcome_retained(self):
@@ -221,7 +226,11 @@ class TestMediums(unittest.TestCase):
         self.assertFalse(ts.readback(None)[0])
         self.assertTrue(ts.unresolved)
         self.assertFalse(ts.set_slot(1, GATE, NOW, confirm="tune:1")[0])
-        self.assertTrue(ts.readback({0x12: 2, 0x13: 2})[0])
+        # Phase 15 D-M3: placeholder pending (nothing sent)
+        # read-back records bank state at most, never confirms.
+        self.assertFalse(ts.readback({0x12: 2, 0x13: 2})[0])
+        self.assertNotEqual(ts.current, 2)
+        self.assertEqual(ts.bank_current, {0x12: 2, 0x13: 2})
 
         at = writeops.AccentTools()
         at.apply_accent("copper", True, GATE, NOW, confirm="accent:copper")

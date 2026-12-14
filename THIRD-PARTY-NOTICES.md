@@ -8,7 +8,7 @@ upstream copyright and licence notices in full.
 
 | Project | Pin studied | Licence |
 | --- | --- | --- |
-| CalgonDD/Custom-ID6-Apps | `e1c34a20` = v1.8.9 | MIT core. Its AirPlay receiver is GPL-3.0 (separate program) and is **excluded** from this export and from any public bundle. |
+| CalgonDD/Custom-ID6-Apps | clone `e1c34a20`; installer exe asserted v1.8.9 (carved files are not claimed built from that commit) | MIT core. Its AirPlay receiver is GPL-3.0 (separate program) and is **excluded** from this export and from any public bundle. |
 | inotbarnacle/iDriveDeck | `9c947a55` (v0.7.20) | MIT in `source/`; no root LICENSE upstream. Prebuilt `packages/*.zip` payloads are **conditional / not cleared for public redistribution** and are excluded; rebuild from source or ask upstream. |
 | mygse/dds-owldrive-mg1 (OwlDrive, DDS Performance) | `13c2ecd0` = v2.34 | MIT, with inotbarnacle attribution; Barlow font OFL (font not included here). |
 

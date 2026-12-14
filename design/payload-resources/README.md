@@ -1,41 +1,46 @@
 # MDeck payload resources (Phase 10, Team 2 UI)
 
-Resources the shipped upstream payloads can accept **without a QNX
-compile**. `mtools-picture.png` **is** in 9.3.9-rc1 slim/full as
-`extras-usb/mtools-picture.png` (original programmatic art, sha256
-`9bd86eb1…5208`, hash-pinned in the builder); the previews are not
-in any bundle.
-Generate: `python3 design/src/payload_resources.py`;
+Motif-free design inputs for shipped payload art — **not** a live
+install route (C14-01 FIX3). Phase 16 truth for bundle **9.3.13-rc1**: the shipped
+`extras-usb/mtools-picture.png` in slim/full is the **motif-free**
+derivative (sha256 `f12c3ff2…5530`, 41,026 B, hash-pinned in the
+builder, generated under `framework/installable-routes/assets/`);
+the `mtools-picture.png` in this folder (motif-free design input,
+sha256 `d0582971…cbe2`, 41,409 B) is **not the shipped**
+file. Likewise the shipped menu previews are motif-free text art;
+the previews in this folder are design inputs, not in any bundle
+as-is. PNGWing hero variants stay personal-use only (below).
+Generate (design inputs only): `python3 design/src/payload_resources.py`.
 pak audit: `python3 design/src/pak_probe.py`.
 
 ## Files
 
 - `mtools-picture.png` — 378×243 RGBA original programmatic car
-  picture (bundle-safe; Phase 12 PNGWing hero variant is
+  picture, motif-free (single accent bar; C14-01 FIX3 removed the
+  three-bar mark from the generator so regenerating cannot recreate
+  it). **Design input only — do not install this file directly, do
+  not copy it to USB.** The shipped file is the motif-free
+  derivative in the bundle `extras-usb/` (hash above); any refresh
+  goes through the bundle builder + hash pin, never this folder.
+  (Phase 12 PNGWing hero variant is
   `../hero-art/mtools-picture-hero.png`, gitignored reference/
   personal only, excluded from slim/full and public export, the maintainer
   decision pending, see ../HERO-LICENCE.md; same for the hero
-  MStrobe preview `../hero-art/MStrobe-59000-hero.png` — the
-  preview in this folder is original art) for Tools (266)
-  Car picture → Install from USB (file at USB root, exact name).
+  MStrobe preview `../hero-art/MStrobe-59000-hero.png`.)
   Validated against upstream `png_check.h valid_picture()` rules
-  (size, 8-bit RGBA, chunk CRCs, IDAT inflate, row filters): PASS.
-  This route needs no bundle change at all; the maintainer can use it parked
-  after install, factory picture is backed up + probation-guarded
-  upstream, Restore factory picture undoes it.
-- `previews/<App>-59000.png` ×11 — MDeck menu-preview art replacing
-  `59000.png` inside `<App>_ALL_Images.zip` (DescFile
-  `imageIdModel 951 → imageId 59000`, `entryButton previewModel 950`).
-  549×484 RGB (CalgonDD apps), SportDeck 1260×461 RGBA — exact sizes
-  of the shipped files. Original art; monochrome-blue MDeck mark only -- the former
-  BMW M tricolour parallelograms were removed in Phase 10 FIX2
-  (audit B-1), previews + mtools-picture regenerated.
-  Caveats: MTools' manifest has no `ImageDBFile` parameter although
-  the zip ships, so its preview may not load until the builder adds
-  that config line (UNVERIFIED on car); MShift/RoadJet/HealthOwlFS
-  have no 59000 preview, so none was made. None of these zips is
-  listed in `accent-apps.map`, so accent recolour is unaffected;
-  `bundle-manifest.json` hashes must be regenerated.
+  (size, 8-bit RGBA, chunk CRCs, IDAT inflate, row filters): PASS —
+  format truth for the design input, not an install instruction.
+- `previews/<App>-59000.png` ×11 — motif-free menu-preview design
+  inputs (single accent bar, no three-bar mark), drawn at the
+  shipped sizes: 549×484 RGB (CalgonDD apps), SportDeck 1260×461
+  RGBA. **Design inputs only — do not install directly and do not
+  swap them into shipped image zips.** Shipped previews are the
+  bundle's motif-free text art; any refresh goes through the bundle
+  builder + hash pin. Caveats kept for that future builder work:
+  MTools' manifest has no `ImageDBFile` parameter although the zip
+  ships, so its preview may not load until the builder adds that
+  config line (UNVERIFIED on car); MShift/RoadJet/HealthOwlFS have
+  no 59000 preview, so none was made.
 - `manifest.json` — sha256/bytes/route per file + accent prescription.
 - `descfile-audit.json` — every shipped app: connector, menu text,
   applicationWeight, DescFile geometry extent, ImageDB/TextDB presence.
@@ -64,8 +69,8 @@ upstream by design, so full MDeck theme does not follow.
   `fs_pack.py`/`make_screen_pack.py` exist) but any pak edit changes
   its sha256: accent-listed paks (MTools/MCodes/MHDLive/MStrobe/
   MLaunch) then need `accent-apps.map` regeneration, and component/
-  model IDs must match the `.so`. Not done in Phase 10 — preview +
-  picture + accent are the safe resource routes.
+  model IDs must match the `.so`. Not done in Phase 10 — any preview/picture refresh goes
+  through the bundle builder + hash pin, never a hand swap.
 - TextDB zips mostly contain only the language name; menu text lives
   in DescFile `text=`. MTools TextDB is the exception (real strings).
 - HealthOwlFS has no ImageDB/TextDB/preview; `screen.txt` (`1440 540`)

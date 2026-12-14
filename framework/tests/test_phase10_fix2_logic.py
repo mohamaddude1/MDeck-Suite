@@ -65,7 +65,9 @@ class TestAdapterParity(unittest.TestCase):
                 self.assertTrue(ok)
                 st, step = w.strobe_step(1 << bit, pwm, 50, 1, 0, 0,
                                          confirm=1,
-                                         session_mask=1 << bit)
+                                         session_mask=1 << bit,
+                                         now_ms=int(t * 1000),
+                                         pacer=w.FlmPacer())
                 self.assertEqual(pairs(acts), wpairs(step))
         # timed high == workers timed frame; end ticks=1 too
         ok, _, acts = s.timed_function(0x05, 50, GATE, NOW)
@@ -112,9 +114,11 @@ class TestAdapterParity(unittest.TestCase):
                              w.xdrive_write_action(target).data)
         # write path: adapter set_mode == workers start write
         xd.capability(b"\x62\xdb\xe1\x01")
+        xd.identity_from_f150(bytes.fromhex("62f1500f2850"))  # verified-write DSC (D17-02)
         ok, _, acts = xd.set_mode(0, GATE, NOW, confirm="xdrive:0")
         self.assertTrue(ok)
-        st, _, wacts, _ = w.XDrive().start(0, 1, 1, 0, 0, 1)
+        st, _, wacts, _ = w.XDrive().start(0, 1, 1, 0, 0, 1,
+                                           dsc_index=0x0F2850)
         self.assertEqual(pairs(acts), wpairs(wacts))
         # cached-target verify + restore == workers read/restore
         xd2 = writeops.XDrive()
@@ -122,8 +126,12 @@ class TestAdapterParity(unittest.TestCase):
         ok, _, acts = xd2.set_mode(0, GATE, NOW, confirm="xdrive:0")
         self.assertEqual(pairs(acts),
                          wpairs([w.xdrive_read_action()]))
+        # Pending restore supersedes (adapter); canonical
+        # restore with bound verified identity matches bytes.
+        wxd = w.XDrive()
+        wxd.start(0, 1, 1, 0, 0, 1, dsc_index=0x0F2850)
         self.assertEqual(pairs(xd.restore(NOW)),
-                         wpairs(w.XDrive().restore_plan()[1]))
+                         wpairs(wxd.restore_plan()[1]))
 
     def test_clear_adapter_bytes_parity(self):
         # f90 adapter drives workers.ClearFlow; every emitted byte
@@ -182,14 +190,17 @@ class TestClearRereadNrc(unittest.TestCase):
             st, state, _, _ = f.reply(1)             # NRC21 class
             self.assertEqual(state, 6)
         st, state, acts, _ = f.reply(2)              # 5th failure
-        self.assertEqual((st, state, acts), (w.UNRESOLVED, 8, []))
-        # session restore NOT emitted on unresolved re-read
+        self.assertEqual((st, state), (w.UNRESOLVED, 8))
+        # Phase 14 D-M6: exhaustion emits the 10 01 hand-back
+        # restore (extended session never stranded); recovery
+        # re-read runs in default session, no duplicate restore.
+        self.assertEqual([(a.data.hex(), a.handback) for a in acts],
+                         [("1001", True)])
         st, state, acts, _ = f.retry_reread()
         self.assertEqual([a.data.hex() for a in acts], ["19020c"])
         st, state, acts, _ = f.reply(0)
         self.assertEqual(state, 7)
-        self.assertEqual([a.data.hex() for a in acts],
-                         ["1001"])                   # restore on done
+        self.assertEqual(acts, [])
 
 
 class TestStrobeStepConfirmSession(unittest.TestCase):

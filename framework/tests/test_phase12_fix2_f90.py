@@ -203,6 +203,7 @@ class TestR2Tune(unittest.TestCase):
                     evidence=bm3_evidence(self.PROFILE))
         ts.set_slot(2, GATE, NOW, confirm="tune:2")
         ts.write_reply(0x12, b"\x6e\xf0\x01")
+        ts.write_reply(0x13, b"\x6e\xf0\x01")
         ts.readback({0x12: 2, 0x13: 2})
         self.assertEqual(ts._previous, 1)
         # Re-identify clears stale previous.
@@ -366,7 +367,10 @@ class TestR4R7R8Lows(unittest.TestCase):
         ecus[0x40].dtcs = [("804415", 0x2F), ("804415", 0x2F)]
         r = scan.ScanEngine(sim.SimTransport(ecus)).scan(
             mode="single", address=0x40).results[0]
-        self.assertEqual(r.dtcs, [("804415", 0x2F)])  # exact dedupe
+        # Exact duplicates refuse too (Phase 17 D17-07 alignment
+        # with parse_dtc_reply); differing status below as well.
+        self.assertEqual(r.status, "refused")
+        self.assertEqual(r.dtcs, [])
         ecus = sim.f90_fixture()
         ecus[0x40].dtcs = [("804415", 0x2F), ("804415", 0x28)]
         r = scan.ScanEngine(sim.SimTransport(ecus)).scan(

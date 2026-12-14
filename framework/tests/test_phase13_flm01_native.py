@@ -157,10 +157,10 @@ class TestNativeBlockers(unittest.TestCase):
         self.assertEqual(audit["checklist_counts"],
                          {"pass": 4, "gap": 0, "blocked": 5})
         # Phase 12/13 parity denominators, unblurred.
-        self.assertEqual(audit["workers"]["vector_total"], 1274)
-        self.assertEqual(audit["workers"]["vector_unique"], 980)
-        self.assertEqual(audit["logic"]["vector_total"], 2839)
-        self.assertEqual(audit["logic"]["vector_unique"], 2663)
+        self.assertEqual(audit["workers"]["vector_total"], 1385)  # P17 fix3
+        self.assertEqual(audit["workers"]["vector_unique"], 1048)
+        self.assertEqual(audit["logic"]["vector_total"], 2843)
+        self.assertEqual(audit["logic"]["vector_unique"], 2666)
 
 
 if __name__ == "__main__":

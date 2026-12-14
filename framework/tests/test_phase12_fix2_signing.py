@@ -18,8 +18,8 @@ sign_mod = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(sign_mod)
 TEST_SEED = bytes(range(32))  # test vector only, NOT a key
 SEED_B = bytes(range(32, 64))
-SLIM = ROUTES / "dist" / "mdeck-suite-9.3.10-rc1-slim.zip"
-FULL = ROUTES / "dist" / "mdeck-suite-9.3.10-rc1.zip"
+SLIM = ROUTES / "dist" / "mdeck-suite-9.3.13-rc1-slim.zip"
+FULL = ROUTES / "dist" / "mdeck-suite-9.3.13-rc1.zip"
 
 
 def make_zip(path, bundle="synthetic-sign"):
@@ -33,7 +33,7 @@ def make_zip(path, bundle="synthetic-sign"):
 def crafted_real(path):
     """R-A2 probe: real name, two-field manifest, traversal +
     symlink + FIFO entries."""
-    manifest = {"bundle": "mdeck-suite-9.3.10-rc1-slim",
+    manifest = {"bundle": "mdeck-suite-9.3.13-rc1-slim",
                 "format": 2}
     with zipfile.ZipFile(path, "w") as z:
         z.writestr("bundle-manifest.json", json.dumps(manifest))
@@ -74,7 +74,7 @@ class Fix2SigningTest(unittest.TestCase):
     # R-A2: crafted real-named non-bundle refuses everywhere
     def test_crafted_real_bundle_refused(self):
         evil = crafted_real(
-            self.root / "mdeck-suite-9.3.10-rc1-slim.zip")
+            self.root / "mdeck-suite-9.3.13-rc1-slim.zip")
         with self.assertRaises(ValueError):
             sign_mod.bundle_identity(evil)
         with self.assertRaises(ValueError):

@@ -79,10 +79,19 @@ RESERVED_NAMES = {MANIFEST_NAME, NOTICE_NAME,
 # 13.0.0-rc1 Phase 13 INTEGRATION: audit-D tier wording
 # (17-entry writeops manifest, placeholder tiers) changed
 # writeops-manifest bytes, so 12.0.1-rc1 is never reused.
+# 14.0.0-rc1 Phase 14 INTEGRATION: Fix1 logic (manifest
+# phase 14) changed writeops-manifest bytes, so 13.0.0-rc1
+# is never reused (Fix1 hash cd4c02ba... was the unbumped
+# 13.0.0-rc1 name; the bumped bundle is repinned in tests).
+# 15.0.0-rc1 Phase 15 INTEGRATION: Team 1 logic (manifest
+# phase 15) changed writeops-manifest bytes, so 14.0.0-rc1
+# is never reused (unbumped hash 04f37f3b... under the
+# 14.0.0-rc1 name at integration; bumped bundle repinned
+# in tests).
 # -rc1 load-bearing: no QNX binary exists (A=0), bundle
 # UNSIGNED, nothing installs on a car, never present as
-# final 13.0.0.
-RC_VERSION = "13.0.0-rc1"
+# final 15.0.0.
+RC_VERSION = "15.0.0-rc1"
 
 # Licence bundle (phase 7): full MIT texts for the three cores at
 # their pinned copyright lines, the Barlow OFL 1.1 text (font itself

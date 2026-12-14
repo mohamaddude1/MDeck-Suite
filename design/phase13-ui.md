@@ -2,9 +2,9 @@
 
 PC only. Scope held: `design/` only. Nothing on the car, no push,
 no framework/installer-exe/bundle edits (bundles were only read by
-the checker, as before). Canonical bundles unchanged: **9.3.10-rc1**
-slim 8,862,743 B (120 entries), full 18,638,237 B (215 entries),
-default 260-270 = 66.9 MB / 106 files. Before copies:
+the checker, as before). Canonical bundles unchanged: **9.3.13-rc1**
+slim 8,904,574 B (120 entries), full 18,680,503 B (215 entries),
+default 260-270 = 67.0 MB / 106 files. Before copies:
 `rounds/p13-before/`. Car-proven 0/11, MDeck-native QNX 0/15 —
 unchanged; nothing here raises either count.
 
@@ -186,7 +186,7 @@ procedure-only: `bundle_truth` censuses entry names in both dist
 zips and `hero_bundle_issues()` fails the checker if any entry
 matches hero-src / hero-art / pngwing / lineart /
 mtools-picture-hero / MStrobe-59000-hero (negative self-test
-included). Current 9.3.10-rc1 slim (120 entries) and full
+included). Current 9.3.13-rc1 slim (120 entries) and full
 (215 entries): zero such entries. Existing guards kept:
 derivative renders gitignored (`design/.gitignore`,
 checker-required patterns, no negation un-ignores), LCI captions
@@ -234,8 +234,8 @@ controller is the fallback and the design says so on screen.
 
 ## Phase 13 fix addendum (audit C, supersedes footer/Restore wording)
 
-Bundle truth 9.3.10-rc1: slim 8,862,743 B (120 entries), full
-18,638,237 B (215 entries), default 66.9 MB / 106 files.
+Bundle truth 9.3.13-rc1: slim 8,904,574 B (120 entries), full
+18,680,503 B (215 entries), default 67.0 MB / 106 files.
 Stale installer state renders re-rendered; generic superseded-
 version ban + OCR-free bundle-rail pixel check added. Restore
 backup never blue-filled on any screen/state; primary-fill

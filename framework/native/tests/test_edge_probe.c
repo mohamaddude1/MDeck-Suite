@@ -44,6 +44,29 @@ int main(void) {
         wait != 300) return 14;
     if (mw_flm_pace_check(&p, 0x43, 1300, 0, &wait) != 1)
         return 15;
+    /* Phase 14: abandon NULLs + idle abandon invalid. */
+    if (mw_clear_abandon(NULL, &plan, &delay) != MW_INVALID)
+        return 16;
+    if (mw_clear_abandon(&clear, NULL, &delay) != MW_INVALID)
+        return 17;
+    if (mw_clear_abandon(&clear, &plan, NULL) != MW_INVALID)
+        return 18;
+    if (mw_clear_abandon(&clear, &plan, &delay) != MW_INVALID)
+        return 19;
+    /* Phase 14: pacer config clamp + timeout saturation. */
+    mw_flm_pacer_init(&p, 999999999, -5);
+    if (p.min_toggle_ms != 250 || p.cooldown_ms != 1000)
+        return 20;
+    mw_flm_pacer_init(&p, 250, 1000);
+    { int i; for (i = 0; i < 1005; i++)
+        mw_flm_pace_timeout(&p, 0x44, i * 10000, &plan); }
+    if (p.timeouts[1] != 1000) return 21;
+    /* Phase 14: implausible twin bank is silent, named. */
+    { int64_t out[5];
+      mw_twin_boost(-500000, 100000, 0, 0, 0, 0, 3000, out);
+      if (out[0] != 1 || out[3] != 0x12) return 22;
+      mw_twin_boost(100000, 100000, 0, 0, 0, 0, 60001, out);
+      if (out[0] != 2) return 23; }
     printf("native edge probe OK\n");
     return 0;
 }

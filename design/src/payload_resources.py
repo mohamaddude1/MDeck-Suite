@@ -1,18 +1,21 @@
 #!/usr/bin/env python3
 """Phase 10: MDeck UI resources that upstream payloads can accept WITHOUT
-a QNX compile, generated into design/payload-resources/ for the bundle
-builder. Nothing here is in bundle 9.2.1-rc1 yet; integrating any file
-changes bundle hashes (builder must rebuild + re-verify, Team 2 does not).
+a QNX compile, generated into design/payload-resources/ as design
+inputs. Phase 16 truth: bundle 9.3.13-rc1 ships a motif-free
+derivative picture/previews (builder hash-pinned, generated in
+framework/installable-routes/assets/); the files generated here are
+the motif-free design inputs, not the shipped files. Regenerating here
+does not refresh shipped bundle art (coordinator/builder does).
 
-Routes proven from the shipped bundle + upstream source:
-- mtools-picture.png: MTools (266) Car picture > Install from USB reads
-  mtools-picture.png from USB root; png_check.h requires exactly
-  378x243 8-bit RGBA non-interlaced. Validated below by reimplementing
-  valid_picture() (chunk CRCs, IDAT inflate size, row filters).
-- previews/<App>-59000.png: menu preview image (DescFile imageIdModel
-  951 -> imageId 59000, entryButton previewModel 950) inside
-  <App>_ALL_Images.zip, 549x484 RGB in every CalgonDD app that has one.
-  SportDeck's 59000 is 1260x461 RGBA (iDriveDeck) - generated at that size.
+Design-input truth (C14-01 FIX3): these files are NOT a live install
+route. Do not install the design picture/previews directly, do not
+copy them to USB, and do not swap them into shipped image zips: the
+bundle ships its own motif-free picture/previews (builder
+hash-pinned) and any refresh must go through that builder route,
+never this folder. Sizes/formats below only record what the design
+inputs were drawn to (378x243 RGBA picture validated against the
+upstream png_check rules; 549x484 RGB previews, SportDeck
+1260x461 RGBA), so a future builder refresh starts from true inputs.
 - accent: MTools accent UI offers Factory orange + 22 named + Custom
   36 hues x 5 strengths; exact MDeck accent #3FA9F5 is NOT on that grid.
   Closest custom is #3399FF (hue step 21, Strong). Exact hex is accepted
@@ -27,10 +30,10 @@ from hero import render_car
 OUT = os.path.join(os.path.dirname(__file__), '..', 'payload-resources')
 os.makedirs(os.path.join(OUT, 'previews'), exist_ok=True)
 BG, PANEL, TXT, MUT, ACC = R.BG, R.PANEL, R.TXT, R.MUT, R.ACC
-# MDeck monochrome-blue signature (Phase 10 FIX2, audit B-1: the
-# former light-blue/dark-blue/red parallelograms were BMW M
-# tricolour stripes; replaced in previews + car picture).
-TRI = [(63, 169, 245), (38, 110, 180), (18, 58, 105)]
+# C14-01 FIX3: single accent bar only. The former three-bar mark
+# (even in monochrome blues) recreated the motif the shipped art
+# removed, so the generator must not draw it again -- checker bans
+# the mark-drawing code in this file. Shipped art is motif-free.
 
 def sha(b): return hashlib.sha256(b).hexdigest()
 
@@ -63,7 +66,7 @@ def car_picture():
     S = 3
     im = Image.new('RGBA', (378 * S, 243 * S), BG + (255,))
     d = ImageDraw.Draw(im)
-    # soft panel band + monochrome-blue signature, car is subject
+    # soft panel band + single accent bar, car is subject
     d.rounded_rectangle([10*S, 18*S, 368*S, 212*S], radius=18*S, fill=PANEL + (255,))
     # Phase 12 integration: payload-resources/ is bundle-ingested
     # (build_bundle.py extras-usb/mtools-picture.png), so it must
@@ -73,10 +76,8 @@ def car_picture():
     # pending; HERO-LICENCE.md) and must never be written here.
     car = render_car(348 * S)
     im.paste(car, (15 * S, 52 * S), car)
-    x = 24
-    for c in TRI:
-        d.polygon([(x*S, 216*S), ((x+26)*S, 216*S), ((x+18)*S, 228*S), ((x-8)*S, 228*S)], fill=c + (255,))
-        x += 30
+    d.rounded_rectangle([24*S, 220*S, 96*S, 226*S], radius=3*S,
+                        fill=ACC + (255,))
     im = im.resize((378, 243), Image.LANCZOS).convert('RGBA')
     buf = io.BytesIO(); im.save(buf, 'PNG')
     data = buf.getvalue()
@@ -108,12 +109,11 @@ def preview(folder, name, conn, size, mode):
     for i in range(-h, w, 46):
         d.line([(i*S, h*S), ((i+h)*S, 0)], fill=(13, 19, 29, 255), width=10*S)
     cx = w // 2
-    # monochrome-blue mark centred above the name (no M stripes)
-    x = cx - 66
-    for c in TRI:
-        d.polygon([(x*S, (h//2-118)*S), ((x+52)*S, (h//2-118)*S),
-                   ((x+34)*S, (h//2-72)*S), ((x-18)*S, (h//2-72)*S)], fill=c + (255,))
-        x += 58
+    # single accent bar centred above the name (motif-free)
+    bw = 120 if w < 1000 else 220
+    d.rounded_rectangle([(cx-bw//2)*S, (h//2-104)*S,
+                         (cx+bw//2)*S, (h//2-94)*S],
+                        radius=5*S, fill=ACC + (255,))
     R.S = S
     R.txt(d, cx, h//2 - 52, 'MDECK', R.XB(30 if w < 1000 else 52), ACC, anchor='ma', spacing=6)
     fs = 64 if w < 1000 else 118
@@ -131,10 +131,15 @@ def preview(folder, name, conn, size, mode):
     return data
 
 if __name__ == '__main__':
-    manifest = {'bundle_target': '9.3.9-rc1 slim/full: mtools-picture '
-                                  'integrated as extras-usb/mtools-picture.png '
-                                  '(original programmatic art); previews NOT '
-                                  'in bundle',
+    manifest = {'bundle_target': '9.3.13-rc1 slim/full: shipped '
+                                  'extras-usb/mtools-picture.png is the '
+                                  'motif-free derivative sha256 '
+                                  'f12c3ff2851e4d8b77c39f1e0f1c87326c637f430de4a966c38b8225d9bd5530 '
+                                  '(41026 B, builder hash-pinned); '
+                                  'design/payload-resources/mtools-picture.png '
+                                  'is the motif-free design input, not the shipped '
+                                  'file; design previews NOT in bundle as-is '
+                                  '(shipped previews are motif-free text art)',
                 'hero_artwork': 'PNGWing F90 lineart variants are NOT in '
                                 'payload-resources/: gitignored '
                                 'design/hero-art/mtools-picture-hero.png + '
@@ -151,17 +156,23 @@ if __name__ == '__main__':
     data = car_picture()
     manifest['files'].append({
         'path': 'mtools-picture.png', 'sha256': sha(data), 'bytes': len(data),
-        'size': [378, 243], 'route': 'USB root -> Tools (266) Car picture > Install from USB',
+        'size': [378, 243],
+        'route': 'design input only -- do not install directly; '
+                 'shipped motif-free derivative is in the bundle '
+                 'extras-usb/ (builder hash-pinned)',
         'validated': 'upstream png_check.h valid_picture() rules reimplemented: PASS'})
     for folder, name, conn, size, mode, in_map in PREVIEWS:
         data = preview(folder, name, conn, size, mode)
         manifest['files'].append({
             'path': f'previews/{folder}-59000.png', 'sha256': sha(data),
             'bytes': len(data), 'size': list(size), 'mode': mode,
-            'route': f'replace 59000.png in {folder}_ALL_Images.zip (menu preview, imageIdModel 951)',
+            'route': 'design input only -- do not install directly; '
+                     'shipped preview is motif-free text art in the '
+                     f'bundle {folder}_ALL_Images.zip',
             'accent_apps_map_listed_zip': in_map,
-            'builder_note': 'zip hash changes: bundle-manifest must be regenerated; '
-                            'accent-apps.map unaffected (this zip is not listed)'})
+            'builder_note': 'any refresh goes through the bundle '
+                            'builder + hash pin, never a hand swap '
+                            'of this design file'})
     # contact sheet for screenshot review (not a payload file)
     thumbs = []
     for folder, *_ in PREVIEWS:

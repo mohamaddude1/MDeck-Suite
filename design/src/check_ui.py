@@ -19,7 +19,7 @@ stacked rows with a <10px vertical gap were skipped too. pair_issues()
 below tests overlap first (positive-area intersection, containment
 included), then tight gaps for every non-overlapping pair.
 --self-test runs only the negative self-test; a normal run includes it."""
-import itertools, json, re, sys
+import ast, itertools, json, re, sys
 sys.path.insert(0, __file__.rsplit('/', 1)[0])
 from layout import (TARGETS, TEXT_PAIRS, WORDS, DESIGN_X0, DESIGN_X1,
                     KEYROW_X0, KEYROW_X1, MIN_T, HIT_SLOP, HIT_Y0,
@@ -329,7 +329,8 @@ REQUIRED_WORDS = {
     '05-settings': ('271 personal-only GPL',
                     'status only not tappable',
                     'NBT-AAD foreign via NBTApps detection',
-                    'not AA sender', 'Tools 266',
+                    'not AA sender', 'Cluster map concept only',
+                    'Motif concept only', 'Tools 266',
                     'Tools-owned apps', 'Day night switch concept'),
     '07-fault-detail': ('Save snapshot', 'extra 105', 'Example codes'),
     '08-boost-warning': ('Example', 'UNVERIFIED', 'single-bank'),
@@ -358,13 +359,34 @@ REQUIRED_WORDS = {
     '25-onboard-done': ('gates OFF', 'manual SSH',
                         '2021 LCI lineart your car pre-LCI'),
 }
+# C15-01/CD14-01: SSH-already-unlocked precondition (constraints.md:
+# no Enavevo shortcut; MDeck never opens SSH). One canonical line,
+# drawn SB(16) on 14/16/nocar (+14/16 day palette swaps), declared
+# punctuation-free in layout words. Guard is four-legged in
+# ssh_unlock_issues(): declared, day declared, source literal x3
+# (one copy per screen, so declared-only drift cannot fake it),
+# banned implication. C15-02: 'Bavarian' declared drift is banned
+# from declared words + sources until/unless actually drawn.
+SSH_LINE = ('SSH must already be unlocked by your tooling '
+            '\u2014 MDeck does not open SSH; no Enavevo route. '
+            'Stop if not.')
+SSH_DECLARED = ('SSH must already be unlocked by your tooling '
+                'MDeck does not open SSH no Enavevo route Stop if not')
+SSH_BANNED = ('mdeck opens ssh', 'mdeck will open ssh',
+              'mdeck unlocks ssh', 'unlock ssh for you',
+              'enavevo unlock', 'enavevo exploit',
+              'via enavevo', 'using enavevo', 'enavevo shortcut',
+              'bavarian')
 REQUIRED_STATE_WORDS = {
     'states/01-launcher-day': ('10:43', 'switch trigger TBD', 'example'),
     'states/02-boost-day': ('10:43', 'switch trigger TBD', 'example'),
     'states/03-fullscan-partial': ('20 clear', '13 not asked'),
     'states/10-launch-gate-moving': ('locked while moving', 'Back'),
     'states/12-service-busy': ('extra 105', 'wait'),
-    'states/14-installer-nocar': ('No SSH answer on ENET', 'Never guess'),
+    'states/14-installer-nocar': ('No SSH answer on ENET', 'Never guess',
+                                  SSH_DECLARED),
+    'states/14-installer-inventory-day': (SSH_DECLARED,),
+    'states/16-installer-backup-day': (SSH_DECLARED,),
     'states/17-installer-error': ('Restore backup', 'byte-for-byte'),
     # Phase 11 state-coverage additions
     'states/11-strobe-ready': ('Parked', 'Start enabled', 'Back default',
@@ -398,7 +420,7 @@ REQUIRED_SOURCE = ('concept wizard', 'installer.py --dry-run',
                    'locked · manual SSH, no start button',
                    'SEPARATE RISK', 'NBTApps', 'Detection only',
                    'design zone x180', 'proven key row x316',
-                   'CLI prints diff', 'no GUI')
+                   'CLI prints diff', 'no GUI', SSH_LINE)
 # Semantic requirements only: version/sizes/menu/personal/gateway/seed
 # values are derived from bundle-manifest.json at runtime (bundle_issues),
 # never hard-coded here, so a bundle bump cannot pass stale (C-16).
@@ -407,7 +429,7 @@ REQUIRED_INSTALLER = {
                                'framework hashes', 'diagbridge',
                                '.zip.sha256 sidecar', 'before extracting',
                                'Slim', 'Full', 'personal-only',
-                               'No GUI USB installer'),
+                               'No GUI USB installer', SSH_DECLARED),
     '15-installer-dryrun': ('270 RoadJet', '264 Fault codes HealthOwlFS',
                             'exact-36 seed shipped', 'gateway auto',
                             'Strobe (parked only)',
@@ -423,7 +445,8 @@ REQUIRED_INSTALLER = {
                             'HealthOwlFS', 'ExhaustOwl', 'keep auto',
                             'Sidecar verified', 'mileages',
                             'PC folder you pick manually',
-                            'no start button', 'CLI has no backup check'),
+                            'no start button', 'CLI has no backup check',
+                            SSH_DECLARED),
     '17-installer-progress': ('Step 4 of 5', 'Example progress',
                               'chmod 755', 'hold volume knob',
                               'manual SSH stop copy yourself',
@@ -489,12 +512,25 @@ FORBIDDEN_DOC_TERMS = ('0.5.0-phase5', '271 AirPlay notice-only',
 # legitimately lists superseded versions as refused/superseded.
 _VERSION_TOKEN = re.compile(r'\b(?:\d+\.\d+\.\d+-rc\d+|9\.\d+\.\d+)\b')
 
+_PHASE_HISTORY_LINE = re.compile(
+    r'Phase 1[0-9]+ (?:INTEGRATION|note|fix|FIX)[^\n]*'
+    r'(?:relabel|historical|at the time|then-current)',
+    re.I)
+
 def superseded_version_issues(truth, texts):
+    """C13-01 ban, with RC16-01 exemption: a dated phase-
+    history line that says so (relabel/historical/at the
+    time) may name the bundle that phase actually shipped;
+    rewriting history to current truth misleads.  Current-
+    truth lines and screens still ban every other token."""
     if truth is None:
         return ['bundle version guard: no bundle truth']
     issues = []
     for where, text in texts.items():
-        for tok in sorted(set(_VERSION_TOKEN.findall(text or ''))):
+        kept = '\n'.join(
+            ln for ln in (text or '').splitlines()
+            if not _PHASE_HISTORY_LINE.search(ln))
+        for tok in sorted(set(_VERSION_TOKEN.findall(kept))):
             if tok != truth['version']:
                 issues.append(
                     f'{where}: superseded bundle version {tok!r} '
@@ -592,6 +628,13 @@ def bundle_issues(truth, words=None, installer_words=None,
                             f"slim {truth['slim_mb'].split()[0]}",
                             f"full {truth['full_mb']}"))
     need('13-updates', words.get('13-updates', ''), (truth['version'],))
+    # Phase 14: onboarding bookends state the bundle they follow
+    # (guide itself is concept/not in bundle); day variants too.
+    for _ob in ('21-onboard-welcome', '25-onboard-done'):
+        need(_ob, words.get(_ob, ''), (f"bundle {truth['version']}",))
+        need(f'states/{_ob}-day',
+             state_words.get(f'states/{_ob}-day', ''),
+             (f"bundle {truth['version']}",))
     need('14-installer-inventory',
          installer_words.get('14-installer-inventory', ''),
          (truth['slim_mb'], truth['full_mb'], truth['default_mb']))
@@ -789,17 +832,40 @@ def concept_button_issues(source_text):
 def decision_font_issues(source_text):
     """Decision-point text >=15px (C12-05): footers, rails, button
     subs, status-only lines, cell sublabels, installer optional/
-    risk + bundle rail. Global floor is 14 (font_floor_issues)."""
+    risk + bundle rail. Global floor is 14 (font_floor_issues).
+    RC15-01: every font helper (XB/B/SB/MD/MO) at 10-14px flags,
+    not SB only -- a helper swap must not drop decision text
+    below 15px silently."""
+    # RC16-02: whitespace/newline between the string, comma
+    # and helper must not bypass; a bare variable font after
+    # a decision string is unverifiable and flags too.
+    _f = r"(?:XB|B|SB|MD|MO)\s*\(\s*1[0-4]\s*\)"
+    _s = r"['\"]\s*,\s*"
     issues = []
     for pat, what in (
-            (r"DISPLAY ONLY', ?X?B\(1[34]\)", 'DISPLAY ONLY rail'),
-            (r"not tappable', ?SB\(1[34]\)", 'not-tappable rail'),
-            (r"STATUS ONLY[^']*', ?SB\(1[34]\)", 'status-only line'),
-            (r"sub, ?SB\(1[34]\), ?(MUT|WARN)", 'button sublabel'),
-            (r"right, ?SB\(1[34]\)", 'footer truth line'),
-            (r"Bundle 9\.[^']*', ?B\(1[34]\)", 'installer bundle rail')):
+            (r"DISPLAY ONLY" + _s + _f, 'DISPLAY ONLY rail'),
+            (r"not tappable" + _s + _f, 'not-tappable rail'),
+            (r"STATUS ONLY[^'\"]*" + _s + _f, 'status-only line'),
+            (r"sub\s*,\s*" + _f + r"\s*,\s*(MUT|WARN)",
+             'button sublabel'),
+            (r"right\s*,\s*" + _f, 'footer truth line'),
+            (r"Bundle 9\.[^'\"]*" + _s + _f,
+             'installer bundle rail'),
+            (r"no Enavevo route\. Stop if not\." + _s + _f,
+             'SSH precondition line')):
         if re.search(pat, source_text):
             issues.append(f'decision-point font <15px: {what} (C12-05)')
+    for pat, what in (
+            (r"no Enavevo route\. Stop if not\." + _s +
+             r"(?!(?:XB|B|SB|MD|MO)\s*\()[A-Za-z_]\w*\s*[,)]",
+             'SSH precondition line'),
+            (r"DISPLAY ONLY" + _s +
+             r"(?!(?:XB|B|SB|MD|MO)\s*\()[A-Za-z_]\w*\s*[,)]",
+             'DISPLAY ONLY rail')):
+        if re.search(pat, source_text):
+            issues.append(
+                f'decision-point font unverifiable (variable): '
+                f'{what} (C12-05/RC16-02)')
     return issues
 
 
@@ -809,12 +875,79 @@ def decision_font_issues(source_text):
 # screen, adjacent to the art -- docs-only honesty is the defect.
 HERO_LCI_SCREENS = ('01-launcher', '11-strobe',
                     '21-onboard-welcome', '25-onboard-done')
-HERO_LCI_STATES = ('states/01-launcher-day', 'states/11-strobe-ready')
+HERO_LCI_STATES = ('states/01-launcher-day', 'states/11-strobe-ready',
+                   # C15-03: day palette swaps draw the caption too
+                   'states/11-strobe-day',
+                   'states/21-onboard-welcome-day',
+                   'states/25-onboard-done-day')
 HERO_LCI_BANNED = ('YOUR CAR \u00b7 ILLUSTRATION',
                    'Your car pre-LCI \u00b7 lineart',
                    'Your car illustration')
 
-def hero_lci_issues(words=None, state_words=None, source_text=None):
+def _func_node(source_text, name):
+    """AST node of a top-level def (RC15-02 location pins: a
+    needle counts only as a real call inside the function that
+    draws the screen -- a comment or unused string assignment
+    anywhere, including inside that function, does not)."""
+    try:
+        tree = ast.parse(source_text or '')
+    except SyntaxError:
+        return None
+    for node in tree.body:
+        if isinstance(node, ast.FunctionDef) and node.name == name:
+            return node
+    return None
+
+def _live_nodes(node):
+    """AST walk skipping constant-false branches (RC16-02:
+    `if False: txt(SSH_LINE)` draws nothing and must not
+    satisfy a location pin).  Constant-true keeps body,
+    drops else."""
+    stack = [node]
+    while stack:
+        n = stack.pop()
+        yield n
+        if isinstance(n, (ast.If, ast.While)) and \
+                isinstance(n.test, ast.Constant):
+            stack.extend(n.body if n.test.value else n.orelse)
+            continue
+        stack.extend(ast.iter_child_nodes(n))
+
+def _call_drawn(source_text, func, needle):
+    """needle 'hero_art.caption' = that attribute called inside
+    func(); 'strobe_art(' = that plain name called inside func()."""
+    node = _func_node(source_text, func)
+    if node is None:
+        return False
+    for sub in _live_nodes(node):
+        if not isinstance(sub, ast.Call):
+            continue
+        f = sub.func
+        if needle.endswith('('):
+            if isinstance(f, ast.Name) and f.id == needle[:-1]:
+                return True
+        elif isinstance(f, ast.Attribute) \
+                and isinstance(f.value, ast.Name) \
+                and f'{f.value.id}.{f.attr}' == needle:
+            return True
+    return False
+
+def _ssh_line_drawn(source_text, func):
+    """SSH_LINE as a string argument of a call inside func()
+    (the txt(...) draw), not a comment/assignment copy."""
+    node = _func_node(source_text, func)
+    if node is None:
+        return False
+    for sub in _live_nodes(node):
+        if isinstance(sub, ast.Call):
+            for arg in list(sub.args) + [k.value for k in sub.keywords]:
+                if isinstance(arg, ast.Constant) \
+                        and arg.value == SSH_LINE:
+                    return True
+    return False
+
+def hero_lci_issues(words=None, state_words=None, source_text=None,
+                    source_texts=None):
     words = WORDS if words is None else words
     state_words = STATE_WORDS if state_words is None else state_words
     issues = []
@@ -827,9 +960,10 @@ def hero_lci_issues(words=None, state_words=None, source_text=None):
                               'R-C12-1)')
     for screen in HERO_LCI_STATES:
         text = state_words.get(screen, '')
-        if '2021 LCI lineart' not in text:
-            issues.append(f'{screen}: hero caption missing '
-                          "'2021 LCI lineart' (R-C12-1)")
+        for req in ('2021 LCI lineart', 'pre-LCI'):
+            if req not in text:
+                issues.append(f'{screen}: hero caption missing '
+                              f'{req!r} (R-C12-1/C15-03)')
     for where, text in (('words', ' '.join(words.values())),
                         ('state words', ' '.join(state_words.values())),
                         ('render sources', source_text or '')):
@@ -852,6 +986,45 @@ def hero_lci_issues(words=None, state_words=None, source_text=None):
             issues.append(f'render sources: only {uses} hero caption '
                           'uses, want >=8 (01 night+day/11/21/25 caption '
                           'helpers; hero-car literal, R-C12-1)')
+    if source_texts is not None:
+        # RC15-02: pin the day/ready captions to the functions
+        # that draw them + the render_day inheritance mapping,
+        # so dropping a caption while declared words remain (or
+        # duplicating a helper elsewhere) flags.
+        pins = (
+            ('render7.py', 'launcher_day',
+             ('hero_art.eyebrow', 'hero_art.caption'),
+             'states/01-launcher-day'),
+            ('render_states11.py', 'strobe_ready',
+             ('strobe_art(',), 'states/11-strobe-ready'),
+            ('render3.py', 'strobe_art',
+             ('hero_art.caption',), 'states/11-strobe-day'),
+            ('render3.py', 'strobe',
+             ('strobe_art(',), 'states/11-strobe-day'),
+            ('render6.py', 'ob_welcome',
+             ('hero_art.art_short', 'hero_art.footer_caption'),
+             'states/21-onboard-welcome-day'),
+            ('render6.py', 'ob_done',
+             ('hero_art.art_short', 'hero_art.footer_caption'),
+             'states/25-onboard-done-day'),
+        )
+        for fname, func, needles, screen in pins:
+            for needle in needles:
+                if not _call_drawn(source_texts.get(fname, ''),
+                                   func, needle):
+                    issues.append(
+                        f'{screen}: {fname} {func}() missing '
+                        f'{needle!r} (hero day caption location '
+                        'pin, RC15-02)')
+        day = source_texts.get('render_day.py', '')
+        for stem, fn in (('11-strobe', 'render3.strobe'),
+                         ('21-onboard-welcome', 'render6.ob_welcome'),
+                         ('25-onboard-done', 'render6.ob_done')):
+            if f"('{stem}', {fn}" not in day:
+                issues.append(
+                    f'render_day.py: {stem}-day no longer '
+                    f'inherits {fn} (hero day caption location '
+                    'pin, RC15-02)')
     return issues
 
 
@@ -992,11 +1165,212 @@ def phase13_doc_issues(doc_texts):
             'capture/hero contract)'
             for req in PHASE13_REQUIRED if req not in text]
 
+# Phase 14: current-truth docs outside the Phase 13 scanned set
+# (payload-resources README/manifest/generator, HERO-LICENCE,
+# NOTICES) stated a superseded bundle + the pre-motif-free picture
+# as shipped. They are now scanned: superseded-version ban plus
+# required current phrases. Shipped picture is the motif-free
+# derivative (hash-pinned in the builder); the design original is
+# its input, not the shipped file. Hero stays personal-use only.
+PHASE14_REQUIRED = {
+    'payload-resources/README.md': ('motif-free', 'f12c3ff2',
+        'not the shipped', 'PNGWing', 'personal', 'do not install'),
+    'payload-resources/manifest.json': ('motif-free', 'f12c3ff2',
+        'not the shipped', 'do not install'),
+    'HERO-LICENCE.md': ('2021 LCI', 'pre-LCI', 'personal',
+        'public GitHub export', 'slim/full'),
+    'NOTICES.md': ('slim/full', 'personal', '2021 LCI'),
+    'src/payload_resources.py': ('motif-free', 'not the shipped',
+        'do not install'),
+}
+# C14-01 FIX3: payload-resources must not recreate motif art or
+# offer a live route reintroducing it. The generator drawing the
+# three-bar mark, or any payload doc/manifest giving a direct
+# install route for the design files, fails -- shipped art is
+# motif-free and refreshes go through the bundle builder.
+PHASE14_PAYLOAD_BANNED = ('Install from USB', 'USB root',
+    'replace 59000.png', 'TRI =', 'for c in TRI', 'parallelogram')
+def payload_manifest_issues(manifest, blobs):
+    issues = []
+    for f in (manifest or {}).get('files', []):
+        path = f.get('path', '')
+        data = (blobs or {}).get(path)
+        if data is None:
+            issues.append(f'payload-resources/{path}: missing file '
+                          '(manifest truth, C14-01)')
+            continue
+        if len(data) != f.get('bytes'):
+            issues.append(f'payload-resources/{path}: {len(data)} B '
+                          f"!= manifest {f.get('bytes')} B (C14-01)")
+        import hashlib as _hl
+        if _hl.sha256(data).hexdigest() != f.get('sha256'):
+            issues.append(f'payload-resources/{path}: sha256 != '
+                          'manifest (C14-01)')
+        if 'do not install' not in f.get('route', ''):
+            issues.append(f'payload-resources/{path}: route lacks '
+                          'do-not-install design-input truth (C14-01)')
+    if not (manifest or {}).get('files'):
+        issues.append('payload-resources/manifest.json: no files')
+    return issues
+
+def phase14_issues(extra_texts, truth):
+    if truth is None:
+        return ['phase14 doc check: no bundle truth']
+    issues = superseded_version_issues(truth, extra_texts or {})
+    for where in ('payload-resources/README.md',
+                  'payload-resources/manifest.json',
+                  'src/payload_resources.py'):
+        text = (extra_texts or {}).get(where, '')
+        for bad in PHASE14_PAYLOAD_BANNED:
+            if bad in text:
+                issues.append(f'{where}: banned motif/live-route '
+                              f'{bad!r} (C14-01 FIX3)')
+    for where, reqs in PHASE14_REQUIRED.items():
+        text = (extra_texts or {}).get(where, '')
+        if not text:
+            issues.append(f'{where}: missing (Phase 14 scanned doc)')
+            continue
+        for req in (truth['version'],) + reqs:
+            if req not in text:
+                issues.append(f'{where}: missing {req!r} '
+                              '(Phase 14 bundle/art truth)')
+    return issues
+
+# C14-03/04 FIX3: installer rows/rail not-clickable label, Cluster
+# map concept-only (no chevron into an unsourced setting), and the
+# concept motif (/// header/spine, M Dark split) labelled concept
+# only -- shipped art is motif-free. Design itself unchanged.
+FIX3_SOURCE = ('Rows + steps: status only — not clickable',
+    'STEPS · DISPLAY ONLY',
+    'Concept only · source unproven · not AA sender',
+    'Motif: concept only · shipped art motif-free',
+    'Motif split: concept only')
+def fix3_issues(source_text=None, words=None, installer_words=None,
+                state_words=None, gallery_text=None, doc_texts=None):
+    issues = []
+    if source_text is not None:
+        for req in FIX3_SOURCE:
+            if req not in source_text:
+                issues.append(f'render sources: missing {req!r} '
+                              '(C14-03/04 FIX3 label)')
+    for screen, text in (installer_words or {}).items():
+        if 'status only not clickable' not in text:
+            issues.append(f'{screen}: installer rows/rail not '
+                          'declared status only (C14-03)')
+    for screen, text in (state_words or {}).items():
+        if screen[7:9] in ('14','15','16','17','18','19','20') and \
+                'status only not clickable' not in text:
+            issues.append(f'{screen}: installer rows/rail not '
+                          'declared status only (C14-03)')
+    w05 = (words or {}).get('05-settings', '')
+    if w05 and ('Cluster map concept only' not in w05 or
+                'Motif concept only shipped art motif-free' not in w05):
+        issues.append('05-settings: cluster/motif concept truth '
+                      'not declared (C14-04)')
+    if gallery_text is not None and \
+            'concept motif only' not in gallery_text:
+        issues.append('GALLERY.md: concept motif only truth '
+                      'missing (C14-04)')
+    for dn in ('DESIGN.md', 'BINDING-CONTRACTS.md'):
+        if doc_texts and dn in doc_texts and \
+                'concept motif only' not in doc_texts[dn]:
+            issues.append(f'{dn}: concept motif only truth '
+                          'missing (C14-04)')
+    return issues
+
+def ssh_unlock_issues(installer_words=None, state_words=None,
+                      source_text=None, source_texts=None):
+    """C15-01/CD14-01 four-leg guard + C15-02 drift pin.
+    (1) declared phrase on 14/16, (2) declared on nocar + 14/16
+    day, (3) source literal once per drawn screen (14/16 in
+    render6, nocar in render7: >=3 copies, so deleting any one
+    screen's line or faking it in declared words flags),
+    (4) no banned implication MDeck opens SSH / Enavevo route,
+    and no 'Bavarian' declared/source drift (C15-02).
+    RC15-02: with per-file source_texts, leg (3) is location-
+    pinned to inst_inventory/inst_backup/installer_states
+    bodies + the render_day 14/16 inheritance mapping, so
+    deleting the nocar copy and duplicating the line elsewhere
+    (even a comment) still flags."""
+    installer_words = (INSTALLER_WORDS if installer_words is None
+                       else installer_words)
+    state_words = STATE_WORDS if state_words is None else state_words
+    issues = []
+    for screen in ('14-installer-inventory', '16-installer-backup'):
+        if SSH_DECLARED not in installer_words.get(screen, ''):
+            issues.append(f'{screen}: SSH precondition not declared '
+                          '(C15-01)')
+    for screen in ('states/14-installer-nocar',
+                   'states/14-installer-inventory-day',
+                   'states/16-installer-backup-day'):
+        if SSH_DECLARED not in state_words.get(screen, ''):
+            issues.append(f'{screen}: SSH precondition not declared '
+                          '(C15-01)')
+    if source_text is not None:
+        copies = source_text.count(SSH_LINE)
+        if copies < 3:
+            issues.append(f'render sources: SSH precondition line '
+                          f'x{copies}, want >=3 (14/16/nocar, '
+                          'C15-01)')
+    if source_texts is not None:
+        for fname, func, screen in (
+                ('render6.py', 'inst_inventory',
+                 '14-installer-inventory'),
+                ('render6.py', 'inst_backup',
+                 '16-installer-backup'),
+                ('render7.py', 'installer_states',
+                 'states/14-installer-nocar')):
+            if not _ssh_line_drawn(source_texts.get(fname, ''),
+                                   func):
+                issues.append(
+                    f'{screen}: SSH precondition line missing '
+                    f'from {fname} {func}() (location pin, '
+                    'RC15-02)')
+        day = source_texts.get('render_day.py', '')
+        for stem, fn in (
+                ('14-installer-inventory', 'render6.inst_inventory'),
+                ('16-installer-backup', 'render6.inst_backup')):
+            if f"('{stem}', {fn}" not in day:
+                issues.append(
+                    f'render_day.py: {stem}-day no longer '
+                    f'inherits {fn} (SSH day location pin, '
+                    'RC15-02)')
+    texts = [('installer words', ' '.join(installer_words.values())),
+             ('state words', ' '.join(state_words.values()))]
+    if source_text is not None:
+        texts.append(('render sources', source_text))
+    for where, text in texts:
+        low = text.lower()
+        for bad in SSH_BANNED:
+            if bad in low:
+                issues.append(f'{where}: banned SSH implication / '
+                              f'drift {bad!r} (C15-01/C15-02)')
+    return issues
+
+def installer_day_tag_issues(source_text):
+    """RC15-03: installer day tag (render_day._installer_tag)
+    must sit in the gap between the content card (ends y656)
+    and the focused-button outer ring (buttons y688, ring
+    y681): tag top 658..663 at 15px, so 16-day's focused Back
+    ring cannot obscure it. Geometry pin, not a pixel proof."""
+    m = re.search(r"d\.text\(\(356, (\d+)\), 'Day concept",
+                  source_text or '')
+    if not m:
+        return ['render_day.py: installer day tag draw not found '
+                '(RC15-03)']
+    y = int(m.group(1))
+    if not 658 <= y <= 663:
+        return [f'render_day.py: installer day tag y={y} outside '
+                '658..663 (content card ends 656, focus ring '
+                'starts 681; RC15-03)']
+    return []
+
 def terminology_issues(words=None, installer_words=None,
                        gallery_text=None, gallery_dims=None,
                        doc_texts=None, state_words=None,
                        source_text=None, truth=None, guide_text=None,
-                       gitignore_text=None):
+                       gitignore_text=None, extra_texts=None,
+                       source_texts=None):
     words = WORDS if words is None else words
     installer_words = (INSTALLER_WORDS if installer_words is None
                        else installer_words)
@@ -1081,7 +1455,8 @@ def terminology_issues(words=None, installer_words=None,
     issues += aa_issues(_texts, required_in=tuple(
         w for w in ('GALLERY.md', 'DESIGN.md', 'SCREEN-SPECS.md',
                     'BINDING-CONTRACTS.md') if w in _texts))
-    issues += hero_lci_issues(words, state_words, source_text)
+    issues += hero_lci_issues(words, state_words, source_text,
+                              source_texts=source_texts)
     if gitignore_text is not None:
         issues += derivative_issues(gitignore_text)
     issues += footer_legend_issues(source_text, words, state_words)
@@ -1090,13 +1465,21 @@ def terminology_issues(words=None, installer_words=None,
         issues += concept_button_issues(source_text)
         issues += decision_font_issues(source_text)
         issues += restore_fill_source_issues(source_text)
+        issues += installer_day_tag_issues(source_text)
     issues += phase13_doc_issues(doc_texts)
+    issues += fix3_issues(source_text, words, installer_words,
+                          state_words, gallery_text, doc_texts)
+    issues += ssh_unlock_issues(installer_words, state_words,
+                                source_text,
+                                source_texts=source_texts)
     if truth is not None:
         issues += bundle_issues(truth, words, installer_words,
                                 gallery_text, guide_text, source_text,
                                 doc_texts=doc_texts,
                                 state_words=state_words)
         issues += hero_bundle_issues(truth)
+        if extra_texts is not None:
+            issues += phase14_issues(extra_texts, truth)
     return issues
 
 
@@ -1423,7 +1806,7 @@ def self_test():
                ' NBT-AAD foreign NBTApps detection-only'
                ' never installed/updated/removed/renumbered'
                ' no second AA path no HUD/cluster sender'
-               ' spatial reading order illustration example',
+               ' spatial reading order illustration example concept motif only',
              gallery_dims=GALLERY_DIMS), False),
         ('stale 0-60 mph flagged',
          terminology_issues(words=_bad_words), True),
@@ -1511,7 +1894,7 @@ def self_test():
     # C13-01/02/03 self-test fixtures: rail reference images built
     # from a synthetic truth; stale rail = superseded version glyphs.
     _rail_truth = {'version': '9.3.10-rc1', 'slim_mb': '8.9 MB',
-                   'full_mb': '18.6 MB', 'slim_entries': 120,
+                   'full_mb': '18.7 MB', 'slim_entries': 120,
                    'full_entries': 215}
     def _rail_images(version):
         from PIL import Image as _Im
@@ -1666,6 +2049,53 @@ def self_test():
          hero_bundle_issues({'hero_entries': []}), False),
         ('phase13 doc missing capture flagged',
          phase13_doc_issues({'phase13-ui.md': 'hit slop only'}), True),
+        # Phase 14: payload/hero docs scanned for bundle/art truth
+        ('phase14 docs clean', phase14_issues(
+            {k: '9.3.10-rc1 motif-free f12c3ff2 not the shipped '
+                'PNGWing personal 2021 LCI pre-LCI do not install '
+                'public GitHub export slim/full'
+             for k in PHASE14_REQUIRED}, _rail_truth), False),
+        ('phase14 payload live route flagged', phase14_issues(
+            {k: '9.3.10-rc1 motif-free f12c3ff2 not the shipped '
+                'PNGWing personal 2021 LCI pre-LCI do not install '
+                'public GitHub export slim/full Install from USB'
+             for k in PHASE14_REQUIRED}, _rail_truth), True),
+        ('phase14 payload motif generator flagged', phase14_issues(
+            {k: '9.3.10-rc1 motif-free f12c3ff2 not the shipped '
+                'PNGWing personal 2021 LCI pre-LCI do not install '
+                'public GitHub export slim/full TRI = [(1,2,3)]'
+             for k in PHASE14_REQUIRED}, _rail_truth), True),
+        ('payload manifest aligned clean', payload_manifest_issues(
+            {'files': [{'path': 'x.png', 'bytes': 3,
+                        'sha256': __import__('hashlib').sha256(
+                            b'abc').hexdigest(),
+                        'route': 'design input -- do not install'}]},
+            {'x.png': b'abc'}), False),
+        ('payload manifest stale hash flagged',
+         payload_manifest_issues(
+            {'files': [{'path': 'x.png', 'bytes': 3, 'sha256': '0'*64,
+                        'route': 'USB route'}]},
+            {'x.png': b'abc'}), True),
+        ('fix3 labels clean', fix3_issues(
+            ' '.join(FIX3_SOURCE),
+            {'05-settings': 'Cluster map concept only Motif concept '
+                            'only shipped art motif-free'},
+            {'14-installer-inventory': 'status only not clickable'},
+            {'states/14-installer-nocar': 'status only not clickable'},
+            'concept motif only',
+            {'DESIGN.md': 'concept motif only',
+             'BINDING-CONTRACTS.md': 'concept motif only'}), False),
+        ('fix3 installer label missing flagged', fix3_issues(
+            'concept wizard', {}, {'14-installer-inventory': 'rows'},
+            {}, 'no motif truth', {}), True),
+        ('phase14 stale payload version flagged', phase14_issues(
+            {k: '9.3.9-rc1 motif-free f12c3ff2 not the shipped '
+                'PNGWing personal 2021 LCI pre-LCI '
+                'public GitHub export slim/full'
+             for k in PHASE14_REQUIRED}, _rail_truth), True),
+        ('phase14 missing motif-free truth flagged', phase14_issues(
+            {k: '9.3.10-rc1 original art is shipped'
+             for k in PHASE14_REQUIRED}, _rail_truth), True),
         # C13-01: generic superseded-version ban (no hand list)
         ('superseded 9.3.7-rc1 flagged',
          superseded_version_issues(
@@ -1720,6 +2150,204 @@ def self_test():
         ('footer legend undeclared flagged',
          footer_legend_issues(None, {'01-launcher': 'Tap open'},
                               {}), True),
+    ]
+    p11_cases += [
+        # C15-01/CD14-01 four-leg guard + C15-02 drift pin
+        ('ssh precondition clean (declared+day+source x3)',
+         ssh_unlock_issues(source_text=SSH_LINE * 3), False),
+        ('ssh precondition missing declared 14 flagged',
+         ssh_unlock_issues(installer_words={
+             **INSTALLER_WORDS, '14-installer-inventory': 'x'},
+             source_text=SSH_LINE * 3), True),
+        ('ssh precondition missing declared 16 flagged',
+         ssh_unlock_issues(installer_words={
+             **INSTALLER_WORDS, '16-installer-backup': 'x'},
+             source_text=SSH_LINE * 3), True),
+        ('ssh precondition missing declared nocar flagged',
+         ssh_unlock_issues(state_words={
+             **STATE_WORDS, 'states/14-installer-nocar': 'x'},
+             source_text=SSH_LINE * 3), True),
+        ('ssh precondition missing declared 14-day flagged',
+         ssh_unlock_issues(state_words={
+             **STATE_WORDS,
+             'states/14-installer-inventory-day': 'Day concept'},
+             source_text=SSH_LINE * 3), True),
+        ('ssh precondition missing declared 16-day flagged',
+         ssh_unlock_issues(state_words={
+             **STATE_WORDS,
+             'states/16-installer-backup-day': 'Day concept'},
+             source_text=SSH_LINE * 3), True),
+        ('ssh declared-only (source copy deleted) flagged',
+         ssh_unlock_issues(source_text=SSH_LINE * 2), True),
+        ('ssh source-only (declared missing) flagged',
+         ssh_unlock_issues({}, {}, SSH_LINE * 3), True),
+        ('ssh banned MDeck-opens/Enavevo implication flagged',
+         ssh_unlock_issues(source_text=SSH_LINE * 3
+                           + ' MDeck opens SSH via Enavevo unlock'),
+         True),
+        ('bavarian declared drift flagged (C15-02)',
+         ssh_unlock_issues(installer_words={
+             **INSTALLER_WORDS,
+             '16-installer-backup': INSTALLER_WORDS[
+                 '16-installer-backup'] + ' Bavarian client'},
+             source_text=SSH_LINE * 3), True),
+        ('decision font ssh line 16 clean',
+         decision_font_issues(f"'{SSH_LINE}', SB(16)"), False),
+        ('decision font ssh line 14 flagged',
+         decision_font_issues(f"'{SSH_LINE}', SB(14)"), True),
+        # C15-03 hero day caption coverage
+        ('hero day 11 caption missing flagged',
+         hero_lci_issues(state_words={**STATE_WORDS,
+             'states/11-strobe-day': 'Day concept'}), True),
+        ('hero day 21 caption missing flagged',
+         hero_lci_issues(state_words={**STATE_WORDS,
+             'states/21-onboard-welcome-day': 'Day concept'}), True),
+        ('hero day 25 caption missing flagged',
+         hero_lci_issues(state_words={**STATE_WORDS,
+             'states/25-onboard-done-day': 'Day concept'}), True),
+        # RC15-01: decision font helper variants, not SB only
+        ('decision font ssh line B(14) flagged (RC15-01)',
+         decision_font_issues(f"'{SSH_LINE}', B(14)"), True),
+        ('decision font ssh line XB(14) flagged (RC15-01)',
+         decision_font_issues(f"'{SSH_LINE}', XB(14)"), True),
+        ('decision font ssh line MO(14) flagged (RC15-01)',
+         decision_font_issues(f"'{SSH_LINE}', MO(14)"), True),
+        ('decision font ssh line MD(10) flagged (RC15-01)',
+         decision_font_issues(f"'{SSH_LINE}', MD(10)"), True),
+        ('decision font ssh line B(15) clean (RC15-01)',
+         decision_font_issues(f"'{SSH_LINE}', B(15)"), False),
+        # RC16-02: formatting/variable/dead-code bypasses
+        ('decision font ssh newline split flagged (RC16-02)',
+         decision_font_issues(f"'{SSH_LINE}',\n SB(14)"), True),
+        ('decision font ssh space-before-comma flagged (RC16-02)',
+         decision_font_issues(f"'{SSH_LINE}' , SB(14)"), True),
+        ('decision font ssh variable flagged (RC16-02)',
+         decision_font_issues(f"'{SSH_LINE}', f)"), True),
+        ('decision font ssh variable clean helper (RC16-02)',
+         decision_font_issues(f"'{SSH_LINE}',\n SB(16)"), False),
+        ('ssh dead-code draw flagged (RC16-02)',
+         ssh_unlock_issues(
+             source_text=SSH_LINE * 3,
+             source_texts={
+                 'render6.py': 'def inst_inventory():\n    txt(d, 0, 0, %r)\n'
+                               'def inst_backup():\n    txt(d, 0, 0, %r)\n'
+                               % (SSH_LINE, SSH_LINE),
+                 'render7.py': 'def installer_states():\n'
+                               '    if False:\n        txt(d, 0, 0, %r)\n' % SSH_LINE,
+                 'render_day.py':
+                     "('14-installer-inventory', "
+                     "render6.inst_inventory, (1280, 800)),\n"
+                     "('16-installer-backup', "
+                     "render6.inst_backup, (1280, 800)),\n"}),
+         True),
+        ('hero dead-code caption flagged (RC16-02)',
+         hero_lci_issues(source_texts={
+             'render6.py': 'def ob_welcome():\n    hero_art.art_short()\n'
+                           '    hero_art.footer_caption()\n'
+                           'def ob_done():\n    if False:\n'
+                           '        hero_art.art_short()\n'
+                           '    hero_art.footer_caption()\n'}),
+         True),
+        # RC16-01: dated phase-history line exempt, current not
+        ('phase-history version exempt (RC16-01)',
+         superseded_version_issues(
+             {'version': '9.3.13-rc1'},
+             {'doc': 'Phase 15 INTEGRATION historical, '
+                     'relabelled since: then 9.3.12-rc1\n'
+                     'Bundle 9.3.13-rc1'}), False),
+        ('current stale version still flagged (RC16-01)',
+         superseded_version_issues(
+             {'version': '9.3.13-rc1'},
+             {'doc': 'Bundle 9.3.12-rc1 current'}), True),
+        # RC15-02: location pins (synthetic per-file sources)
+        ('ssh location pins clean (RC15-02)',
+         ssh_unlock_issues(
+             source_text=SSH_LINE * 3,
+             source_texts={
+                 'render6.py': 'def inst_inventory():\n    txt(d, 0, 0, %r)\n'
+                               'def inst_backup():\n    txt(d, 0, 0, %r)\n'
+                               % (SSH_LINE, SSH_LINE),
+                 'render7.py': 'def installer_states():\n'
+                               '    txt(d, 0, 0, %r)\n' % SSH_LINE,
+                 'render_day.py':
+                     "('14-installer-inventory', "
+                     "render6.inst_inventory, (1280, 800)),\n"
+                     "('16-installer-backup', "
+                     "render6.inst_backup, (1280, 800)),\n"}),
+         False),
+        ('ssh nocar deleted + duplicated elsewhere flagged '
+         '(RC15-02)',
+         ssh_unlock_issues(
+             source_text=SSH_LINE * 3,
+             source_texts={
+                 'render6.py': 'def inst_inventory():\n    txt(d, 0, 0, %r)\n'
+                               'def inst_backup():\n    txt(d, 0, 0, %r)\n'
+                               % (SSH_LINE, SSH_LINE),
+                 'render7.py': 'def installer_states():\n'
+                               '    pass\n# %s\n' % SSH_LINE,
+                 'render_day.py':
+                     "('14-installer-inventory', "
+                     "render6.inst_inventory, (1280, 800)),\n"
+                     "('16-installer-backup', "
+                     "render6.inst_backup, (1280, 800)),\n"}),
+         True),
+        ('hero day location pins clean (RC15-02)',
+         hero_lci_issues(source_texts={
+             'render7.py': 'def launcher_day():\n'
+                           '    hero_art.eyebrow()\n'
+                           '    hero_art.caption()\n',
+             'render_states11.py': 'def strobe_ready():\n'
+                                   '    strobe_art(im, d)\n',
+             'render3.py': 'def strobe_art(im, d):\n'
+                           '    hero_art.caption()\n'
+                           'def strobe():\n'
+                           '    strobe_art(im, d)\n',
+             'render6.py': 'def ob_welcome():\n'
+                           '    hero_art.art_short()\n'
+                           '    hero_art.footer_caption()\n'
+                           'def ob_done():\n'
+                           '    hero_art.art_short()\n'
+                           '    hero_art.footer_caption()\n',
+             'render_day.py':
+                 "('11-strobe', render3.strobe, (1440, 540)),\n"
+                 "('21-onboard-welcome', render6.ob_welcome, "
+                 "(1440, 540)),\n"
+                 "('25-onboard-done', render6.ob_done, "
+                 "(1440, 540)),\n"}),
+         False),
+        ('hero day caption dropped from ob_done flagged '
+         '(RC15-02)',
+         hero_lci_issues(source_texts={
+             'render7.py': 'def launcher_day():\n'
+                           '    hero_art.eyebrow()\n'
+                           '    hero_art.caption()\n',
+             'render_states11.py': 'def strobe_ready():\n'
+                                   '    strobe_art(im, d)\n',
+             'render3.py': 'def strobe_art(im, d):\n'
+                           '    hero_art.caption()\n'
+                           'def strobe():\n'
+                           '    strobe_art(im, d)\n',
+             'render6.py': 'def ob_welcome():\n'
+                           '    hero_art.art_short()\n'
+                           '    hero_art.footer_caption()\n'
+                           'def ob_done():\n'
+                           '    pass\n'
+                           '# hero_art.art_short '
+                           'hero_art.footer_caption\n',
+             'render_day.py':
+                 "('11-strobe', render3.strobe, (1440, 540)),\n"
+                 "('21-onboard-welcome', render6.ob_welcome, "
+                 "(1440, 540)),\n"
+                 "('25-onboard-done', render6.ob_done, "
+                 "(1440, 540)),\n"}),
+         True),
+        # RC15-03: installer day tag geometry
+        ('installer day tag y660 clean (RC15-03)',
+         installer_day_tag_issues(
+             "d.text((356, 660), 'Day concept x')"), False),
+        ('installer day tag y666 flagged (RC15-03)',
+         installer_day_tag_issues(
+             "d.text((356, 666), 'Day concept x')"), True),
     ]
     for label, iss, want_bad in p11_cases:
         good = bool(iss) == want_bad
@@ -1954,7 +2582,7 @@ def main():
     fp_pass = fp_total = 0
     for mode, accent, outline in (
             ('night', (63, 169, 245), (244, 247, 251)),
-            ('day', (0, 94, 184), (13, 22, 36))):
+            ('day', (0, 84, 168), (13, 22, 36))):
         for screen, targets in all_targets.items():
             stem = ('12-service-tools' if screen == '12-service'
                     else screen)
@@ -1986,7 +2614,7 @@ def main():
     pf_pass = pf_total = 0
     for mode, accent, ok_col in (
             ('night', (63, 169, 245), (53, 217, 154)),
-            ('day', (0, 94, 184), (0, 100, 60))):
+            ('day', (0, 84, 168), (0, 100, 60))):
         for screen, targets in all_targets.items():
             stem = ('12-service-tools' if screen == '12-service'
                     else screen)
@@ -2065,6 +2693,7 @@ def main():
         elif _dn == 'phase13-ui.md':
             _doc_texts[_dn] = ''  # missing Phase 13 doc must FAIL
     _src_text = ''
+    _src_texts = {}
     for _rn in ('render2.py', 'render3.py', 'render4.py', 'render5.py',
                 'render6.py', 'render7.py', 'render_day.py',
                 'render_states11.py', 'hero_art.py', 'gen_gallery.py',
@@ -2073,7 +2702,8 @@ def main():
         _rp = os.path.join(os.path.dirname(os.path.abspath(__file__)), _rn)
         if os.path.exists(_rp):
             with open(_rp) as fh:
-                _src_text += fh.read()
+                _src_texts[_rn] = fh.read()
+            _src_text += _src_texts[_rn]
     _truth, _truth_issues = load_bundle_truth()
     _guide_text = ''
     _guide_path = os.path.join(design_dir, '..', 'docs', 'user-guide.md')
@@ -2085,13 +2715,35 @@ def main():
     if os.path.exists(_gip):
         with open(_gip) as fh:
             _gitignore_text = fh.read()
+    _extra_texts = {}
+    for _en in PHASE14_REQUIRED:
+        _ep = os.path.join(design_dir, _en)
+        _extra_texts[_en] = (open(_ep).read()
+                             if os.path.exists(_ep) else '')
     term_issues = terminology_issues(gallery_text=_gallery_text,
                                      gallery_dims=_gallery_dims,
                                      doc_texts=_doc_texts,
                                      source_text=_src_text,
                                      truth=_truth, guide_text=_guide_text,
-                                     gitignore_text=_gitignore_text)
+                                     gitignore_text=_gitignore_text,
+                                     extra_texts=_extra_texts,
+                                     source_texts=_src_texts)
     term_issues = list(_truth_issues) + term_issues
+    _pm_path = os.path.join(design_dir, 'payload-resources',
+                            'manifest.json')
+    try:
+        with open(_pm_path) as fh:
+            _pm = json.load(fh)
+        _blobs = {}
+        for _f in _pm.get('files', []):
+            _fp = os.path.join(design_dir, 'payload-resources',
+                               _f.get('path', ''))
+            if os.path.exists(_fp):
+                with open(_fp, 'rb') as fh:
+                    _blobs[_f['path']] = fh.read()
+        term_issues += payload_manifest_issues(_pm, _blobs)
+    except Exception as _e:
+        term_issues.append(f'payload-resources manifest unreadable: {_e}')
     font_iss = font_floor_issues(_src_text)
     if font_iss:
         fails.append('font floor')

@@ -11,7 +11,7 @@ What this is NOT:
 - No real/release key is created, pinned, published or kept.
   The throwaway fingerprint in the report must never be pinned
   or published; it authenticates nothing.
-- The canonical 9.3.10-rc1 slim/full bundles are only read
+- The canonical 9.3.13-rc1 slim/full bundles are only read
   (hash + sidecar + "no signature beside them"). They stay
   UNSIGNED, their version is not bumped and they are not
   rebuilt or signed here. Signing a real bundle, embedding a
@@ -33,7 +33,6 @@ proof of erasure -- the real seed belongs on encrypted/offline
 storage, see the checklist).
 """
 import argparse
-import ast
 import contextlib
 import hashlib
 import importlib.util
@@ -48,11 +47,20 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 PROJECT_ROOT = HERE.parents[1]
+# Phase 16: canonical identity is pinned here, not derived
+# from the sidecar beside the zip (whoever replaces the zip
+# can replace the sidecar; D03 must catch a swapped pair).
 CANONICAL = (
     ("slim", "framework/installable-routes/dist/"
-             "mdeck-suite-9.3.10-rc1-slim.zip"),
+             "mdeck-suite-9.3.13-rc1-slim.zip",
+     8904574,
+     "5e35578615e37dabe51dd8e1376c2a6d5fb491d271e6cb7"
+     "b2c72fbe766ad5a48", 120),
     ("full", "framework/installable-routes/dist/"
-             "mdeck-suite-9.3.10-rc1.zip"),
+             "mdeck-suite-9.3.13-rc1.zip",
+     18680503,
+     "2fd7935d8101461b06527a43113bdaef9b858823314450f"
+     "7a3e8d34eaae71df8", 215),
 )
 
 
@@ -89,11 +97,18 @@ CEREMONY_CHECKLIST = (
                "the lower-counter sibling as a downgrade. "
                "Allocate distinct monotonic counters per "
                "envelope (record which is which) or change the "
-               "format in an integration phase first.",
-     "evidence": "Written counter plan (start value, slim/full "
-                 "order, install-side floor/allow-downgrade "
-                 "implication). Dry-run check D09 proves reuse "
-                 "refuses."},
+               "format in an integration phase first. Phase "
+               "14: write the plan from counter_plan.py "
+               "--template and validate it with --check "
+               "before keygen; the validator refuses a shared "
+               "counter, a missing sibling rule and an "
+               "unimplemented format-change.",
+     "evidence": "Written counter plan validated by "
+                 "counter_plan.py --check (start value, "
+                 "slim/full order, install-side floor/"
+                 "allow-downgrade implication). Dry-run checks "
+                 "D09 (reuse refuses) + D13 (pair allocation "
+                 "rehearsal)."},
     {"id": "C03", "phase": "decide", "owner": "moe",
      "blocking": True,
      "action": "Choose seed storage: encrypted/offline medium "
@@ -241,28 +256,51 @@ def _sha256_file(path):
 
 
 def _installer_pin_slots():
-    """(pinned, revoked) as literal values parsed from the
-    installer source -- read-only, no import, no edit. Returns
-    (None, None) if the assignments are not plain literals."""
-    path = (PROJECT_ROOT / "framework" / "installable-routes"
-            / "installer.py")
-    tree = ast.parse(path.read_text())
-    found = {}
-    for node in tree.body:
-        if not isinstance(node, ast.Assign):
-            continue
-        for target in node.targets:
-            if isinstance(target, ast.Name) and target.id in (
-                    "PINNED_PUBKEYS_HEX", "REVOKED_KEY_IDS"):
+    """(pinned, revoked) via the sign tool's strict pin-slot
+    parser (Phase 15 AB14-01: exactly one plain top-level
+    assignment per slot; AugAssign/AnnAssign/conditional
+    reassign refuse).  (None, None) when missing/unparseable,
+    which fails D02 closed."""
+    try:
+        slots = _load_sign()._installer_pin_slots()
+    except Exception:
+        return (None, None)
+    return slots if slots is not None else (None, None)
+
+
+def _is_stray_material(path):
+    """Phase 15 D-L6: key/seed/pin/signature material by any
+    plausible name, including extensionless/symlink forms a
+    seed saved as seed.txt or rehearsal would take."""
+    name = path.name.lower()
+    return (
+        name in ("pin.json", "seed.txt", "rehearsal")
+        or name.endswith((".key", ".seed", ".pem", ".sig.json"))
+        or "seed" in name
+        or name.startswith("rehearsal")
+        or (name.endswith(".json") and "pin" in name))
+
+
+def _stray_material(base, root):
+    stray = []
+    if base.is_dir():
+        for p in sorted(base.rglob("*")):
+            # lexists, not is_file: a broken-symlink envelope/
+            # seed is still stray material.
+            if os.path.lexists(p) \
+                    and not (p.is_dir() and not p.is_symlink()) \
+                    and _is_stray_material(p):
                 try:
-                    found[target.id] = ast.literal_eval(node.value)
-                except (ValueError, SyntaxError):
-                    # frozenset() call etc: only empty forms ok
-                    src = ast.unparse(node.value)
-                    found[target.id] = () if src in (
-                        "frozenset()", "set()", "()") else None
-    return (found.get("PINNED_PUBKEYS_HEX"),
-            found.get("REVOKED_KEY_IDS"))
+                    stray.append(str(p.relative_to(root)))
+                except ValueError:
+                    stray.append(str(p))
+    return stray
+
+
+def _signature_beside(bundle_path):
+    """lexists: a broken-symlink envelope beside a canonical
+    bundle still means not-unsigned (Phase 15 D-L6)."""
+    return os.path.lexists(str(bundle_path) + ".sig.json")
 
 
 def _synthetic_bundle(path, payload=b"ceremony dry-run payload\n"):
@@ -303,16 +341,13 @@ def run_dry_run(workdir=None, check_canonical=True):
     stray = []
     for base in (HERE, PROJECT_ROOT / "framework"
                  / "installable-routes" / "dist"):
-        if base.is_dir():
-            for p in sorted(base.iterdir()):
-                if p.is_file() and (p.suffix == ".key"
-                                    or p.name.endswith(
-                                        ".sig.json")
-                                    or p.name == "pin.json"):
-                    stray.append(str(p.relative_to(PROJECT_ROOT)))
+        # Recursive (Phase 14) + widened names/lexists
+        # (Phase 15 D-L6).
+        stray += _stray_material(base, PROJECT_ROOT)
     check("D01", not stray,
-          "no .key/.sig.json/pin.json in framework/signing or "
-          "dist" if not stray else f"stray material: {stray}")
+          "no key/seed/pin/signature material in "
+          "framework/signing or dist"
+          if not stray else f"stray material: {stray}")
 
     # D02: installer pin slots still empty (no real key pinned).
     pinned, revoked = _installer_pin_slots()
@@ -323,26 +358,43 @@ def run_dry_run(workdir=None, check_canonical=True):
     # D03: canonical bundles present, sidecar-true, unsigned.
     canonical = {}
     if check_canonical:
-        for label, rel in CANONICAL:
+        for label, rel, want_bytes, want_sha, want_entries \
+                in CANONICAL:
             path = PROJECT_ROOT / rel
             entry = {"path": rel, "present": path.is_file()}
             if entry["present"]:
                 digest = _sha256_file(path)
                 sidecar = Path(str(path) + ".sha256")
+                # Exact sidecar parse (Phase 14): "<sha256>  "
+                # "<filename>", not a substring search.
+                sidecar_ok = False
+                if sidecar.is_file():
+                    parts = sidecar.read_text().split()
+                    sidecar_ok = parts == [digest, path.name]
+                try:
+                    with zipfile.ZipFile(path) as z:
+                        entries = len(z.namelist())
+                except zipfile.BadZipFile:
+                    entries = None
                 entry.update(
                     bytes=path.stat().st_size, sha256=digest,
-                    sidecar_ok=bool(
-                        sidecar.is_file()
-                        and digest in sidecar.read_text()),
-                    signature_beside=Path(
-                        str(path) + ".sig.json").exists())
+                    entries=entries,
+                    pinned_ok=(digest == want_sha
+                               and path.stat().st_size
+                               == want_bytes
+                               and entries == want_entries),
+                    sidecar_ok=sidecar_ok,
+                    signature_beside=_signature_beside(path))
             canonical[label] = entry
         check("D03", all(
-            e["present"] and e.get("sidecar_ok")
+            e["present"] and e.get("pinned_ok")
+            and e.get("sidecar_ok")
             and not e.get("signature_beside")
             for e in canonical.values()),
-            "; ".join(f"{k} {e.get('bytes')}B sha256="
+            "; ".join(f"{k} {e.get('bytes')}B/"
+                      f"{e.get('entries')} entries sha256="
                       f"{str(e.get('sha256'))[:12]}... "
+                      f"pinned_ok={e.get('pinned_ok')} "
                       f"sidecar_ok={e.get('sidecar_ok')} "
                       f"unsigned={not e.get('signature_beside')}"
                       for k, e in canonical.items()))
@@ -454,6 +506,44 @@ def run_dry_run(workdir=None, check_canonical=True):
               and out_u.startswith("UNSIGNED"),
               f"missing envelope reports UNSIGNED rc="
               f"{rc_unsigned} (authenticity = sidecar only)")
+
+        # D13 (Phase 14): pair allocation rehearsal -- the
+        # C02 distinct-counters option end to end on synthetic
+        # slim/full stand-ins: counters 2 then 3 under one
+        # counter-state (counter 1 was burned by D06), both
+        # verify, and the state records the higher counter,
+        # which is why the written plan needs a floor or an
+        # explicit allow-downgrade for the lower sibling.
+        pair_ok = True
+        pair_detail = []
+        for label, counter_value in (("slim", 2), ("full", 3)):
+            standin = _synthetic_bundle(
+                work / (label + "-standin.zip"),
+                payload=(label + " stand-in\n").encode())
+            env = work / (label + "-standin.sig.json")
+            rc_s, _, err_s = _run_cli(sign, [
+                "sign", "--key", str(key),
+                "--bundle", str(standin),
+                "--release-counter", str(counter_value),
+                "--out", str(env),
+                "--counter-state", str(counter)])
+            rc_v, _, _ = _run_cli(sign, [
+                "verify", "--bundle", str(standin),
+                "--signature", str(env),
+                "--pubkey", str(pin)])
+            pair_ok = pair_ok and rc_s == 0 and rc_v == 0
+            pair_detail.append(
+                f"{label} counter={counter_value} "
+                f"sign_rc={rc_s} verify_rc={rc_v}")
+        state = json.loads(counter.read_text())
+        highest = max(
+            v["highest_release_counter"]
+            for v in state["keys"].values())
+        check("D13", pair_ok and highest == 3,
+              "; ".join(pair_detail)
+              + f"; counter-state highest={highest} (lower "
+                "sibling needs plan floor/allow-downgrade, "
+                "C02; validate with counter_plan.py)")
     finally:
         # Seed first, best-effort overwrite, then the tree.
         key_path = work / "rehearsal.key"
@@ -476,9 +566,9 @@ def run_dry_run(workdir=None, check_canonical=True):
 
     report = {
         "kind": "mdeck-signing-ceremony-dryrun",
-        "phase": 13,
+        "phase": 15,
         "tier": "host rehearsal only; no real key created, "
-                "canonical 9.3.10-rc1 slim/full remain UNSIGNED, "
+                "canonical 9.3.13-rc1 slim/full remain UNSIGNED, "
                 "car-proven 0/11, MDeck-native QNX 0/15",
         "ok": all(c["status"] == "pass" for c in checks),
         "checks": checks,
@@ -495,6 +585,7 @@ def run_dry_run(workdir=None, check_canonical=True):
         report["checks"].append({
             "id": "D12", "status": "pass",
             "detail": "no seed material in report"})
+    report["checks"].sort(key=lambda c: int(c["id"][1:]))
     return report
 
 
@@ -547,7 +638,7 @@ def main(argv=None):
         print(f"throwaway key {report['throwaway'].get('key_id')}"
               f" -- {report['throwaway'].get('trust')}")
         print("DRY-RUN " + ("OK" if report["ok"] else "FAILED")
-              + ": no real key created; 9.3.10-rc1 slim/full "
+              + ": no real key created; 9.3.13-rc1 slim/full "
                 "remain UNSIGNED")
     return 0 if report["ok"] else 2
 

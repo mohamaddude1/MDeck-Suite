@@ -422,3 +422,47 @@ Tests ci.sh **791 exit 0** (logic 2,839/2,663, workers 1,274/980)
 **ALL CHECKS PASS**. Candidate **11/11**, car-proven **0/11**,
 native QNX **0/15**, overall **60-70%** unchanged.
 Record: `docs/phase13-integration.md`.
+
+## Phase 14 INTEGRATION (9.3.11-rc1)
+
+Canonical **9.3.11-rc1 slim** (8,871,416 B, 120 entries, sha256
+`039d6d42552b1643d4ec1c0a8dd9f88c8407e5e89dacef22710e953b8a072891`,
+conditional, source-generated SportDeck/RoadJet images,
+inference 4) + **full** (18,646,956 B, 215 entries, sha256
+`0a9b1e3ea08d67a8a0f91daeab687085295d3e121efe66360a896541d53d9a9b`,
+personal-only). Host RC **14.0.0-rc1** (36,936 B, UNSIGNED).
+Tests ci.sh **847 exit 0** (logic 2,839/2,663, workers 1,358/1,026)
++ bundle **164/164** = **1011**; signing **26/26**; porter **6/6**;
+UI checker **ALL CHECKS PASS** x3. Candidate **11/11**, car-proven **0/11**,
+native QNX **0/15**, overall **60-70%** unchanged.
+Record: `docs/phase14-integration.md`.
+
+## Phase 15 INTEGRATION (9.3.12-rc1)
+
+Canonical **9.3.12-rc1 slim** (8,873,902 B, 120 entries, sha256
+`b333ef91b92ca8affecb2341237c14f0e8e1d6a5ca00fb9012e38ccc764f28a0`,
+conditional, five Cal packs source-generated, carved 28,
+inference 4) + **full** (18,649,825 B, 215 entries, sha256
+`56a2f1e47c3ef1c81e283b97030c7004b7ed4846ed9201984f6a6d516d6e511e`,
+personal-only). Host RC **15.0.0-rc1** (36,930 B, UNSIGNED).
+Tests ci.sh **865 exit 0** (logic 2,839/2,663, workers 1,358/1,026)
++ bundle **179/179** = **1044**; signing **37/37**; porter **9/9**;
+UI checker **ALL CHECKS PASS**. Candidate **11/11**, car-proven **0/11**,
+native QNX **0/15**, overall **60-70%** unchanged.
+Record: `docs/phase15-integration.md`.
+
+
+## Phase 16 INTEGRATION (9.3.13-rc1)
+
+Canonical **9.3.13-rc1 slim** (8,904,574 B, 120 entries, sha256
+`5e35578615e37dabe51dd8e1376c2a6d5fb491d271e6cb7b2c72fbe766ad5a48`,
+conditional, MBoost/MShift packs source-generated, MStrobe
+partial 20/26, carved 26, inference 4) + **full**
+(18,680,503 B, 215 entries, sha256
+`2fd7935d8101461b06527a43113bdaef9b858823314450f7a3e8d34eaae71df8`,
+personal-only), UNSIGNED, superseding 9.3.12 (rollback-load
+9.3.0-9.3.12). Tests ci.sh **878 exit 0** (logic 2,839/2,663,
+workers 1,358/1,026) + bundle **196/196** = **1074**; signing
+**40/40**; porter **10/10**; UI checker ALL CHECKS PASS.
+Candidate 11/11, car-proven 0/11, native QNX 0/15, overall
+60-70% unchanged. Record `docs/phase16-integration.md`.

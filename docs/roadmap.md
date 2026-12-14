@@ -6,9 +6,9 @@ or excluded.
 
 **Two numbering systems, renamed at Build Phase 7 QA to end the clash:**
 *Build Phases 1–8* are the PC build cycles (8/8 done; nothing on
-the car); Phases 9-12 (write-capable build, installable candidate,
+the car); Phases 9-16 (write-capable build, installable candidate,
 audit-fix integrations, hero artwork) are also done PC-only,
-below; current candidate is 9.3.10-rc1 (Phase 13, end of file).
+below; current candidate is 9.3.13-rc1 (Phase 16, end of file).
 *Car Phases A–B* are the on-car stages that follow (formerly called
 "Phase 6 parked / Phase 7 drive" in this file — same gates, new names,
 history below unchanged in substance).
@@ -108,7 +108,7 @@ Pre-gates: gateway-reachability probe PASS-SCAN (HU→ZGW→KOMBI/BDC/DMEs,
 3 runs vs external baseline), baseline Pull diagnostics, module mileages
 recorded, nothing unplugged. PASS-CLUSTER separate: nav/service/cluster
 features stay blocked until that passes too.
-Install candidate 9.3.10-rc1 slim default set only (Phase 13; staged without then with HealthOwlFS, write apps parked discipline, MStrobe gates OFF upstream, sidecar sha256 verified first). Verify menus, exact-36 scan vs ProTool 36-ECU list,
+Install candidate 9.3.13-rc1 slim default set only (Phase 16; staged without then with HealthOwlFS, write apps parked discipline, MStrobe gates OFF upstream, sidecar sha256 verified first). Verify menus, exact-36 scan vs ProTool 36-ECU list,
 NBT-AAD foreign via NBTApps, detection-only, untouched. Gate: rollback demonstrated before drive test.
 
 ## Car Phase B — Drive test (formerly roadmap "Phase 7")
@@ -223,3 +223,73 @@ ceremony). Export re-prepared + audited locally, NOT pushed;
 `framework/installer-exe/` excluded from export, untouched here.
 NBT-AAD foreign via NBTApps, detection-only.
 Record `docs/phase13-integration.md`. Nothing on car/pushed/authors.
+
+## Phase 14 — Teams + auditors A-D + fixes + slim narrowing + INTEGRATION (done 2026-12-14, PC only)
+
+Canonical **9.3.11-rc1 slim** (8,871,416 B, 120 entries, sha256
+`039d6d42552b1643d4ec1c0a8dd9f88c8407e5e89dacef22710e953b8a072891`,
+conditional default 260-270, not clean; SportDeck/RoadJet
+manifest/DescFile/images source-sourced/generated, slim
+inference 4 lib/worker files) + **full**
+(18,646,956 B, 215 entries, sha256
+`0a9b1e3ea08d67a8a0f91daeab687085295d3e121efe66360a896541d53d9a9b`,
+personal-only); supersedes 9.3.10 and older (evidence only,
+rollback with own bundle allowed 9.3.0-9.3.10). Host RC
+**14.0.0-rc1** (36,936 B, UNSIGNED). Parity logic 2,839/2,663,
+workers 1,358/1,026. Tests ci.sh **847 exit 0** + bundle **164/164**
+= **1011**; signing **26/26**; porter **6/6**; UI checker
+**ALL CHECKS PASS** x3 (9.3.11 relabel + re-render, rounded
+sizes unchanged). Percentages: candidate **11/11**, car-proven **0/11**,
+MDeck-native QNX **0/15**, overall **60-70%** unchanged.
+Signing counter allocation is the maintainer's decision (blocking
+ceremony). Export re-prepared + audited locally, NOT pushed;
+`framework/installer-exe/` excluded from export, untouched here.
+NBT-AAD foreign via NBTApps, detection-only.
+Record `docs/phase14-integration.md`. Nothing on car/pushed/authors.
+
+## Phase 15 — Audits A-D + teams 1/2/3 + INTEGRATION (done 2026-12-14, PC only)
+
+Canonical **9.3.12-rc1 slim** (8,873,902 B, 120 entries, sha256
+`b333ef91b92ca8affecb2341237c14f0e8e1d6a5ca00fb9012e38ccc764f28a0`,
+conditional default 260-270, not clean; five Cal image packs
+source-generated after visual QA, Liberation Sans disclosed,
+slim carved 33 -> 28, inference 4 lib/worker files) + **full**
+(18,649,825 B, 215 entries, sha256
+`56a2f1e47c3ef1c81e283b97030c7004b7ed4846ed9201984f6a6d516d6e511e`,
+personal-only); supersedes 9.3.11 and older (evidence only,
+rollback with own bundle allowed 9.3.0-9.3.11). Host RC
+**15.0.0-rc1** (36,930 B, UNSIGNED). Parity logic 2,839/2,663,
+workers 1,358/1,026. Tests ci.sh **865 exit 0** + bundle **179/179**
+= **1044**; signing **37/37**; porter **9/9**; UI checker
+**ALL CHECKS PASS** (9.3.12 relabel + re-render, rounded
+sizes unchanged). Percentages: candidate **11/11**, car-proven **0/11**,
+MDeck-native QNX **0/15**, overall **60-70%** unchanged.
+Signing counter allocation is the maintainer's decision (blocking
+ceremony). Export re-prepared + audited locally, NOT pushed;
+`framework/installer-exe/` excluded from export, untouched here.
+NBT-AAD foreign via NBTApps, detection-only.
+Record `docs/phase15-integration.md`. Nothing on car/pushed/authors.
+
+## Phase 16 — Teams 1/2/3 + INTEGRATION (done 2026-12-14, PC only)
+
+Canonical **9.3.13-rc1 slim** (8,904,574 B, 120 entries, sha256
+`5e35578615e37dabe51dd8e1376c2a6d5fb491d271e6cb7b2c72fbe766ad5a48`,
+conditional default 260-270, not clean; MBoost/MShift image packs
+source-generated, MStrobe partial 20/26, per-pack exact font
+disclosure, slim carved 28 -> 26, inference 4 lib/worker files)
++ **full** (18,680,503 B, 215 entries, sha256
+`2fd7935d8101461b06527a43113bdaef9b858823314450f7a3e8d34eaae71df8`,
+personal-only); supersedes 9.3.12 and older (evidence only,
+rollback with own bundle allowed 9.3.0-9.3.12). Host RC
+**15.0.0-rc1** (36,930 B, UNSIGNED, unchanged). Parity logic
+2,839/2,663, workers 1,358/1,026. Tests ci.sh **878 exit 0** +
+bundle **196/196** = **1074**; signing **40/40**; porter
+**10/10**; UI checker **ALL CHECKS PASS** (9.3.13 relabel +
+re-render, full 18.7 MB / default 67.0 MB rounded). Percentages:
+candidate **11/11**, car-proven **0/11**, MDeck-native QNX
+**0/15**, overall **60-70%** unchanged. Signing counter
+allocation and export push are the maintainer's decisions, as is
+installer-exe distribution intent. Export re-prepared + audited
+locally, NOT pushed. Windows installer-exe `framework/installer-exe/MDeck-Installer-9.3.13-rc1.exe` (15,839,744 B, sha256 `04c6c925167f74d806481eb9f60b1471e5f8f8714db59546ee6da05972ad3f4f`, UNSIGNED) now exists as a separate scope and embeds the canonical 9.3.13-rc1 slim bundle byte-identically; RB17-01 (its conditional/not-clean notice surface + Go-dependency licence text) is still open in that exe scope -- do not hand the exe to anyone until it is fixed there (`docs/phase17-fix2-licence.md`). NBT-AAD foreign via
+NBTApps, detection-only. Record `docs/phase16-integration.md`.
+Nothing on car/pushed/authors.

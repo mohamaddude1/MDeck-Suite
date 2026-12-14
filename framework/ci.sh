@@ -72,9 +72,9 @@ assert [f["tier"] for f in writeops.FEATURES
 assert len(writeops.simulate_all()["checks"]) == 48
 import sys as _s; _s.path.insert(0, "release")
 from release_core import bundle as _b
-assert _b.RC_VERSION == "13.0.0-rc1", _b.RC_VERSION
+assert _b.RC_VERSION == "15.0.0-rc1", _b.RC_VERSION
 assert _b.STAGING_CLASS[273] == "E" and _b.STAGING_CLASS[274] == "E"
-print("invariants OK: allocation/registry/action-blocks/stdlib/apply-refused/payload-policy/writeops-13.0.0-rc1-273-absent-48-checks")
+print("invariants OK: allocation/registry/action-blocks/stdlib/apply-refused/payload-policy/writeops-15.0.0-rc1-273-absent-48-checks")
 PY
 echo "== native workers (phase 9) =="
 make -C native test

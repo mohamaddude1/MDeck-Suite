@@ -1,5 +1,114 @@
 # Changelog
 
+## 2026-12-14 — Phase 17 Fix2 licence/docs/export (PC only, no bump)
+
+RB17-02/03/04 fixed, RB16-01 verified prepared
+(`docs/phase17-fix2-licence.md`); canonical bundles unchanged
+9.3.13-rc1 slim conditional / full personal-only, UNSIGNED, no
+dist rebuild, `framework/installer-exe/` not touched here.
+Windows installer-exe `framework/installer-exe/MDeck-Installer-9.3.13-rc1.exe` (15,839,744 B, sha256 `04c6c925167f74d806481eb9f60b1471e5f8f8714db59546ee6da05972ad3f4f`, UNSIGNED) now exists as a separate scope and embeds the canonical 9.3.13-rc1 slim bundle byte-identically; RB17-01 (its conditional/not-clean notice surface + Go-dependency licence text) is still open in that exe scope -- do not hand the exe to anyone until it is fixed there (`docs/phase17-fix2-licence.md`).
+Hero-doc "shareable" wording corrected to conditional/not clean;
+export `EXCLUDED_DOCS` now excludes the Phase 17 team2/audit
+A/B/C/D docs. Candidate 11/11, car-proven 0/11, MDeck-native
+QNX 0/15, overall 60-70% unchanged. Nothing on car/pushed/
+authors; NBT-AAD foreign detection-only.
+
+## 2026-12-14 — Phase 16 INTEGRATION: 9.3.13-rc1 (PC only)
+
+Teams 1/2/3 integrated (`docs/phase16-integration.md`).
+Canonical slim 8,904,574 B/120 sha256 `5e35578615e37dabe51dd8e1376c2a6d5fb491d271e6cb7b2c72fbe766ad5a48` (conditional default
+260-270, not clean; MBoost/MShift image packs source-generated,
+MStrobe partial 20/26 with 6 carved entries verbatim, per-pack
+exact font disclosure, slim carved 28 -> 26) + full
+18,680,503 B/215 sha256 `2fd7935d8101461b06527a43113bdaef9b858823314450f7a3e8d34eaae71df8`
+(personal-only, do not redistribute); supersedes 9.3.12-rc1 and
+older (evidence only, rollback with own bundle 9.3.0-9.3.12).
+PHASE16_DEFAULT=True, `phase16_cal_images` marker dropped,
+installer/signing minimums 9.3.13, nested-tag connector-id
+holder scan, pin-slot rebind refusals, nested-zip container
+audit, provenance exe-inventory + shipped-census renames,
+app-row `primary_source`, CMake QNX gates mirroring Makefile
+(bounded 4.4.2 token, 30-row upstream gate provenance table),
+UI location pins + installer day tag y660. Host RC unchanged
+15.0.0-rc1 (36,930 B, UNSIGNED).
+Tests ci.sh 878 + bundle/installer 196 = 1074; signing 40/40;
+porter 10/10; UI checker ALL CHECKS PASS. Candidate 11/11,
+car-proven 0/11, MDeck-native QNX 0/15, overall 60-70% unchanged.
+Bundles UNSIGNED; hero personal-use out of bundles/export;
+NBT-AAD foreign detection-only. Nothing on car/pushed/authors;
+installer-exe untouched in Phase 16 itself (separate scope;
+since rebuilt to 9.3.13-rc1 embedding canonical slim -- see
+Phase 17 Fix2 entry above; RB17-01 notice surface still open).
+
+## 2026-12-14 — Phase 15 INTEGRATION: 9.3.12-rc1 (PC only)
+
+Audits A-D + teams 1/2/3 integrated (`docs/phase15-integration.md`).
+Canonical slim 8,873,902 B/120 sha256 `b333ef91b92ca8affecb2341237c14f0e8e1d6a5ca00fb9012e38ccc764f28a0` (conditional default
+260-270, not clean; five Cal image packs source-generated with
+Liberation Sans substitution disclosed after visual QA, slim
+carved 33 -> 28) + full 18,649,825 B/215 sha256 `56a2f1e47c3ef1c81e283b97030c7004b7ed4846ed9201984f6a6d516d6e511e`
+(personal-only, do not redistribute); supersedes 9.3.11-rc1 and
+older (evidence only, rollback with own bundle 9.3.0-9.3.11).
+PHASE15_DEFAULT=True, `phase15_cal_images` marker dropped,
+installer/signing minimums 9.3.12, A15-04 signing zip-differential
+mirror fixed with tests, host RC 15.0.0-rc1 (36,930 B, UNSIGNED).
+Tests ci.sh 865 + bundle/installer 179 = 1044; signing 37/37;
+porter 9/9; UI checker ALL CHECKS PASS. Candidate 11/11,
+car-proven 0/11, MDeck-native QNX 0/15, overall 60-70% unchanged.
+Bundles UNSIGNED; hero personal-use out of bundles/export;
+NBT-AAD foreign detection-only. Nothing on car/pushed/authors.
+## 2026-12-14 — Phase 14 INTEGRATION: 9.3.11-rc1 (PC only)
+- Canonical bundles **9.3.11-rc1 slim** (conditional default
+  260-270, not 'clean'; motif-free MDeck art + iDriveDeck
+  source-sourced SportDeck/RoadJet manifest/DescFile/images,
+  4 packages-inference files remain) 8,871,416 B, 120 entries,
+  sha256 `039d6d42552b1643d4ec1c0a8dd9f88c8407e5e89dacef22710e953b8a072891`;
+  **full** (personal-only as a whole) 18,646,956 B, 215 entries,
+  sha256 `0a9b1e3ea08d67a8a0f91daeab687085295d3e121efe66360a896541d53d9a9b`.
+  Supersede 9.3.10/9.3.9/9.3.7/9.3.6/9.3.5/9.3.4/9.3.3/9.3.2/9.3.1/9.3.0/
+  9.2.1-rc1 (evidence only, installer refuses superseded installs,
+  rollback with own bundle allowed 9.3.0-9.3.10; 9.3.8 failed-verify,
+  never reused). PHASE14 slim is canonical (`PHASE14_DEFAULT=True`,
+  phase14_slim marker dropped). Visual QA: generated SportDeck/
+  RoadJet packs vs canonical — RoadJet max composite delta 13/255
+  fringe, SportDeck 4 corner pixels/strip, shipped 59000 identical;
+  flip accepted with evidence in `docs/phase14-integration.md`.
+  Sidecars `sha256sum -c` OK (all 23 in dist/), builder `verify`
+  0 problems both, rebuild byte-identical both across
+  PYTHONHASHSEED (slim 42, full 999, cmp clean vs dist).
+  Synthetic dry-run/install/rollback: foreign NbtAad/NBTApps
+  (nested binary, symlink, FIFO, hardlink) byte-identical,
+  user file quarantined, old marked folder restored,
+  journal `.done.json`; superseded 9.3.10 slim+full refuse install
+  (exit 2). `dist/SUPERSEDED.txt` + `dist/dry-run-diff.txt`
+  regenerated (default 66,931,427 B = 66.9 MB, 106 files).
+- Host RC **14.0.0-rc1** (bumped: Fix1 writeops-manifest phase 14
+  changed bytes; unbumped 13.0.0-rc1 hash `cd4c02ba…200f`
+  reproduced, never reused) 36,936 B,
+  sha256 `e338542d4aaaf05f5f2b2f9ce862c04b0bae6e972c16160b3d2c21ad26f5aa8e`,
+  chain_root `f82cb8b4be79b703d45fb0b1239b85de56177ef672ca2861fc2c96d7479623e2`,
+  65 entries, UNSIGNED.
+- Audit A-D fixes integrated: D fault-clear re-entrancy/abandon,
+  collector hand-back partition, flap NRC chain/phase, strobe
+  gate-before-session; A linear comment strip, zip anchoring,
+  counter-state/quarantine/tree-hash hardening, sign-verify pin
+  consistency; C payload motif route removed, installer
+  status-only labels, Cluster/motif concept-only, design
+  relabelled 9.3.11-rc1 (rounded sizes unchanged) and
+  re-rendered; B export wording + phase14 licence audit excluded
+  (export re-prepared + audited locally, NOT pushed). Signing
+  counter allocation remains the maintainer's decision; no key ceremony.
+- Tests: ci.sh **847 tests exit 0** (logic **2,839/2,663** +
+  workers **1,358/1,026** parity vectors gcc/ASan+UBSan) +
+  bundle/installer **164/164** = **1011**; signing **26/26**;
+  porter **6/6**; UI checker **ALL CHECKS PASS** x3 byte-identical
+  (primary-fill-rail 76/76, bundle-rail 11/11, hit-slop 18/18).
+  Candidate **11/11**, car-proven **0/11**, MDeck-native QNX
+  **0/15**, overall **60-70%** unchanged. NBT-AAD foreign via
+  NBTApps, detection-only. Nothing on car, nothing pushed.
+  Record: `docs/phase14-integration.md`.
+
+
 ## 2026-12-14 — Phase 13 INTEGRATION: 9.3.10-rc1 (PC only)
 - Canonical bundles **9.3.10-rc1 slim** (conditional default
   260-270, not 'clean'; motif-free MDeck art + iDriveDeck

@@ -178,10 +178,14 @@ class ScanFaultInjection(unittest.TestCase):
         r, _ = one({(0x40, 0x19): [("huge-dtc", 2000)]})  # >4096B frame
         self.assertEqual(r.status, "refused"); self.assertIn("oversize", r.detail)
         ecus = sim.f90_fixture()
-        ecus[0x40].dtcs = [("804415", 0x2F)] * 3     # duplicates deduped
+        ecus[0x40].dtcs = [("804415", 0x2F)] * 3
         r = ScanEngine(sim.SimTransport(ecus)).scan(
             mode="single", address=0x40).results[0]
-        self.assertEqual(r.dtcs, [("804415", 0x2F)])
+        # Duplicate DTC records refuse (D17-07, same as snapshot
+        # parser); never silently deduped.
+        self.assertEqual(r.status, "refused")
+        self.assertEqual(r.dtcs, [])
+        self.assertIn("duplicate DTC", r.detail)
     def test_ident_faults_never_fail_scan(self):
         for fault in ([("nrc", 0x31)], ["timeout", "timeout"],
                       [("raw", b"\x62\xf1\x87" + b"X" * 5000)]):

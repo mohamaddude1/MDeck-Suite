@@ -96,7 +96,8 @@ def settings():
             # no chevron — must not mimic tappable rows (C11-05)
             rr(d,(212,y+6,676,y+h-6),10,fill=BG,outline=(70,52,16))
             rr(d,(212,y+6,217,y+h-6),2,fill=WARN)
-        txt(d,228 if action else 244,y+(10 if not action else 28),name,XB(24),TXT)
+        if name!='Cluster map':
+            txt(d,228 if action else 244,y+(10 if not action else 28),name,XB(24),TXT)
         if not action:
             # AirPlay 271 is a personal-only GPL receiver (full bundle only); this
             # native Settings face only reports it. NBT-AAD foreign, detection-only.
@@ -106,6 +107,13 @@ def settings():
             vc=WARN
             dx=664-tw(d,val,B(18))-26; d.ellipse([dx*S,(y+26)*S,(dx+12)*S,(y+38)*S],fill=vc)
             txt(d,664,y+20,val,B(18),vc,anchor='ra')
+        elif name=='Cluster map':
+            # C14-04: no chevron into a setting MDeck cannot source
+            # or write yet; row opens the concept explanation only.
+            txt(d,228,y+14,name,XB(24),TXT)
+            txt(d,228,y+48,'Concept only · source unproven · not AA sender',
+                SB(15),WARN)
+            txt(d,664,y+32,'Unknown',B(18),MUT,anchor='ra')
         else:
             txt(d,664,y+32,val+'  ›',B(18),ACC if i==0 else MUT,anchor='ra')
         if i==0: focus(d,box,16)
@@ -130,6 +138,9 @@ def settings():
         txt(d,x+16,254,name,XB(15),TXT)
     txt(d,722,300,'Tools (266) repaints its own apps only; baked screens stay.',SB(15),MUT)
     txt(d,722,322,'Selected: inner outline · Focus: blue ring · Day switch TBD',SB(15),WARN)
+    # C14-04: /// header/spine + M Dark split are concept motif only;
+    # shipped bundle art is motif-free (payload-resources truth).
+    txt(d,722,342,'Motif: concept only · shipped art motif-free',SB(15),WARN)
     rr(d,(722,366,1114,454),14,fill=PANEL2,outline=LINE)
     rr(d,(732,384,738,436),3,fill=ACC)  # primary spine, no fill
     txt(d,746,398,'Apply (restarts iDrive)  ›',B(18),TXT)

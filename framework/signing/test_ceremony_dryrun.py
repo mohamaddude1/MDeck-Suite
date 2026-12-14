@@ -1,4 +1,4 @@
-"""Phase 13 ceremony dry-run tests. PC only: synthetic bundle,
+"""Phase 13/14 ceremony dry-run tests. PC only: synthetic bundle,
 throwaway key in a temp dir outside the tree, deleted after.
 No real key, no canonical bundle signed, nothing pinned."""
 import json
@@ -48,7 +48,7 @@ class TestDryRun(unittest.TestCase):
         report = cd.run_dry_run(check_canonical=True)
         self.assertTrue(report["ok"], report["checks"])
         self.assertEqual([c["id"] for c in report["checks"]],
-                         [f"D{n:02d}" for n in range(1, 13)])
+                         [f"D{n:02d}" for n in range(1, 14)])
         self.assertTrue(all(c["status"] == "pass"
                             for c in report["checks"]))
         self.assertTrue(report["throwaway"]["deleted"])
@@ -57,6 +57,7 @@ class TestDryRun(unittest.TestCase):
             entry = report["canonical"][label]
             self.assertTrue(entry["present"])
             self.assertTrue(entry["sidecar_ok"])
+            self.assertTrue(entry["pinned_ok"])
             self.assertFalse(entry["signature_beside"])
         # Report is JSON-safe and carries no seed-shaped secret
         # beyond the labelled throwaway fingerprint/key_id.

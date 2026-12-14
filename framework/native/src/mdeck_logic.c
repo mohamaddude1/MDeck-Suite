@@ -174,6 +174,19 @@ void mdeck_balance_evaluate(mdeck_balance_monitor *mon,
         out->has_gauge_right = out->has_gauge_left = 1;
     }
     if (!out->has_gauge_right) { reset_counters(mon); return; }
+    /* Plausibility bound (Phase 17 D17-05), same -100..450
+     * kPa host bound as workers twin_boost: implausible bank
+     * is unknown, gauges cleared, no headline/delta/weaker. */
+    if (!(out->gauge_right_kpa >= -100.0 &&
+          out->gauge_right_kpa <= 450.0) ||
+        !(out->gauge_left_kpa >= -100.0 &&
+          out->gauge_left_kpa <= 450.0)) {
+        out->has_gauge_right = out->has_gauge_left = 0;
+        out->gauge_right_kpa = out->gauge_left_kpa = 0;
+        out->ambient_source = -1;
+        reset_counters(mon);
+        return;
+    }
     /* Gauge difference, not absolute (Phase 12 D-M1). */
     out->delta_abs_kpa = fabs(out->gauge_right_kpa
                               - out->gauge_left_kpa);

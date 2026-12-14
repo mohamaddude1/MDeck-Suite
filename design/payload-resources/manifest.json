@@ -1,5 +1,5 @@
 {
- "bundle_target": "9.3.9-rc1 slim/full: mtools-picture integrated as extras-usb/mtools-picture.png (original programmatic art); previews NOT in bundle",
+ "bundle_target": "9.3.13-rc1 slim/full: shipped extras-usb/mtools-picture.png is the motif-free derivative sha256 f12c3ff2851e4d8b77c39f1e0f1c87326c637f430de4a966c38b8225d9bd5530 (41026 B, builder hash-pinned); design/payload-resources/mtools-picture.png is the motif-free design input, not the shipped file; design previews NOT in bundle as-is (shipped previews are motif-free text art)",
  "hero_artwork": "PNGWing F90 lineart variants are NOT in payload-resources/: gitignored design/hero-art/mtools-picture-hero.png + MStrobe-59000-hero.png (reference/personal, design/HERO-LICENCE.md, the maintainer decision pending) -- excluded from slim/full bundles and public GitHub export",
  "accent": {
   "mdeck_hex": "3FA9F5",
@@ -17,157 +17,157 @@
  "files": [
   {
    "path": "mtools-picture.png",
-   "sha256": "9bd86eb156366bca80ddd8be2272e1366d674888bc874a5d5020ad1a704f5208",
-   "bytes": 42098,
+   "sha256": "d0582971e8df4c84cd8ab298bea9d1d555eb27e3c6ab63c53bc58032114c6be2",
+   "bytes": 41409,
    "size": [
     378,
     243
    ],
-   "route": "USB root -> Tools (266) Car picture > Install from USB",
+   "route": "design input only -- do not install directly; shipped motif-free derivative is in the bundle extras-usb/ (builder hash-pinned)",
    "validated": "upstream png_check.h valid_picture() rules reimplemented: PASS"
   },
   {
    "path": "previews/MBoost-59000.png",
-   "sha256": "e28a5120aab11e65827e47bdc74e345a99b10adfb176891ef2b47e99b18f59b4",
-   "bytes": 32964,
+   "sha256": "ec4622e01228e6537489f6688f03ea2f14089c7bcaab9ff095f59faf90560bb3",
+   "bytes": 30029,
    "size": [
     549,
     484
    ],
    "mode": "RGB",
-   "route": "replace 59000.png in MBoost_ALL_Images.zip (menu preview, imageIdModel 951)",
+   "route": "design input only -- do not install directly; shipped preview is motif-free text art in the bundle MBoost_ALL_Images.zip",
    "accent_apps_map_listed_zip": false,
-   "builder_note": "zip hash changes: bundle-manifest must be regenerated; accent-apps.map unaffected (this zip is not listed)"
+   "builder_note": "any refresh goes through the bundle builder + hash pin, never a hand swap of this design file"
   },
   {
    "path": "previews/MLaunch-59000.png",
-   "sha256": "77eac2198e3fc2ecc264d67fb2f2a2b4674e4e79732af96ecd0ca233a1c672a2",
-   "bytes": 30115,
+   "sha256": "e100b6c3a6edfdf3d1303350a4bf457b260380ae66d10547adf6e90d7211db51",
+   "bytes": 27197,
    "size": [
     549,
     484
    ],
    "mode": "RGB",
-   "route": "replace 59000.png in MLaunch_ALL_Images.zip (menu preview, imageIdModel 951)",
+   "route": "design input only -- do not install directly; shipped preview is motif-free text art in the bundle MLaunch_ALL_Images.zip",
    "accent_apps_map_listed_zip": false,
-   "builder_note": "zip hash changes: bundle-manifest must be regenerated; accent-apps.map unaffected (this zip is not listed)"
+   "builder_note": "any refresh goes through the bundle builder + hash pin, never a hand swap of this design file"
   },
   {
    "path": "previews/MTemps-59000.png",
-   "sha256": "5805c6059ce87b21d276606cccd1cdde35b646d4e999df0d3d47ac33f69753e3",
-   "bytes": 34524,
+   "sha256": "7e1fdeef7a5fdb9ba2b7131d3bdaab760736a92010ea12efc7662b9bd7c79f79",
+   "bytes": 31605,
    "size": [
     549,
     484
    ],
    "mode": "RGB",
-   "route": "replace 59000.png in MTemps_ALL_Images.zip (menu preview, imageIdModel 951)",
+   "route": "design input only -- do not install directly; shipped preview is motif-free text art in the bundle MTemps_ALL_Images.zip",
    "accent_apps_map_listed_zip": false,
-   "builder_note": "zip hash changes: bundle-manifest must be regenerated; accent-apps.map unaffected (this zip is not listed)"
+   "builder_note": "any refresh goes through the bundle builder + hash pin, never a hand swap of this design file"
   },
   {
    "path": "previews/MStrobe-59000.png",
-   "sha256": "8c625833f7201f088b9000af98f6e808de6030b53123f0757667c23589abb979",
-   "bytes": 31169,
+   "sha256": "47dcebb0f9e248c3e628d25ef543db5ebee115beaa8bcca6ecadaa657862113b",
+   "bytes": 28242,
    "size": [
     549,
     484
    ],
    "mode": "RGB",
-   "route": "replace 59000.png in MStrobe_ALL_Images.zip (menu preview, imageIdModel 951)",
+   "route": "design input only -- do not install directly; shipped preview is motif-free text art in the bundle MStrobe_ALL_Images.zip",
    "accent_apps_map_listed_zip": false,
-   "builder_note": "zip hash changes: bundle-manifest must be regenerated; accent-apps.map unaffected (this zip is not listed)"
+   "builder_note": "any refresh goes through the bundle builder + hash pin, never a hand swap of this design file"
   },
   {
    "path": "previews/MTools-59000.png",
-   "sha256": "9ab33b6f2f7e2f461ba406ccc3c8364c94a040c22da56485f5b00070ea3b4cfc",
-   "bytes": 28438,
+   "sha256": "5dfec63faeee7bcf3912caf4cc2fbc060a27cdda110340eee5476f028657a901",
+   "bytes": 25493,
    "size": [
     549,
     484
    ],
    "mode": "RGB",
-   "route": "replace 59000.png in MTools_ALL_Images.zip (menu preview, imageIdModel 951)",
+   "route": "design input only -- do not install directly; shipped preview is motif-free text art in the bundle MTools_ALL_Images.zip",
    "accent_apps_map_listed_zip": false,
-   "builder_note": "zip hash changes: bundle-manifest must be regenerated; accent-apps.map unaffected (this zip is not listed)"
+   "builder_note": "any refresh goes through the bundle builder + hash pin, never a hand swap of this design file"
   },
   {
    "path": "previews/MService-59000.png",
-   "sha256": "3cd4471b2e67f250dc9002db1934fa80fa7251bdd7832517e8514cddb5fabbb3",
-   "bytes": 31778,
+   "sha256": "409cbee17db540a1742788ef51b411044d5a5cabddc35b241e2e993c1b2915b7",
+   "bytes": 28842,
    "size": [
     549,
     484
    ],
    "mode": "RGB",
-   "route": "replace 59000.png in MService_ALL_Images.zip (menu preview, imageIdModel 951)",
+   "route": "design input only -- do not install directly; shipped preview is motif-free text art in the bundle MService_ALL_Images.zip",
    "accent_apps_map_listed_zip": false,
-   "builder_note": "zip hash changes: bundle-manifest must be regenerated; accent-apps.map unaffected (this zip is not listed)"
+   "builder_note": "any refresh goes through the bundle builder + hash pin, never a hand swap of this design file"
   },
   {
    "path": "previews/SaveDiag-59000.png",
-   "sha256": "368384a6704920300ea3080f0c87234c8de1de05ca2f4377126edc27dfe15e90",
-   "bytes": 40748,
+   "sha256": "71ad22b7c29ff68914a3f18d3cc0bcbae554cb324c0386bdabf476c370dad44e",
+   "bytes": 38034,
    "size": [
     549,
     484
    ],
    "mode": "RGB",
-   "route": "replace 59000.png in SaveDiag_ALL_Images.zip (menu preview, imageIdModel 951)",
+   "route": "design input only -- do not install directly; shipped preview is motif-free text art in the bundle SaveDiag_ALL_Images.zip",
    "accent_apps_map_listed_zip": false,
-   "builder_note": "zip hash changes: bundle-manifest must be regenerated; accent-apps.map unaffected (this zip is not listed)"
+   "builder_note": "any refresh goes through the bundle builder + hash pin, never a hand swap of this design file"
   },
   {
    "path": "previews/Airplay-59000.png",
-   "sha256": "f65a4e62d3b98aa32e3c47145a0dfb1aee38a3e490b880767f206dc6b429cbba",
-   "bytes": 29075,
+   "sha256": "424c088e642acce7addcdfe8b0966b4358d32428f17d2e826725c7d92f636450",
+   "bytes": 26155,
    "size": [
     549,
     484
    ],
    "mode": "RGB",
-   "route": "replace 59000.png in Airplay_ALL_Images.zip (menu preview, imageIdModel 951)",
+   "route": "design input only -- do not install directly; shipped preview is motif-free text art in the bundle Airplay_ALL_Images.zip",
    "accent_apps_map_listed_zip": false,
-   "builder_note": "zip hash changes: bundle-manifest must be regenerated; accent-apps.map unaffected (this zip is not listed)"
+   "builder_note": "any refresh goes through the bundle builder + hash pin, never a hand swap of this design file"
   },
   {
    "path": "previews/BM3-59000.png",
-   "sha256": "3f5669ae77d4cd71463783cf13f8989246def1a853075894cb6e41cdff696864",
-   "bytes": 25508,
+   "sha256": "c4774011316f0828c1c1434c43f54cd1c6555a1349df707afd5c68076cd872bd",
+   "bytes": 22550,
    "size": [
     549,
     484
    ],
    "mode": "RGB",
-   "route": "replace 59000.png in BM3_ALL_Images.zip (menu preview, imageIdModel 951)",
+   "route": "design input only -- do not install directly; shipped preview is motif-free text art in the bundle BM3_ALL_Images.zip",
    "accent_apps_map_listed_zip": false,
-   "builder_note": "zip hash changes: bundle-manifest must be regenerated; accent-apps.map unaffected (this zip is not listed)"
+   "builder_note": "any refresh goes through the bundle builder + hash pin, never a hand swap of this design file"
   },
   {
    "path": "previews/MGFlasher-59000.png",
-   "sha256": "3f5669ae77d4cd71463783cf13f8989246def1a853075894cb6e41cdff696864",
-   "bytes": 25508,
+   "sha256": "c4774011316f0828c1c1434c43f54cd1c6555a1349df707afd5c68076cd872bd",
+   "bytes": 22550,
    "size": [
     549,
     484
    ],
    "mode": "RGB",
-   "route": "replace 59000.png in MGFlasher_ALL_Images.zip (menu preview, imageIdModel 951)",
+   "route": "design input only -- do not install directly; shipped preview is motif-free text art in the bundle MGFlasher_ALL_Images.zip",
    "accent_apps_map_listed_zip": false,
-   "builder_note": "zip hash changes: bundle-manifest must be regenerated; accent-apps.map unaffected (this zip is not listed)"
+   "builder_note": "any refresh goes through the bundle builder + hash pin, never a hand swap of this design file"
   },
   {
    "path": "previews/SportDeck-59000.png",
-   "sha256": "57ed31cb51b59eeb5f1a75d0c2ee6ab31ceba742a16fd1294bf6445e6c8fb0f6",
-   "bytes": 60448,
+   "sha256": "77f5298f00e1964a57c29430228f7d15e8e4a9cb06acf8b5ed6e4bef48809758",
+   "bytes": 56829,
    "size": [
     1260,
     461
    ],
    "mode": "RGBA",
-   "route": "replace 59000.png in SportDeck_ALL_Images.zip (menu preview, imageIdModel 951)",
+   "route": "design input only -- do not install directly; shipped preview is motif-free text art in the bundle SportDeck_ALL_Images.zip",
    "accent_apps_map_listed_zip": false,
-   "builder_note": "zip hash changes: bundle-manifest must be regenerated; accent-apps.map unaffected (this zip is not listed)"
+   "builder_note": "any refresh goes through the bundle builder + hash pin, never a hand swap of this design file"
   }
  ]
 }

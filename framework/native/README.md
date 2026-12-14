@@ -16,7 +16,7 @@ been QNX-compiled; no car artifact exists.**
 - `src/plugin_stub.c` — link-shape stub: sole export `pluginAppInfo`
   under `-fvisibility=hidden`; replaced by the real RHMI C++ plugin
   on the QNX port. Never staged.
-- `tests/vectors.txt` — 2,839 shared vectors (phase 7 count); `tests/test_native.c`
+- `tests/vectors.txt` — 2,843 shared vectors (Phase 17 fix3); `tests/test_native.c`
   prints canonical lines, `framework/tests/test_phase5_native.py`
   generates the same lines from Python and diffs exactly (gcc + clang).
 - `Makefile`, `CMakeLists.txt` — host-stub and QNX modes.
@@ -24,7 +24,8 @@ been QNX-compiled; no car artifact exists.**
 ## Run
 ```sh
 make -C framework/native test     # host build + nm/soname gates + vectors
-make -C framework/native qnx      # REFUSED here: no qcc (correct)
+make -C framework/native qnx      # REFUSED: no real QNX payload build (0/15)
+make -C framework/native qnx-stub # stub link shape only, NOT a payload; refuses without qcc 4.4.2 + pinned pair
 cmake -S framework/native -B /tmp/mdeck-native && cmake --build /tmp/mdeck-native
 ```
 
@@ -35,9 +36,9 @@ cmake -S framework/native -B /tmp/mdeck-native && cmake --build /tmp/mdeck-nativ
 | C++ variant | `_gpp -lang-c++ -Wc,-std=gnu++98` (`build.sh:22`) | + `-D_QNX_SOURCE -mno-unaligned-access` (`build.sh:22`) | `_gpp gnu++98` (`tools/build.sh:36`) | iDriveDeck line |
 | Worker link | `worker()` HSFZ+MOST `-lm -lsocket` (`build.sh:32`) | same shape (`build.sh:27`) | diagbridge MOST (`tools/build.sh` bridge) | HSFZ-only (NBT-AAD rule), `-lm -lsocket` on QNX |
 | Plugin link | `-fPIC -shared -fno-exceptions --allow-shlib-undefined -soname` (`build.sh:46`) | same shape | + `-fvisibility=hidden`, `--exclude-libs,ALL` (`tools/build.sh:37-38,83`) | all of it; sole export `pluginAppInfo` |
-| Post-link gate | — | `nm -D -u \| grep bd_` (`build.sh:115`) | aeabi count + export list (`tools/build.sh:90-93`) | nm gate adapted to `mdeck_`, exact export list |
+| Post-link gate | — | `nm -D -u \| grep bd_` (`build.sh:115`) | aeabi count + export list (`tools/build.sh:90-93`) | nm gate adapted to `mdeck_`/`mw_`, exact export list |
 | Licence gate | framework-pair refusal (`build.sh:9-11`) | same (`build.sh:9-11`) | `qcc -V` or exit (`tools/build.sh:132`) | both refusals, in `qnx-check` |
-| Strobe gates | `MSTROBE_GATES` default 0 (`build.sh:97-99`) | BEAMer worker | — | gates in logic; Makefile macro `=1` is **not referenced** by MDeck C source (no bypass either way) |
+| Strobe gates | `MSTROBE_GATES` default 0 (`build.sh:97-99`) | BEAMer worker | — | gates in logic; macro `=1` consumed by `mdeck_workers.c` `#error` guard since Phase 17 (`=0` refuses to compile, no ungated build) |
 | Static helper | `fileops.c -static` (`build.sh:122`) | `fileops.c -static` (`build.sh:47`) | — | porter step (QNX-PORT.md), not host-built |
 
 `-mno-unaligned-access` is ARM-only: host gcc/clang on x86 reject it
@@ -58,8 +59,8 @@ launch/accent are placeholder plans only, tune is placeholder-only
 without captured vendor+twin evidence, and there are no native
 History/CBS sequence ports (standalone plans fail closed; see
 missing list below). Mirrored in `mdeck/workers.py`.
-1,274 shared vectors
-(`tests/vectors_workers.txt`, 980 unique) byte-identical
+1,385 shared vectors
+(`tests/vectors_workers.txt`, 1,048 unique; Phase 17 fix3 +27) byte-identical
 gcc == clang == Python; gcc ASan+UBSan clean (`make test-asan`;
 clang sanitizer runtimes absent on this box). Spec + citations:
 `docs/phase9-native-workers.md`, `docs/phase12-fix2-f90.md`

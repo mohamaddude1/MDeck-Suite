@@ -64,18 +64,99 @@ def _read(path):
         return ""
 
 
+def _strip_c_comments(text, strip_literals=False):
+    """Remove /* */ and // comments (Phase 15 D-L6: a name in
+    a comment is not a declaration, definition or harness
+    use).  With strip_literals, string/char literal contents
+    go too (Phase 16 R-L3: "\\"mw_fake(int);\\"" declares
+    nothing); _harness_kinds keeps literals because the kind
+    names live in strcmp strings.  The audit stays textual --
+    labelled as such in audit_native() -- but a comment- or
+    string-only regression no longer passes it."""
+    out, i, n = [], 0, len(text)
+    while i < n:
+        if text.startswith("/*", i):
+            j = text.find("*/", i + 2)
+            i = n if j < 0 else j + 2
+            out.append(" ")
+        elif text.startswith("//", i):
+            j = text.find("\n", i)
+            i = n if j < 0 else j
+        elif text[i] in "\"'":
+            quote, j = text[i], i + 1
+            while j < n:
+                if text[j] == "\\":
+                    j += 2
+                    continue
+                if text[j] == quote:
+                    j += 1
+                    break
+                j += 1
+            out.append('""' if strip_literals else text[i:j])
+            i = j
+        else:
+            out.append(text[i])
+            i += 1
+    return "".join(out)
+
+
+def _strip_hash_comments(text):
+    """Strip full-line and trailing # comments (Makefile and
+    CMake; Phase 16 R-L3: `FOO=bar # -V4.4.2,...` is not a
+    gate).  A # inside single/double quotes or escaped \\#
+    is kept, so quoted refusal/banner needles still count."""
+    out_lines = []
+    for line in text.splitlines():
+        buf, quote, i = [], None, 0
+        while i < len(line):
+            ch = line[i]
+            if quote:
+                buf.append(ch)
+                if ch == "\\" and i + 1 < len(line):
+                    buf.append(line[i + 1])
+                    i += 2
+                    continue
+                if ch == quote:
+                    quote = None
+                i += 1
+            elif ch in "\"'":
+                quote = ch
+                buf.append(ch)
+                i += 1
+            elif ch == "\\" and i + 1 < len(line) \
+                    and line[i + 1] == "#":
+                buf.append("#")
+                i += 2
+            elif ch == "#":
+                break
+            else:
+                buf.append(ch)
+                i += 1
+        out_lines.append("".join(buf))
+    return "\n".join(out_lines)
+
+
+# Back-compat name (Phase 15 tests/callers).
+_strip_make_comments = _strip_hash_comments
+
+
 def _declared(header_text):
-    return set(re.findall(r"\b(mw_\w+|mdeck_\w+)\s*\(", header_text))
+    return set(re.findall(
+        r"\b(mw_\w+|mdeck_\w+)\s*\(",
+        _strip_c_comments(header_text, strip_literals=True)))
 
 
 def _defined(source_text):
     return set(re.findall(
         r"^(?:static\s+)?[\w\*\s]+?\b(mw_\w+|mdeck_\w+)\s*"
-        r"\([^;]*\)\s*\{", source_text, re.M))
+        r"\([^;]*\)\s*\{",
+        _strip_c_comments(source_text, strip_literals=True), re.M))
 
 
 def _harness_used(harness_text):
-    return set(re.findall(r"\b(mw_\w+|mdeck_\w+)\s*\(", harness_text))
+    return set(re.findall(
+        r"\b(mw_\w+|mdeck_\w+)\s*\(",
+        _strip_c_comments(harness_text, strip_literals=True)))
 
 
 def _vector_kinds(vector_text):
@@ -91,7 +172,7 @@ def _vector_kinds(vector_text):
 
 def _harness_kinds(harness_text):
     return set(re.findall(r'strcmp\(kind, "([a-z_0-9]+)"\)',
-                          harness_text))
+                          _strip_c_comments(harness_text)))
 
 
 def _audit_unit(root, header, source, harness, vectors):
@@ -136,13 +217,75 @@ MAKEFILE_GATES = (
     ("exclude-libs plugin link", "--exclude-libs,ALL"),
     ("allow-shlib-undefined plugin link", "--allow-shlib-undefined"),
     ("soname plugin link", "-soname,libMDeckCodes.so"),
-    ("MStrobe gates compiled in", "MSTROBE_GATES = 1"),
+    ("MSTROBE_GATES=1 in Makefile (consumed by "
+     "mdeck_workers.c #error guard, Phase 17)",
+     "MSTROBE_GATES = 1"),
+    ("QNX_HOST/usr/bin qcc lookup (upstream PATH prepend)",
+     "$(QNX_HOST)/usr/bin/qcc"),
+    ("nm-absent refusal, not silent (Phase 17)",
+     "REFUSED: arm-unknown-nto-qnx6.5.0eabi-nm not found"),
     ("qcc licence refusal", "REFUSED: qcc not found"),
     ("unlicensed qcc refusal", "REFUSED: qcc present but unlicensed"),
     ("framework-pair refusal", "REFUSED: missing private framework"),
-    ("nm undefined-project-symbol gate", "imports an unlinked mdeck_"),
+    ("nm undefined-project-symbol gate (mdeck_/mw_)",
+     "imports an unlinked mdeck_"),
     ("sole-export nm gate", "want exactly [pluginAppInfo]"),
     ("ASan+UBSan workers target", "-fsanitize=address,undefined"),
+    # Phase 15 D-M6 surfaces (Phase 16 R-L3: audit alone must
+    # catch an M6 regression, not only the Phase 15 test).
+    ("qnx payload refusal target (M6)", "qnx: qnx-check"),
+    ("qnx payload refusal text (M6)",
+     "REFUSED: no real QNX payload build exists yet"),
+    ("qnx-stub target gated on qnx-check (M6)",
+     "qnx-stub: qnx-check"),
+    ("qnx-stub banner (M6)", "QNX STUB link-shape only"),
+    ("bounded qcc 4.4.2 token parse (R-L1)",
+     r"(?<![0-9.])4\.4\.2(?![0-9]|\.[0-9])"),
+    ("pinned pair hash libAppFramework (M6)",
+     "085b7f2a9f96734be51621a70a04c24d01525eb"
+     "5e9852f45c845a7d2f4ae4c67"),
+    ("pinned pair hash libCoreFramework (M6)",
+     "56705e56c349d9ae57a7782bd39b795cfc01391"
+     "ba8ff155046f32fbe8ffad2cb"),
+)
+
+# CMake mirror gates (Phase 16 R-M1/R-L3): MDECK_QNX refuses
+# like `make qnx`, MDECK_QNX_STUB is the banner-labelled stub,
+# both behind the same qcc/pair gates.  Needles are checked
+# against comment-stripped CMakeLists.txt.
+CMAKE_GATES = (
+    ("MDECK_QNX_STUB stub option", "option(MDECK_QNX_STUB"),
+    ("qcc not-found refusal", "REFUSED: qcc not found"),
+    ("unlicensed qcc refusal",
+     "REFUSED: qcc present but unlicensed"),
+    ("bounded qcc 4.4.2 token parse (R-L1)",
+     r"(^|[^0-9.])4\\.4\\.2($|[^0-9.]|\\.[^0-9]|\\.$)"),
+    ("bounded-token refusal text",
+     "does not report 4.4.2 as a"),
+    ("framework-pair missing refusal",
+     "REFUSED: missing private framework"),
+    ("framework-pair sha256 check", "file(SHA256"),
+    ("pinned pair hash libAppFramework",
+     "085b7f2a9f96734be51621a70a04c24d01525eb"
+     "5e9852f45c845a7d2f4ae4c67"),
+    ("pinned pair hash libCoreFramework",
+     "56705e56c349d9ae57a7782bd39b795cfc01391"
+     "ba8ff155046f32fbe8ffad2cb"),
+    ("qnx payload refusal text (M6 mirror)",
+     "REFUSED: no real QNX payload build exists yet"),
+    ("qnx-stub banner (M6 mirror)",
+     "QNX STUB link-shape only"),
+    ("qcc C variant 4.4.2 gcc_ntoarmv7le",
+     "-V4.4.2,gcc_ntoarmv7le"),
+    ("post-link nm gate script", "cmake/nm_gate.cmake"),
+    ("NBTEVO_FRAMEWORKS_DIR env fallback (Phase 17)",
+     "ENV{NBTEVO_FRAMEWORKS_DIR}"),
+    ("QNX_HOST/usr/bin qcc hint (Phase 17)",
+     "${_mdeck_qnx_host}/usr/bin"),
+    ("no porter-dir rpath in stub (Phase 17)",
+     "SKIP_BUILD_RPATH TRUE"),
+    ("MSTROBE_GATES=1 compile definition (Phase 17)",
+     "add_compile_definitions(MSTROBE_GATES=1)"),
 )
 
 
@@ -164,9 +307,13 @@ def audit_native(framework_root=None):
     logic_unit = _audit_unit(
         native, "include/mdeck_logic.h", "src/mdeck_logic.c",
         "tests/test_native.c", "tests/vectors.txt")
-    makefile = _read(native / "Makefile")
+    makefile = _strip_hash_comments(_read(native / "Makefile"))
     gates = [{"gate": name, "present": needle in makefile}
              for name, needle in MAKEFILE_GATES]
+    cmakelists = _strip_hash_comments(
+        _read(native / "CMakeLists.txt"))
+    cmake_gates = [{"gate": name, "present": needle in cmakelists}
+                   for name, needle in CMAKE_GATES]
     qcc = shutil.which("qcc")
     go = shutil.which("go")
     pair = [native / "frameworks" / "libAppFramework.A.so",
@@ -206,12 +353,16 @@ def audit_native(framework_root=None):
                      f"{logic_unit['vector_total']} vectors "
                      f"({logic_unit['vector_unique']} unique), "
                      f"edge-only={list(LOGIC_EDGE_ONLY)}"},
-        {"item": "Makefile QNX flag/refusal/nm gates present",
-         "status": "pass" if all(g["present"] for g in gates)
+        {"item": "Makefile/CMake QNX flag/refusal/nm gates "
+                 "present",
+         "status": "pass" if all(
+             g["present"] for g in gates + cmake_gates)
          else "gap",
          "evidence": f"{sum(g['present'] for g in gates)}/"
-                     f"{len(gates)} gates; missing="
-                     f"{[g['gate'] for g in gates if not g['present']]}"},
+                     f"{len(gates)} Makefile + "
+                     f"{sum(g['present'] for g in cmake_gates)}/"
+                     f"{len(cmake_gates)} CMake gates; missing="
+                     f"{[g['gate'] for g in gates + cmake_gates if not g['present']]}"},
         {"item": "licensed QNX SDP 6.5 qcc on this box",
          "status": "blocked" if not qcc else "gap",
          "evidence": "qcc not found (correct refusal state; SDP "
@@ -244,10 +395,14 @@ def audit_native(framework_root=None):
                      "needs the maintainer-approved parked session"},
     ]
     return {
+        "audit_method": "textual (C comments/string literals "
+                        "and Makefile/CMake comments stripped; "
+                        "not a compiler proof)",
         "framework_root": str(root),
         "workers": workers_unit,
         "logic": logic_unit,
         "makefile_gates": gates,
+        "cmake_gates": cmake_gates,
         "qcc_present": bool(qcc),
         "go_present": bool(go),
         "framework_pair_present": pair_present,
@@ -349,7 +504,7 @@ SDP_ROUTES = (
                    "idd-pair-from-hu")},
     {"route": "E. Cross-compile approximation (clang/gcc ARM shims)",
      "status": "closed: upstream-discouraged, UNVERIFIED",
-     "cost": "$0 and worth it",
+     "cost": "$0 and not worth it (closed shim route)",
      "next": "none; listed so it is consciously closed, not "
              "rediscovered",
      "forbidden": "header shims / soname stubs / soft-FP workarounds "

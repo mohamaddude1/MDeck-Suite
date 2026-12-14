@@ -1,28 +1,29 @@
 # MDeck Suite
 
-Phase 13 INTEGRATION PC build, 2026-12-14 (teams + 4 auditors
-A-D + fix teams logic/installer/UI + slim-conditional +
-integration; `docs/phase13-integration.md`; Phase 12 record
-`docs/phase12-integration.md` historical) (named by the maintainer; deep build cycles).
-**Canonical installable bundles 9.3.10-rc1 slim (conditional default
-260-270, not 'clean' -- packages/trademark/provenance residuals
-narrowed: motif-free MDeck art + iDriveDeck source-sourced
-manifest/DescFile, 6 packages-inference files remain,
-8,862,743 B, 120 entries, sha256 `f00c1730000d13ebe9f2429a77e9f69408167f372cee9481e8a3f17ab0c9f6a1`) + full (personal-only, 18,638,237 B, 215 entries, sha256 `72e8b1f2e6d7af7b7bebf6e3596a848b21220f0df6b8cbddb3ff5ed0e3f0092b`)** exist, superseding
-9.3.9/9.3.7/9.3.6/9.3.5/9.3.4/9.3.3/9.3.2/9.3.1/9.3.0/9.2.1-rc1 (evidence only
+Phase 16 INTEGRATION PC build, 2026-12-14 (teams 1/2/3 +
+integration; `docs/phase16-integration.md`; Phase 15 record
+`docs/phase15-integration.md` historical) (named by the maintainer; deep build cycles).
+**Canonical installable bundles 9.3.13-rc1 slim (conditional default
+260-270, not 'clean' -- MBoost/MShift Cal image packs
+source-generated, MStrobe pack partial (20/26 entries
+regenerated, 6 button/hint entries carved verbatim, pack stays
+cal-carved), per-pack exact font disclosure, slim carved
+28 -> 26 (25 ELF + MStrobe pack), 4 packages-inference files +
+trademark residuals remain, 8,904,574 B, 120 entries, sha256 `5e35578615e37dabe51dd8e1376c2a6d5fb491d271e6cb7b2c72fbe766ad5a48`) + full (personal-only, 18,680,503 B, 215 entries, sha256 `2fd7935d8101461b06527a43113bdaef9b858823314450f7a3e8d34eaae71df8`)** exist, superseding
+9.3.12/9.3.11/9.3.10/9.3.9/9.3.7/9.3.6/9.3.5/9.3.4/9.3.3/9.3.2/9.3.1/9.3.0/9.2.1-rc1 (evidence only
 in dist/, installer refuses to install them, rollback with own
-bundle allowed for 9.3.0-9.3.9; `dist/SUPERSEDED.txt`); candidate **11/11**, car-proven **0/11**, MDeck-native QNX **0/15**, overall judgement **60-70%** to car-proven v1 — unchanged band, not raised: Phase 13 closed the A-D audit findings (hand-back flags, stale renders, export prepare.py/installer-exe exclusion, FIFO cross-filesystem move) and narrowed slim conditionality, but added no car proof and no native payload; cap remains 0/11, HealthOwlFS W20204I load unproven, SDP/native 0/15 UNVERIFIED, 273/twin-bank/MStrobe-gates-compiled-in missing, the maintainer decisions (parked session, extras/launcher, tune vendor, AirPlay, hero, signing counter allocation A13-A2).
-Tests ci.sh **791 tests exit 0** (invariants + native logic **2,839 total / 2,663 unique** + workers **1,274 total / 980 unique** parity vectors gcc/ASan+UBSan) + bundle/installer **147/147** (16+19+20+9+19+16+13+10+15+10) = **938**; signing suite **9/9**; UI checker **ALL CHECKS PASS** (HU touch 18/18, installer 7/7, dims 26/26, contrast 36/36 night + 36/36 day, focus 25/25, state focus 99/99 +6 redirect +20 N/A = 125, state dims 38/38, hero band, hit-slop 18/18, parity 18/18, grid/focus-pixel 50/50/primary-fill-rail 76/76/bundle-rail 11/11/font-floor/terminology/gallery/self-test). Sidecars `sha256sum -c` OK both, builder
+bundle allowed for 9.3.0-9.3.12; `dist/SUPERSEDED.txt`); candidate **11/11**, car-proven **0/11**, MDeck-native QNX **0/15**, overall judgement **60-70%** to car-proven v1 — unchanged band, not raised: Phase 16 closed the Phase 15 re-audit residuals (nested-tag connector id, pin-slot rebind forms, nested-zip container fields, per-pack font disclosure, provenance renames, CMake QNX gates/bounded qcc token, UI location pins/day tag) and narrowed slim carved provenance 28 -> 26, but added no car proof and no native payload; cap remains 0/11, HealthOwlFS W20204I load unproven, SDP/native 0/15 UNVERIFIED, 273/twin-bank/MStrobe-gates-compiled-in missing, the maintainer decisions (parked session, extras/launcher, tune vendor, AirPlay, hero, signing counter allocation, export push, installer-exe distribution intent / RB17-01 notice surface).
+Tests ci.sh **878 tests exit 0** (invariants + native logic **2,839 total / 2,663 unique** + workers **1,358 total / 1,026 unique** parity vectors gcc/ASan+UBSan) + bundle/installer **196/196** (16+19+20+9+19+16+13+10+15+10+9+8+15+9+8) = **1074**; signing suite **40/40**; porter readiness **10/10**; UI checker **ALL CHECKS PASS** (HU touch 18/18, installer 7/7, dims 26/26, contrast 36/36 night + 36/36 day, focus 25/25, state focus 99/99 +6 redirect +20 N/A = 125, state dims 38/38, hero band, hit-slop 18/18, parity 18/18, grid/focus-pixel 50/50/primary-fill-rail 76/76/bundle-rail 11/11/font-floor/terminology/gallery/self-test). Sidecars `sha256sum -c` OK both (27/27 in dist/), builder
 `verify` 0 problems both, rebuild byte-identical both
-(slim PYTHONHASHSEED=999, full PYTHONHASHSEED=42, cmp clean vs dist at Phase 13 integration). Host RC **13.0.0-rc1** (36,937 B, sha256 `6e4d873bb16ec9c28e63353507cda0629482e8a0e30d92dd13c6e3f9bccdc0b7`, 65 entries, UNSIGNED).
-Hero artwork: the maintainer-supplied PNGWing F90 lineart implemented design-only (screens 01/11/21/25, hero-car, states/gallery) as reference/personal art — **no redistribution licence**, depicts 2021 **LCI not pre-LCI**, likeness **UNVERIFIED**; source/derived art gitignored (`design/hero-src/`, `design/hero-art/`), **out of slim and full bundles and the public export**, builder hash-pins the motif-free Phase 13 car picture (`f12c3ff2…5530`) so hero art cannot enter a bundle silently; full/personal inclusion **not added**, the maintainer decision pending (`design/HERO-LICENCE.md`). NBT-AAD/Android Auto is **foreign via NBTApps, detection-only**: MDeck never installs/updates/removes/renumbers/manages it, ships no second Android Auto path and no HUD/cluster sender, diagnostics HSFZ-only. FLM01 channel map is car-proven 2026-12-14 at map tier only
+(slim PYTHONHASHSEED=999, full PYTHONHASHSEED=42, cmp clean vs dist at Phase 16 integration). Host RC **15.0.0-rc1** (36,930 B, sha256 `035f9a702671bafc1e2710173eb83c21d398561e67ff178c3cf21e242aea4f6a`, 65 entries, UNSIGNED; unchanged, no writeops logic change in Phase 16).
+Hero artwork: the maintainer-supplied PNGWing F90 lineart implemented design-only (screens 01/11/21/25, hero-car, states/gallery) as reference/personal art — **no redistribution licence**, depicts 2021 **LCI not pre-LCI**, likeness **UNVERIFIED**; source/derived art gitignored (`design/hero-src/`, `design/hero-art/`), **out of slim and full bundles and the public export**, builder hash-pins the motif-free car picture (`f12c3ff2…5530`) so hero art cannot enter a bundle silently; full/personal inclusion **not added**, the maintainer decision pending (`design/HERO-LICENCE.md`). NBT-AAD/Android Auto is **foreign via NBTApps, detection-only**: MDeck never installs/updates/removes/renumbers/manages it, ships no second Android Auto path and no HUD/cluster sender, diagnostics HSFZ-only. FLM01 channel map is car-proven 2026-12-14 at map tier only
 (DRL CH1+CH10, low CH2+CH3+CH9, high CH5+CH7, cornering CH6,
 side marker CH4, CH8/CH11/CH12 nothing, NO front-indicator FLM
 channel -- mirror repeaters only), baked into host/native logic
 with pacing; upstream MStrobe execution and the renumbered set
-remain car-proven 0/11. Local only: nothing installed on the car, nothing
+remain car-proven 0/11. Windows installer-exe `framework/installer-exe/MDeck-Installer-9.3.13-rc1.exe` (15,839,744 B, sha256 `04c6c925167f74d806481eb9f60b1471e5f8f8714db59546ee6da05972ad3f4f`, UNSIGNED) now exists as a separate scope and embeds the canonical 9.3.13-rc1 slim bundle byte-identically; RB17-01 (its conditional/not-clean notice surface + Go-dependency licence text) is still open in that exe scope -- do not hand the exe to anyone until it is fixed there (`docs/phase17-fix2-licence.md`). Local only: nothing installed on the car, nothing
 pushed publicly, no authors contacted. Start here:
-`docs/phase13-integration.md`, `docs/installable-routes.md`,
+`docs/phase16-integration.md`, `docs/installable-routes.md`,
 `docs/user-guide.md`.
 
 One nicer, deduped iDrive 6 app suite for one exact car — 2019 BMW M5 F90
@@ -52,8 +53,8 @@ UI needs an SDP build). MStrobe ships gates OFF, labelled
 
 | Source | Pin | Licence |
 |---|---|---|
-| CalgonDD/Custom-ID6-Apps | clone `e1c34a20…` = tag v1.8.9; carved payload from private-build exe asserted v1.8.9 (exe == clone-HEAD build NOT proven) | MIT core; AirPlay receiver GPL-3.0 (separate program, personal-only, source mismatch) |
-| inotbarnacle/iDriveDeck | `9c947a55…` (docs say v0.7.20; not the tag) | MIT in `source/`; no root LICENSE. Slim/full ship SportDeck/RoadJet (+XDrive in full) manifest/DescFile from `source/`; lib/worker/images from `packages/*.zip` under a labelled licence-scope inference (6 slim files) — conditional, not cleared for public redistribution; ask upstream or rebuild from source |
+| CalgonDD/Custom-ID6-Apps | clone `e1c34a20…` = tag v1.8.9; carved payload from private-build exe asserted v1.8.9 (exe == clone-HEAD build NOT proven) | MIT core; seven image packs source-generated Phase 15/16 (Liberation Sans disclosed per pack), MStrobe pack partial-carved (6/26 entries) + all ELF still carved; AirPlay receiver GPL-3.0 (separate program, personal-only, source mismatch) |
+| inotbarnacle/iDriveDeck | `9c947a55…` (docs say v0.7.20; not the tag) | MIT in `source/`; no root LICENSE. Slim/full ship SportDeck/RoadJet manifest/DescFile/images from `source/` (+XDrive manifest/DescFile in full); lib/worker (and XDrive images in full) from `packages/*.zip` under a labelled licence-scope inference (4 slim files) — conditional, not cleared for public redistribution; ask upstream or rebuild from source |
 | mygse/dds-owldrive-mg1 | `13c2ecd0…` = v2.34, 2026-12-13 | MIT (DDS Performance) + inotbarnacle attribution, Barlow OFL |
 | NBT-AAD / CarPlayDeck parts | — | PolyForm Noncommercial: personal use only, keep Required Notice, never commercialise |
 
@@ -86,9 +87,9 @@ remain conditional (see Licences in `docs/user-guide.md`).
 - `design/` — 25 screens: 13 HU + 7 Windows installer (1280×800) + 5 HU first-run (1440×540); checker HU touch 18/18, installer 7/7, dims 26/26, contrast 36/36 night + 36/36 day, focus 25/25, state focus 99/99, state dims 38/38, day renders 25/25, SCREEN-SPECS.md + BINDING-CONTRACTS.md + EMULATOR-WALKTHROUGH.md + Phase 12 PNGWing lineart hero (design-only reference/personal, LCI not pre-LCI, likeness UNVERIFIED, no redistribution licence, out of bundles/public export, design/HERO-LICENCE.md + HERO-JUDGEMENT.md) + delivery gallery `design/gallery-contact-sheet.png` (3800×2430, all 25) + `design/GALLERY.md` + DESIGN.md + QA-UI.md; earlier sets in `design/phase1/`, `design/phase2/`
 - `docs/s63-did-capture.md`, `docs/flm01-test-protocol.md` — car-test protocols (no invented values)
 - `docs/payload-map.md` — every connector 260–274 mapped (Phase 4 classes A=0 B=12 C=1 D=0 E=2 superseded by Phase 9 addendum in that file), 255/255 cited paths mechanically verified
-- `docs/installable-routes.md` — canonical bundles evidence (Phase 13 banner in that file governs; current 9.3.10-rc1); `docs/installable-candidate.md` — superseded 9.1.1-rc1; `docs/phase9-native-workers.md` — write workers; `docs/phase10-fix-framework.md` / `docs/phase10-logic-fix.md` / `docs/phase10-ui-fix.md` — Phase 10 audit fixes; `design/QA-PHASE9-UI.md` — emulator write flows
+- `docs/installable-routes.md` — canonical bundles evidence (Phase 16 banner in that file governs; current 9.3.13-rc1); `docs/installable-candidate.md` — superseded 9.1.1-rc1; `docs/phase9-native-workers.md` — write workers; `docs/phase10-fix-framework.md` / `docs/phase10-logic-fix.md` / `docs/phase10-ui-fix.md` — Phase 10 audit fixes; `design/QA-PHASE9-UI.md` — emulator write flows
 - `docs/user-guide.md` — install/first-run/scan/boost/strobe/rollback/FAQ draft, gates marked
-- `framework/` — installer planner + staging/publish/rollback, gateway lease, HSFZ scan engine, F90 logic (bank-balance/scan/clear/strobe gates), simulated ECUs, 791 host tests (`./ci.sh` exit 0; coverage last measured at 478 tests: mdeck 94.64%, grand 94.20% — stale denominator, not re-measured Phase 13), writeops + native workers (1,274 total / 980 unique parity vectors; logic 2,839 / 2,663), E2E installer demo, payload policy, soak/fuzz, host RC bundle 13.0.0-rc1 (`framework/RELEASE-RC.md`), canonical installable bundles 9.3.10-rc1 slim/full (`framework/installable-routes/dist/`, bundle/installer tests in that dir), `framework/QNX-PORT.md`
+- `framework/` — installer planner + staging/publish/rollback, gateway lease, HSFZ scan engine, F90 logic (bank-balance/scan/clear/strobe gates), simulated ECUs, 878 host tests (`./ci.sh` exit 0; coverage last measured at 478 tests: mdeck 94.64%, grand 94.20% — stale denominator, not re-measured Phase 13), writeops + native workers (1,358 total / 1,026 unique parity vectors; logic 2,839 / 2,663), E2E installer demo, payload policy, soak/fuzz, host RC bundle 15.0.0-rc1 (`framework/RELEASE-RC.md`), canonical installable bundles 9.3.13-rc1 slim/full (`framework/installable-routes/dist/`, bundle/installer tests in that dir), `framework/QNX-PORT.md`
 
 ## Status / blockers (Phase 12 complete, PC only; Phase 11/10 sections below are historical — Phase 11 record `docs/phase11-integration.md`, superseded bundles 9.3.3-rc1 and older must not be installed)
 
@@ -171,7 +172,7 @@ MDeck 36-ECU registry presentation/selective modes in payload
 (asked set is exact-36, tiles/names are upstream's); MDeck
 UI/launcher shell in payload (upstream menus ship; 274 is
 CalgonDD's; design screens 01-25 are concept, labelled 9.3.x
-slim/full generically — exact bundle truth was 9.3.1-rc1 then, 9.3.10-rc1 now per this
+slim/full generically — exact bundle truth was 9.3.1-rc1 then, 9.3.13-rc1 now per this
 file and the user guide, runtime-cross-checked by the UI checker); MStrobe Park/speed gates compiled in (shipped gates OFF —
 parked discipline is the maintainer's until SDP rebuild); HealthOwlFS/
 ExhaustOwl load proof on W20204I (staged restart is the proof);

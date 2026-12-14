@@ -30,7 +30,7 @@ os.makedirs(STATES, exist_ok=True)
 DAY = dict(BG=(233, 238, 244), PANEL=(255, 255, 255),
            PANEL2=(219, 232, 246), LINE=(178, 194, 212),
            TXT=(13, 22, 36), MUT=(52, 68, 88), DIM=(70, 86, 106),
-           ACC=(0, 94, 184), OK=(0, 100, 60), FAULT=(178, 16, 52),
+           ACC=(0, 84, 168), OK=(0, 100, 60), FAULT=(178, 16, 52),
            WARN=(138, 62, 0))
 # hardcoded night fills -> day equivalents (layout D_* fills/track)
 REMAP = {(46, 24, 32): (252, 228, 233),    # fault fill
@@ -160,7 +160,11 @@ def _installer_tag(im, stem=''):
             d.text((100, y + 3), str(i + 1), font=font,
                    fill=DAY['MUT'], anchor='ma')
     font = ImageFont.truetype(F + 'NotoSansDisplay-SemiBold.ttf', 15)
-    d.text((356, 666), 'Day concept · switch trigger TBD · example values',
+    # RC15-03: y660, not 666 -- content card ends y656 and the
+    # focused-button outer ring starts y681 (buttons y688-7),
+    # so the 15px tag clears both; at 666 the 16-day focused
+    # Back ring obscured the tag's descenders.
+    d.text((356, 660), 'Day concept · switch trigger TBD · example values',
            font=font, fill=DAY['DIM'])
 
 SCREENS = [
@@ -238,7 +242,7 @@ def contact_sheet():
         d.rectangle([x + 8, y + 8, x + cw - 8, y + ch - 8],
                     outline=(178, 194, 212), width=2)
         d.text((x + 20, y + 14), stem + '-day.png',
-               fill=(0, 94, 184), font=small)
+               fill=(0, 84, 168), font=small)
         im = Image.open(os.path.join(STATES, stem + '-day.png')).convert('RGB')
         box_w, box_h = cw - 32, ch - label_h - 44
         im.thumbnail((box_w, box_h), Image.LANCZOS)

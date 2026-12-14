@@ -232,6 +232,8 @@ class ScanReport:
     results: list
     partial: bool = False
     mode: str = "full"
+    plan: object = None   # f90logic.ScanPlan bound to this run
+    # (collector path, Phase 17 D17-01); None for direct engine use
     def by_status(self, status):
         return [r for r in self.results if r.status == status]
     def render(self):
@@ -404,17 +406,23 @@ class ScanEngine:
         seen = {}
         for i in range(3, len(reply), 4):
             rec = (reply[i:i+3].hex().upper(), reply[i+3])
-            if rec[0] in seen and seen[rec[0]] != rec[1]:
-                # Same code, differing status (R8): contradictory
-                # reply, refused like the clear flow -- never two
-                # records for one code.  Exact duplicates dedupe.
+            if rec[0] in seen:
+                # Duplicate code, exact or differing status
+                # (Phase 17 D17-07): malformed reply, refused --
+                # same rule as f90logic.parse_dtc_reply /
+                # fault_details, so a reply cannot scan as
+                # "faults" yet refuse as a clear snapshot.
+                # One code, one record; evidence is never
+                # silently deduped.  No upstream duplicate rule
+                # exists in the clones; fail-closed is MDeck's.
                 r.dtcs = []
                 r.status = "refused"
                 r.detail = (f"malformed 59 reply: duplicate DTC "
-                            f"code {rec[0]} with differing status")
+                            f"code {rec[0]}"
+                            + (" with differing status"
+                               if seen[rec[0]] != rec[1] else ""))
                 return r
-            if rec[0] not in seen:
-                seen[rec[0]] = rec[1]; r.dtcs.append(rec)
+            seen[rec[0]] = rec[1]; r.dtcs.append(rec)
         r.status = "faults" if r.dtcs else "ok"
         if self.ident:
             for did in ALLOWED_DIDS:
@@ -423,7 +431,10 @@ class ScanEngine:
                     if rep[:3] == bytes([0x62, did >> 8, did & 0xFF]) \
                             and len(rep) <= 259:  # ident values are short;
                         r.ident[f"{did:04X}"] = rep[3:].hex()  # huge = corrupt
-                except TransportTimeout:
+                except Exception:
+                    # Ident is optional evidence: any transport
+                    # failure here (Phase 14) leaves ident absent,
+                    # never destroys the fault result above.
                     pass
         return r
 
@@ -432,10 +443,34 @@ class ScanEngine:
         ecus = registry.select(mode, group, address, previous)
         results, partial = [], False
         for i, ecu in enumerate(ecus):
-            if cancel is not None and cancel():
-                partial = True
-                break
-            results.append(self.scan_one(ecu))   # sequential, one at a time
+            if cancel is not None:
+                try:
+                    cancelled = cancel()
+                except Exception:
+                    # A broken cancel check fails closed (Phase
+                    # 14): stop partial rather than scan on blind.
+                    cancelled = True
+                if cancelled:
+                    partial = True
+                    break
+            try:
+                results.append(self.scan_one(ecu))
+            except Exception as e:
+                # Per-ECU isolation (Phase 14): an unexpected
+                # transport error on one ECU is that ECU
+                # unresolved, never the loss of the other 35
+                # results.  Sequential, one at a time, as before.
+                results.append(EcuResult(
+                    ecu.address, ecu.name, ecu.sgdb, "unresolved",
+                    detail=(f"transport error "
+                            f"{type(e).__name__}: "
+                            f"{_short_repr(str(e))} "
+                            "(not absent/dead)")))
             if progress:
-                progress(i + 1, len(ecus))
+                try:
+                    progress(i + 1, len(ecus))
+                except Exception:
+                    # Presentation callback: its failure must not
+                    # destroy scan evidence (Phase 14).
+                    pass
         return ScanReport(results, partial=partial, mode=mode)

@@ -674,43 +674,43 @@ flapvar 2 0
 flapvar 2 1
 flapvar 2 2
 flapvar 2 3
-strobe_step 0 100 50 1 0 0 1 0
+strobe_step 0 100 50 1 0 0 1 0 100000
 strobe_stop 0
 strobe_sess 0 1 0 0 1
-strobe_step 1 100 50 1 0 0 1 1
+strobe_step 1 100 50 1 0 0 1 1 200000
 strobe_stop 1
 strobe_sess 1 1 0 0 1
-strobe_step 3 100 50 1 0 0 1 3
+strobe_step 3 100 50 1 0 0 1 3 300000
 strobe_stop 3
 strobe_sess 3 1 0 0 1
-strobe_step 15 100 50 1 0 0 1 15
+strobe_step 15 100 50 1 0 0 1 15 400000
 strobe_stop 15
 strobe_sess 15 1 0 0 1
-strobe_step 48 100 50 1 0 0 1 48
+strobe_step 48 100 50 1 0 0 1 48 500000
 strobe_stop 48
 strobe_sess 48 1 0 0 1
-strobe_step 63 100 50 1 0 0 1 63
+strobe_step 63 100 50 1 0 0 1 63 600000
 strobe_stop 63
 strobe_sess 63 1 0 0 1
-strobe_step 192 100 50 1 0 0 1 192
+strobe_step 192 100 50 1 0 0 1 192 700000
 strobe_stop 192
 strobe_sess 192 1 0 0 1
-strobe_step 255 100 50 1 0 0 1 255
+strobe_step 255 100 50 1 0 0 1 255 800000
 strobe_stop 255
 strobe_sess 255 1 0 0 1
-strobe_step 256 100 50 1 0 0 1 255
+strobe_step 256 100 50 1 0 0 1 255 900000
 strobe_stop 256
 strobe_sess 256 1 0 0 1
-strobe_step 255 100 50 -1 0 0 1 255
-strobe_step 255 101 50 1 0 0 1 255
-strobe_step 255 100 0 1 0 0 1 255
-strobe_step 255 0 1 1 0 0 1 255
+strobe_step 255 100 50 -1 0 0 1 255 1000000
+strobe_step 255 101 50 1 0 0 1 255 1100000
+strobe_step 255 100 0 1 0 0 1 255 1200000
+strobe_step 255 0 1 1 0 0 1 255 1300000
 # FIX2: step confirm/session enforced; stop mask ignored
-strobe_step 15 100 50 1 0 0 0 15
-strobe_step 15 100 50 1 0 0 2 15
-strobe_step 15 100 50 1 0 0 1 0
-strobe_step 15 100 50 1 0 0 1 7
-strobe_step 0 100 50 1 0 0 1 0
+strobe_step 15 100 50 1 0 0 0 15 1400000
+strobe_step 15 100 50 1 0 0 2 15 1500000
+strobe_step 15 100 50 1 0 0 1 0 1600000
+strobe_step 15 100 50 1 0 0 1 7 1700000
+strobe_step 0 100 50 1 0 0 1 0 1800000
 strobe_stop 0
 strobe_stop 1
 accent 0 0 0 1 0 0 1
@@ -831,29 +831,29 @@ sport 22639 65520
 sport 22295 5000
 sport 16901 70000
 xd_reset
-xd_start 0 1 1 0 0 1
+xd_start 0 1 1 0 0 1 993360
 xd_reply 0 0
 xd_reset
-xd_start 1 0 1 0 0 1
+xd_start 1 0 1 0 0 1 993360
 xd_reply 1 -1
 xd_reply 1 -1
 xd_reply 0 1
 xd_reset
-xd_start 0 1 1 0 0 1
+xd_start 0 1 1 0 0 1 993360
 xd_reply 3 0
 xd_reset
-xd_start 0 1 1 0 0 1
+xd_start 0 1 1 0 0 1 993360
 xd_reply 2 -1
 xd_reset
-xd_start 0 0 1 0 0 1
+xd_start 0 0 1 0 0 1 993360
 xd_reset
-xd_start 0 -1 1 0 0 1
+xd_start 0 -1 1 0 0 1 993360
 xd_reset
-xd_start 0 1 1 0 0 0
+xd_start 0 1 1 0 0 0 993360
 xd_reset
-xd_start 0 1 0 0 0 1
+xd_start 0 1 0 0 0 1 993360
 xd_reset
-xd_start 0 1 1 0 0 1
+xd_start 0 1 1 0 0 1 993360
 xd_reply 1 -1
 xd_reply 1 -1
 xd_reply 1 -1
@@ -863,10 +863,10 @@ xd_reply 1 -1
 xd_reply 1 -1
 xd_reply 0 0
 xd_reset
-xd_start 0 1 1 0 0 1
+xd_start 0 1 1 0 0 1 993360
 xd_reply 0 1
 xd_reset
-xd_start 0 1 1 0 0 1
+xd_start 0 1 1 0 0 1 993360
 xd_reply 0 -1
 xd_reply -1 0
 xd_status
@@ -932,8 +932,8 @@ flap 0 0 2 -1 9999 9999 0
 flap 0 4 0 1 0 0 1
 flap 1 4 0 1 0 0 1
 flap 2 4 0 1 0 0 1
-strobe_step 64 100 50 1 0 0 1 64
-strobe_step 192 100 50 1 0 0 1 192
+strobe_step 64 100 50 1 0 0 1 64 1900000
+strobe_step 192 100 50 1 0 0 1 192 2000000
 strobe_sess 255 1 0 0 1
 strobe_sess 15 -1 0 0 1
 strobe_sess 15 1 0 0 0
@@ -957,8 +957,8 @@ cbs_before 3
 cbs_before 5
 # Phase 11 H2/M3: xDrive bounded polls + pending overwrite refused
 xd_reset
-xd_start 0 1 1 0 0 1
-xd_start 1 0 1 0 0 1
+xd_start 0 1 1 0 0 1 993360
+xd_start 1 0 1 0 0 1 993360
 xd_reply 0 -1
 xd_reply -1 -1
 xd_reply -1 -1
@@ -970,8 +970,8 @@ xd_reply -1 -1
 xd_reply -1 -1
 xd_reply -1 -1
 xd_reset
-xd_start 0 0 1 0 0 1
-xd_start 1 0 1 0 0 1
+xd_start 0 0 1 0 0 1 993360
+xd_start 1 0 1 0 0 1 993360
 xd_reply -1 -1
 xd_reply -1 -1
 xd_reply -1 -1
@@ -1197,11 +1197,11 @@ savediag 200000000 100 -
 savediag 200000000 64 -
 savediag 200000000 65 -
 xd_reset
-xd_start 0 1 1 0 0 1
+xd_start 0 1 1 0 0 1 993360
 xd_restore
 xd_reply 0 -1
 xd_reply 0 1
-xd_start 0 1 1 0 0 1
+xd_start 0 1 1 0 0 1 993360
 # Phase 12 fix2 (re-audit D R4/R6/R7/R8 parity)
 twin_stale 120000 100000 4000 4000 0 0 5000
 twin_stale 120000 100000 4000 0 0 0 1000
@@ -1277,8 +1277,8 @@ flm_pace 4 67 1500 0
 flm_pace 1 67 3400 0
 flm_pace 1 64 0 0
 # phase13 D-M2/D-L2/D-L3 regressions
-strobe_step 191 0 1 1 0 0 1 191
-strobe_step 191 50 10 1 0 0 1 191
+strobe_step 191 0 1 1 0 0 1 191 2100000
+strobe_step 191 50 10 1 0 0 1 191 2200000
 flm_channel 67 1 0
 flm_element 67 1 0
 flm_element 67 6 0
@@ -1290,3 +1290,117 @@ flm_pace 1 67 10250 0
 flm_pace 3 67 5000 0
 flm_pace 1 67 10500 0
 flm_pace 1 67 11000 0
+# phase14 twin bounds / da2e unknown selector / clear abandon
+twin -100000 450000 0 0 0 0
+twin -100001 100000 0 0 0 0
+twin 100000 450001 0 0 1 5000
+twin -500000 -600000 0 0 0 0
+twin_stale 100000 100000 0 0 0 0 60000
+twin_stale 100000 100000 0 0 0 0 60001
+da2ecal 0 6 4 1 1 -1 2 2 -1 3 3 -1
+da2ecal 0 0 4 1 1 -1 2 2 1 3 3 5
+da2ecal 0 0 4 0 0 -1 2 2 1 3 3 5
+da2ecal 0 0 4 0 0 2 2 2 1 3 3 5
+da2ecal 0 6 -1 1 1 2 2 2 1 3 3 5
+clear_reset
+clear_abandon
+clear_reset
+clear_start 18 2 1 0 0 1 2 2 1 0
+clear_abandon
+clear_abandon
+clear_start 19 3 1 0 0 1 3 3 1 0
+clear_abandon
+clear_reset
+clear_start 18 4 1 0 0 1 4 4 1 0
+clear_reply 2
+clear_reply 4
+clear_reply 0
+clear_reset
+clear_start 18 5 1 0 0 1 5 5 1 0
+clear_reply 2
+clear_abandon
+clear_reset
+clear_start 18 6 1 0 0 1 6 6 1 0
+clear_reply 0
+clear_reply 0
+clear_reply 4
+clear_reply 4
+clear_reply 4
+clear_reply 4
+clear_reply 4
+clear_abandon
+clear_retry
+# phase14 fix1 audit-D: flap NRC chain / 60C1 label / clear exhaustion / dark timed
+flapnrc 7f2f31 97 30
+flapnrc 7f2f22 97 30
+flapnrc 6f611e 97 30
+flapnrc 7f2f78 97 30
+flapnrc - 96 253
+flapnext 3 0 2 49 -1
+flapnext 3 0 2 34 -1
+flapnext 3 0 3 34 -1
+flapnext 3 0 4 -1 -1
+flapnext 3 0 0 -1 -1
+flapnext 3 0 2 -1 -1
+flapnext 3 1 0 -1 2
+flapnext 3 1 4 -1 2
+flapnext 3 2 3 34 0
+flapnext 3 2 0 -1 0
+flapnext 0 0 0 -1 -1
+flapnext 0 0 4 -1 -1
+flapnext 0 1 3 34 0
+flapnext 0 1 3 34 4
+flapnext 0 1 3 34 -1
+flapnext 0 1 0 -1 4
+flapnext 0 2 3 34 3
+flapnext 1 0 0 -1 -1
+flapnext 1 1 3 34 3
+flapnext 4 0 3 34 -1
+flap 0 0 0 1 0 0 0
+flap 0 3 0 1 0 0 0
+flapprobe -5 1 0 1 0 0 1
+flapprobe -1 1 0 1 0 0 1
+strobe_step 128 0 100 1 0 0 1 128 2300000
+strobe_step 191 0 50 1 0 0 1 191 2400000
+clear_reset
+clear_start 18 7 1 0 0 1 7 7 1 0
+clear_reply 2
+clear_reply 0
+clear_reply 0
+clear_reply 0
+clear_reply 4
+clear_reply 4
+clear_reply 4
+clear_reply 4
+clear_reply 4
+clear_abandon
+clear_retry
+clear_reply 0
+# Phase 17 fix3: identity gate / pacing / CBS took / twin equal
+xd_identity 41 62f1500f2100
+xd_identity 41 62f1500f2850
+xd_identity 41 62f1500f1860
+xd_identity 41 62f1500f2510
+xd_identity 41 62f1500f9999
+xd_identity 64 62f1500f2850
+xd_identity 41 62f1500f28
+xd_identity 41 7f2231
+xd_reset
+xd_start 0 1 1 0 0 1 991488
+xd_restore
+xd_reset
+xd_start 0 1 1 0 0 1 0
+xd_reset
+xd_start 1 1 1 0 0 1 991488
+xd_reply 0 1
+xd_restore
+strobe_pace_reset
+strobe_step 48 100 50 1 0 0 1 48 1000
+strobe_step 48 100 50 1 0 0 1 48 1100
+strobe_step 16 100 50 1 0 0 1 16 1249
+strobe_step 16 100 50 1 0 0 1 16 1250
+strobe_step 48 0 50 1 0 0 1 48 1251
+cbs_took_raw 1 1000 0 0 3 100 0 0 1 1000 0 0 3 100 0 0
+cbs_took_raw 1 1000 0 0 3 99 0 0 1 1000 0 0 3 100 0 0
+cbs_took_raw 1 1000 0 0 31 100 0 0 1 1000 0 0 0 100 0 0
+twin 100000 100000 0 0 0 0

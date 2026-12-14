@@ -58,7 +58,7 @@ def updates_explains():
     txt(d, 256, 168, 'Check now explains only.', XB(24), WARN)
     txt(d, 256, 206, 'No update channel in v1 (273 reserved). Nothing was checked, nothing installs.',
         SB(16), MUT)
-    rows = [('MDeck Suite', '9.3.10-rc1 slim/full · no update check in v1', WARN),
+    rows = [('MDeck Suite', '9.3.13-rc1 slim/full · no update check in v1', WARN),
             ('Last check', 'never · no check in v1', MUT)]
     for i, (n, v, c) in enumerate(rows):
         y = 272 + i * 42

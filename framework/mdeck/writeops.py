@@ -8,7 +8,7 @@ state machines emitting Action intents, exercised end-to-end against
 a simulated write transport.  Nothing here connects to a car; the
 read-only scan path (scan.py) still cannot send any of these bytes.
 MDeck-native code here is host logic only: not staged, not
-car-proven.  The canonical upstream-payload bundles (9.3.9-rc1
+car-proven.  The canonical upstream-payload bundles (9.3.13-rc1
 slim/full, unsigned) are a separate installable-candidate tier;
 nothing in this module transfers car proof to them or vice versa.
 
@@ -48,11 +48,14 @@ copied):
   workers.py; this module is the adapter (D-H1).  BOTH DMEs
   always, confirm+park, re-send 1 s while page open, hand-back
   always (auto never blocked by owner/gate).
-- xDrive 2E DBE1: OwlDrive src/xdrive_g30.c (DSC 0x29, capability
-  read 22 DBE1, Park+stationary two-witness, NRC 0x21 retry x6,
-  read-back poll, auto-restore AWD next ignition).  F90 DSC_G11
-  mechanism UNVERIFIED (dev car G30 non-M) -- sequence built,
-  capability read gates it, tier mock-tested only.
+- xDrive 2E DBE1: OwlDrive src/xdrive_g30.c sequence (DSC
+  0x29, capability read 22 DBE1, Park+stationary, NRC 0x21
+  retry x6, read-back poll, auto-restore AWD next ignition)
+  BUT identity-gated per iDriveDeck dsc_control_table.h
+  (Phase 17 D17-02): write only on F150 indices
+  0F1860/0F2510/0F2850; DSC_G11 0F2100 (this F90) is
+  status-only, write refused fail-closed, no bypass flag.
+  OwlDrive's capability-only rule is NOT followed.
 - CBS reset: CalgonDD native/src/cbs.h:146-178 (owners, offered set,
   15-byte 2E 10 01 reset, no-change month/year, reset-took rule).
 - Fault clear: DME-only default (0x12/0x13 separately, upstream
@@ -179,13 +182,19 @@ FEATURES = (
      "interlocks": ["unverified scalings labelled"],
      "handback": "read-only"},
     {"connector": 269, "app": "MDeckSport", "feature": "xdrive",
-     "tier": "built+mock-tested (DSC_G11 F90 mechanism unverified)",
+     "tier": "built+mock-tested; DSC_G11 (this F90) status-only "
+             "(write refused, D17-02), write only on iDriveDeck "
+             "verified-write DSC indices",
      "car_proven": False,
-     "interlocks": ["capability read 22 DBE1 first",
+     "interlocks": ["F150 identity 22 F150 write-allowlist "
+                    "(0F1860/0F2510/0F2850) before any write",
+                    "capability read 22 DBE1",
                     "confirm + park + speed 0 two-witness",
                     "NRC 0x21 bounded retry", "read-back poll"],
-     "handback": "2E DBE1 01 AWD restore on demand; car auto-"
-                 "restores AWD next ignition cycle"},
+     "handback": "pending write: AWD restore always supersedes; "
+                 "nothing pending: restore write needs same "
+                 "identity evidence; car auto-restores AWD "
+                 "next ignition cycle"},
     {"connector": 270, "app": "MDeckRoadJet", "feature": "roadjet",
      "tier": "placeholder plan only (mock-tested allocation; "
              "no sendable write sequence in writeops)",
@@ -227,7 +236,11 @@ FEATURES = (
 
 def feature_manifest():
     """JSON-serialisable write-feature manifest for bundle staging."""
-    return {"format": 2, "phase": 12,
+    # Phase 15: manifest phase tracks the fix round that
+    # last changed writeops logic (Team 1 H1-H2/M1-M3/L2-L4);
+    # Phase 15 integration bumped the host RC to 15.0.0-rc1
+    # for these bytes, never reusing 14.0.0-rc1.
+    return {"format": 2, "phase": 15,
             "policy": "write-capable host logic built + mock-tested "
                       "where a sendable sequence exists; "
                       "placeholder-only/absent tiers stated per "
@@ -341,8 +354,16 @@ class ExhaustFlap:
         self._await_second = False
         self._primary_class = None
         self._bank_results = {}           # ecu -> reply class
-        self._handback_queue = []         # [(identifier, ecu, payload)]
+        self._handback_queue = []         # remaining identifiers
         self._handback_primary_class = None
+        self._handback_primary_nrc = None
+        # Phase 14 D-M2: per-identifier reply phase, like the
+        # probe path.  None | "primary" (0x12 reply awaiting) |
+        # "second" (0x13 reply awaiting).  Out-of-phase and
+        # duplicated replies are dropped, never recorded.
+        self._hb_phase = None
+        self._hb_index = 0
+        self._hb_prev_primary_class = None
         self.pending_handback = []
         # Phase 13 D-M1: per-bank, per-identifier hand-back
         # outcomes accumulated across the WHOLE chain.
@@ -517,6 +538,18 @@ class ExhaustFlap:
     def tick(self, gate, now, last_sent):
         if not self.held:
             return True, "auto, nothing held", []
+        def _finite_num(v):
+            import math
+            return (isinstance(v, int) and not isinstance(v, bool)) \
+                or (isinstance(v, float) and math.isfinite(v))
+        if not _finite_num(now) or (last_sent is not None
+                                    and not _finite_num(last_sent)):
+            # Phase 15 D-L3: a NaN/broken clock stamp compared
+            # False and re-sent immediately.  Fail closed:
+            # no re-send, hand back instead.
+            return False, ("flap clock stamp invalid; no re-send, "
+                           "handing back"), \
+                self.handback(now, "clock invalid", always=True)
         ok, why = _gate_ok(gate, now)
         if not ok:
             return False, f"gate lost ({why}); handing back", \
@@ -549,6 +582,10 @@ class ExhaustFlap:
         self._await_second = False
         seq = workers.flap_handback_sequence(self.variant or 0)
         self._handback_queue = list(seq)
+        self._hb_index = 0
+        self._hb_prev_primary_class = None
+        self._handback_primary_class = None
+        self._handback_primary_nrc = None
         self.pending_handback = [DME_RIGHT, DME_LEFT]
         self._hb_outcomes = {DME_RIGHT: {}, DME_LEFT: {}}
         self.log.append(f"{now}: flap hand-back ({reason})")
@@ -558,12 +595,39 @@ class ExhaustFlap:
         hi, lo = self._handback_queue[0]
         payload = bytes([0x2F, hi, lo, 0x00])
         self._primary_payload = payload
+        self._hb_phase = "primary"
         return [Action("exhaust-flap-auto", DME_RIGHT, payload,
                        f"hand-back identifier {hi:02X}{lo:02X} to 0x12 "
                        f"first ({reason})",
                        handback=True,
-                       unverified=(self.variant == 4),
+                       # Vacuum 60C1 UNVERIFIED in every chain
+                       # (Phase 14 D-M2), not only variant 4.
+                       unverified=(hi, lo) == (0x60, 0xC1),
                        confirm_target="flap:auto")]
+
+    def _handback_advance(self, primary_class, primary_nrc):
+        """Chain decision on the primary reply (class + parsed
+        NRC + previous primary class, Phase 14 D-M1).  Returns
+        (ok, why, actions): next identifier primary, or chain
+        done with per-bank pending retained/reported."""
+        nxt = workers.flap_handback_next(
+            self.variant or 0, self._hb_index, primary_class,
+            nrc=primary_nrc,
+            prev_reply_class=self._hb_prev_primary_class)
+        self._hb_prev_primary_class = primary_class
+        if nxt >= 0:
+            seq = workers.flap_handback_sequence(self.variant or 0)
+            self._hb_index = nxt
+            self._handback_queue = list(seq[nxt:])
+            return True, "hand-back next identifier 0x12", \
+                self._next_handback_primary("chain")
+        self._handback_queue = []
+        self._hb_phase = None
+        self.pending_handback = self._handback_pending()
+        ok = not self.pending_handback
+        return ok, ("hand-back confirmed both DMEs" if ok else
+                    "hand-back chain done, unconfirmed bank "
+                    f"retained pending {self.pending_handback}"), []
 
     def _handback_pending(self):
         """Banks still unconfirmed after the chain (Phase 13
@@ -593,53 +657,54 @@ class ExhaustFlap:
     def handback_reply(self, ecu, reply):
         """Drive the hand-back chain with reply bytes.  Primary
         answer releases 0x13 for the same identifier; the chain
-        advances/ends on the primary class (upstream), while
-        confirmation accumulates per bank across every
-        identifier (Phase 13 D-M1)."""
-        if not self._handback_queue:
+        advances/ends on the primary class + parsed NRC
+        (upstream, Phase 14 D-M1), while confirmation
+        accumulates per bank across every identifier (Phase 13
+        D-M1).  Reply phase is tracked per identifier (D-M2):
+        a 0x13 reply before the 0x12 reply, or a duplicated
+        reply, is dropped and records nothing."""
+        if not self._handback_queue or self._hb_phase is None:
             return False, "no hand-back chain active", []
         ident = self._handback_queue[0]
         if ecu == DME_RIGHT:
+            if self._hb_phase != "primary":
+                return False, ("hand-back primary reply dropped: "
+                               "second-bank reply awaiting for "
+                               f"{ident[0]:02X}{ident[1]:02X} "
+                               "(duplicate/out-of-phase)"), []
             cls = workers.flap_reply_class(reply, ident)
+            nrc = workers.flap_reply_nrc(reply, ident)
             self._bank_results[DME_RIGHT] = cls
             self._hb_outcomes[DME_RIGHT][ident] = cls
             self._handback_primary_class = cls
+            self._handback_primary_nrc = nrc
             if cls == 4:
                 # No primary answer: 0x13 not sent for this
-                # identifier; move to next identifier primary.
-                self._handback_queue.pop(0)
-                if self._handback_queue:
-                    return True, "hand-back next identifier 0x12", \
-                        self._next_handback_primary("chain")
-                self.pending_handback = self._handback_pending()
-                return False, ("hand-back unconfirmed (primary "
-                               "no-answer); unconfirmed bank(s) "
-                               f"retained pending "
-                               f"{self.pending_handback}, reported, "
-                               "not claimed"), []
+                # identifier; the chain decision (next identifier
+                # or terminal, e.g. regulated non-31) is the
+                # canonical one, not an unconditional advance.
+                return self._handback_advance(cls, nrc)
+            self._hb_phase = "second"
             payload = bytes([0x2F, ident[0], ident[1], 0x00])
             return True, "hand-back identifier to 0x13", [
                 Action("exhaust-flap-auto", DME_LEFT, payload,
                        "hand-back second bank after 0x12 answer",
-                       handback=True, confirm_target="flap:auto")]
+                       handback=True,
+                       unverified=ident == (0x60, 0xC1),
+                       confirm_target="flap:auto")]
         if ecu == DME_LEFT:
+            if self._hb_phase != "second":
+                return False, ("hand-back second-bank reply "
+                               "dropped: primary reply awaiting "
+                               f"for {ident[0]:02X}{ident[1]:02X} "
+                               "(out-of-phase; 0x13 not sent "
+                               "yet)"), []
             cls = workers.flap_reply_class(reply, ident)
             self._bank_results[DME_LEFT] = cls
             self._hb_outcomes[DME_LEFT][ident] = cls
-            idx = len(workers.flap_handback_sequence(
-                self.variant or 0)) - len(self._handback_queue)
-            nxt = workers.flap_handback_next(
-                self.variant or 0, idx,
-                self._handback_primary_class)
-            self._handback_queue.pop(0)
-            if nxt is not None and nxt >= 0 and self._handback_queue:
-                return True, "hand-back next identifier 0x12", \
-                    self._next_handback_primary("chain")
-            self.pending_handback = self._handback_pending()
-            ok = not self.pending_handback
-            return ok, ("hand-back confirmed both DMEs" if ok else
-                        "hand-back chain done, unconfirmed bank "
-                        f"retained pending {self.pending_handback}"), []
+            return self._handback_advance(
+                self._handback_primary_class,
+                self._handback_primary_nrc)
         return False, "bad hand-back ECU", []
 
     def handback_result(self, ecu, ok):
@@ -650,14 +715,21 @@ class ExhaustFlap:
 
 class XDrive:
     """xDrive AWD/RWD switch (269) adapter over canonical
-    workers.XDrive bytes (OwlDrive G30 pattern).  Mode is claimed
-    only on capability/read-back, never on write intent (D-M5);
-    NRC 0x21 retry is bounded here, read-back polls bounded;
-    restore always sends + read-back, cached mode never suppresses
-    hand-back (D-M4)."""
+    workers.XDrive bytes.  Identity first (Phase 17 D17-02):
+    a 22 F150 reply from DSC 0x29 must parse to an iDriveDeck
+    verified-write index (0F1860/0F2510/0F2850) before any
+    2E DBE1 write; DSC_G11 0F2100 (this F90), unknown and
+    absent identity are status-only (capability/status reads
+    and mode-verify read-back still work, writes refuse, no
+    bypass).  Mode is claimed only on capability/read-back,
+    never on write intent (D-M5); NRC 0x21 retry bounded,
+    read-back polls bounded; restore supersedes a pending
+    write always, otherwise needs the same identity evidence
+    (cached mode never suppresses a pending hand-back)."""
 
     ECU = DSC
     # Canonical bytes from workers (D-H1 FIX2): no local byte table.
+    IDENTITY_READ = workers.xdrive_identity_action().data
     READ = workers.xdrive_read_action().data
     WRITE = {t: workers.xdrive_write_action(t).data for t in (0, 1)}
     BUSY_RETRIES = 6
@@ -665,6 +737,7 @@ class XDrive:
 
     def __init__(self):
         self.mode = None        # 1 AWD / 0 RWD / None unknown
+        self.identity = None    # workers identity dict or None
         self._tries = 0
         self._polls = 0
         self._target = None
@@ -681,7 +754,7 @@ class XDrive:
     def _parse_capability(reply):
         if not isinstance(reply, (bytes, bytearray)) \
                 or _is_nrc(reply, 0x22) \
-                or len(reply) < 4 or reply[:3] != b"\x62\xdb\xe1" \
+                or len(reply) != 4 or reply[:3] != b"\x62\xdb\xe1" \
                 or reply[3] not in (0, 1):
             return None
         return reply[3]
@@ -695,6 +768,48 @@ class XDrive:
             self.mode = mode
         return mode
 
+    def status_actions(self):
+        """Status reads in order: identity 22 F150, then
+        capability 22 DBE1.  Available on every DSC including
+        status-only DSC_G11."""
+        return [Action("xdrive-identity", self.ECU,
+                       self.IDENTITY_READ,
+                       "DSC F150 identity (write gate, D17-02)"),
+                Action("xdrive-capability", self.ECU, self.READ,
+                       "DBE1 capability/status (read-only)")]
+
+    def identity_from_f150(self, reply, ecu=DSC):
+        """Bind a 22 F150 reply from DSC 0x29.  Returns the
+        identity dict or None (malformed/wrong ECU: identity
+        cleared, fail closed).  A caller-asserted index is
+        never accepted -- only a parsed reply binds identity.
+        While a write is pending the stored identity is not
+        overwritten (pending hand-back judgement stands)."""
+        ident = workers.xdrive_identity_from_f150(ecu, reply)
+        if not self._pending:
+            self.identity = ident
+        return ident
+
+    @property
+    def write_allowed(self):
+        return bool(self.identity
+                    and self.identity.get("verified_write"))
+
+    def _identity_refusal(self):
+        if self.identity is None:
+            return ("DSC identity unknown: read 22 F150 first; "
+                    "DBE1 capability alone never authorises a "
+                    "write (status-only until identity proves "
+                    "a verified-write DSC)")
+        idx = self.identity["index"]
+        name = self.identity.get("sgbd") or "unknown DSC"
+        return (f"DSC {name} F150 {idx:06X} is status-only "
+                "(not in iDriveDeck verified-write allowlist "
+                "0F1860/0F2510/0F2850); xDrive write refused, "
+                "no bypass -- status reads only"
+                + ("; DSC_G11 switching unavailable pending "
+                   "car evidence" if idx == 0x0F2100 else ""))
+
     def set_mode(self, target, gate, now, confirm=False):
         if target not in (0, 1) or isinstance(target, bool):
             return False, f"bad xDrive target {target!r}", []
@@ -705,6 +820,8 @@ class XDrive:
         if self.mode is None:
             return False, ("capability unknown: read 22 DBE1 first; "
                            "no DBE1, no write"), []
+        if self.mode != target and not self.write_allowed:
+            return False, self._identity_refusal(), []
         if confirm != f"xdrive:{target}":
             return False, (f"confirm must name the actuation: "
                            f"confirm='xdrive:{target}'"), []
@@ -720,8 +837,9 @@ class XDrive:
                        "stale cache never claimed as proof")]
         return True, "xDrive write pending read-back", [
             Action("xdrive-write", self.ECU, self.WRITE[target],
-                   "RWD until next ignition; DSC_G11 mechanism "
-                   "UNVERIFIED" if target == 0 else "AWD restore",
+                   "RWD until next ignition; verified-write DSC "
+                   "identity, MDeck sequence not car-proven"
+                   if target == 0 else "AWD restore",
                    unverified=True,
                    confirm_target=f"xdrive:{target}")]
 
@@ -783,6 +901,14 @@ class XDrive:
             return False, ("target mismatch: stored target is "
                            f"{self._target}; read-back not judged, "
                            "state retained")
+        if self._phase != "readback":
+            # Phase 14 D-L1: a read-back during the write phase
+            # bypasses write-reply accounting (NRC21 retry,
+            # refusal reporting).  Dropped; pending retained.
+            return False, ("read-back dropped: write reply "
+                           "awaiting first (phase "
+                           f"{self._phase}); feed write_reply, "
+                           "then read back")
         mode = self._parse_capability(reply)
         if mode is None:
             self._polls += 1
@@ -802,10 +928,19 @@ class XDrive:
                        f"!= target {self._target}; unconfirmed")
 
     def restore(self, now):
-        """Hand-back: AWD restore write, always sent, never gated,
-        never suppressed by cached mode.  Supersedes any pending
-        write (target=1); read-back is emitted by write_reply()
-        into pending_actions, judged against AWD (D-M4)."""
+        """Hand-back: AWD restore write.  Supersedes any pending
+        write always, never gated/suppressed by cached mode;
+        read-back emitted by write_reply() into
+        pending_actions, judged against AWD (D-M4).  With
+        nothing pending, restore is a fresh write and needs
+        verified-write DSC identity (D17-02): status-only/
+        unknown DSC returns [] and logs the refusal --
+        nothing MDeck wrote needs handing back, and the car
+        auto-restores AWD next ignition."""
+        if not self._pending and not self.write_allowed:
+            self.log.append("xdrive restore refused: "
+                            + self._identity_refusal())
+            return []
         self._target = 1
         self._pending = True
         self._phase = "write"
@@ -924,6 +1059,13 @@ class ServiceReset:
             f"outcome={self.seq.outcome}", self._wrap(acts)
 
     def evidence_saved(self, saved_blob, gate, now):
+        if self.seq.state != "await-save" \
+                or type(self.seq.item) is not int:
+            # Phase 14 D-L2: structured refusal before begin,
+            # never a TypeError formatting item=None.
+            return False, ("no CBS sequence awaiting save "
+                           f"evidence (state {self.seq.state}); "
+                           "begin() first"), []
         ok, why = _gate_ok(gate, now)
         if not ok:
             return False, f"refused: {why}", []
@@ -1044,8 +1186,13 @@ class TuneSlot:
         self._previous = None
         self._pending = None    # (slot, previous_or_None, restore)
         self._await_second = False
+        # Phase 14 D-L1: 0x13 write reply is accepted only after
+        # the primary positive actually released the 0x13 send,
+        # and only once.
+        self._second_released = False
         self._second_payload = None
         self._bank_write = {}   # ecu -> positive|refused|unknown
+        self._pending_placeholder = False  # Phase 15 D-M3
         self._split = None      # {ecu: slot} when banks differ
         self.evidence_ok = False
         self.twin_proven = False
@@ -1311,7 +1458,9 @@ class TuneSlot:
                              DME_LEFT: current_slot}
         self._split = None
         self._await_second = False
+        self._second_released = False
         self._bank_write = {}
+        self._pending_placeholder = False
         self._previous = None   # R2: no stale previous across
                                 # re-identify / new profile
         self.evidence_ok, self.twin_proven = ok, twin
@@ -1342,8 +1491,11 @@ class TuneSlot:
                          if self._split is not None
                          else self.current, _restore)
         self._bank_write = {}
-        if not (self.evidence_ok and self.twin_proven):
+        self._pending_placeholder = not (
+            self.evidence_ok and self.twin_proven)
+        if self._pending_placeholder:
             self._await_second = False
+            self._second_released = False
             return True, (f"map slot {slot} placeholder: "
                           f"{self.evidence_note}; twin-bank send "
                           "UNVERIFIED, no trial send"), [
@@ -1355,6 +1507,7 @@ class TuneSlot:
         # Conditional twin send (Phase 13 D-M5): 0x12 now, 0x13
         # only via write_reply on a positive primary answer.
         self._await_second = True
+        self._second_released = False
         self._second_payload = self.profile[slot][DME_LEFT]
         return True, (f"map slot {slot} to 0x12 first; 0x13 "
                       "only after 0x12 answers positive "
@@ -1396,6 +1549,7 @@ class TuneSlot:
                 return False, (f"0x12 write {cls}; 0x13 not "
                                "sent, map change unresolved, "
                                "per-bank read-back required"), []
+            self._second_released = True
             return True, "0x12 accepted; sending 0x13", [
                 Action("tune-map", DME_LEFT, self._second_payload,
                        f"{self.vendor} slot {slot} second bank "
@@ -1403,6 +1557,14 @@ class TuneSlot:
                        "mandatory (per bank)",
                        unverified=True, handback=was_restore,
                        confirm_target=f"tune:{slot}")]
+        if not self._second_released:
+            # Phase 14 D-L1: 0x13 was never sent (placeholder
+            # pending, primary not yet positive, or duplicate):
+            # record nothing, pollute no bank-write evidence.
+            return False, ("0x13 write reply dropped: second "
+                           "bank not released (primary positive "
+                           "releases it); nothing recorded"), []
+        self._second_released = False
         self._bank_write[DME_LEFT] = cls
         return cls == "positive", \
             f"0x13 write {cls}; per-bank read-back required", []
@@ -1437,6 +1599,49 @@ class TuneSlot:
                 return False, ("read-back unknown; map change "
                                "unresolved, do not resend")
             slots[ecu] = v
+        # Phase 15 D-M3 phase/tier guard: confirmation must not
+        # precede the sends it confirms, and a placeholder plan
+        # (nothing sent) must never confirm a map change.
+        if self._pending_placeholder:
+            if any(v is None for v in slots.values()):
+                for ecu, v in slots.items():
+                    if v is not None:
+                        self.bank_current[ecu] = v
+                return False, ("placeholder plan was never sent; "
+                               "read-back incomplete, bank state "
+                               "recorded at most, slot not "
+                               "confirmed, do not resend")
+            self._pending = None
+            self._pending_placeholder = False
+            self._await_second = False
+            self._second_released = False
+            self.bank_current = dict(slots)
+            if slots[DME_RIGHT] != slots[DME_LEFT]:
+                self._split = dict(slots)
+                self.current = None
+                self._previous = prev
+            elif slots[DME_RIGHT] != prev:
+                # Bank evidence contradicts the pre-plan current:
+                # withdraw the stale claim, never adopt the
+                # reported slot as confirmed current.
+                self.current = None
+                self._previous = prev
+            return False, ("placeholder plan was never sent; "
+                           "read-back recorded bank state only, "
+                           f"slot {want} not confirmed and "
+                           "current not claimed from a placeholder")
+        primary = self._bank_write.get(DME_RIGHT)
+        if primary is None:
+            return False, ("read-back dropped: primary tune write "
+                           "reply awaiting first; confirmation "
+                           "must not precede the sends it "
+                           "confirms, map change unresolved")
+        if primary == "positive" \
+                and DME_LEFT not in self._bank_write:
+            return False, ("read-back dropped: second-bank tune "
+                           "write reply awaiting; confirmation "
+                           "must not precede the sends it "
+                           "confirms, map change unresolved")
         if any(v is None for v in slots.values()):
             for ecu, v in slots.items():
                 if v is not None:
@@ -1446,8 +1651,19 @@ class TuneSlot:
                            "unknown); map change unresolved, "
                            "do not resend")
         self._pending = None
+        self._pending_placeholder = False
         self._await_second = False
+        self._second_released = False
         self.bank_current = dict(slots)
+        if primary in ("refused", "unknown") \
+                and slots[DME_RIGHT] == slots[DME_LEFT] == want:
+            self._split = None
+            self.current = None
+            self._previous = prev
+            return False, (f"primary tune write {primary} and "
+                           "second bank never sent; read-back "
+                           f"at slot {want} is unresolved, not "
+                           "confirmed, restore offered")
         if slots[DME_RIGHT] != slots[DME_LEFT]:
             self._split = dict(slots)
             self.current = None
@@ -1583,6 +1799,12 @@ class AccentTools:
                 or len(name) > 32 or not all(
                     c.isalnum() or c in "-_" for c in name):
             return False, f"bad accent name {name!r}", []
+        if name.lower() == "factory":
+            # Phase 15 D-L2: "factory" is the restore sentinel;
+            # an accent with that name acked as a restore and
+            # disarmed probation.
+            return False, ("accent name 'factory' is reserved "
+                           "for the factory-restore hand-back"), []
         if confirm != f"accent:{name}":
             return False, (f"confirm must name the actuation: "
                            f"confirm='accent:{name}'"), []
@@ -1605,6 +1827,11 @@ class AccentTools:
         the hand-back that supersedes it.  Only ok is True
         claims applied (R8)."""
         if ok is True and self._pending is not None:
+            if self._pending == "factory":
+                # Probation ends only on the acked restore
+                # (Phase 14 D-M5, upstream end_probation on the
+                # restore path), never at emit time.
+                self.guard.restore()
             self.applied = None if self._pending == "factory" \
                 else self._pending
             self._pending = None
@@ -1619,8 +1846,13 @@ class AccentTools:
         if self.applied is None and self._pending is None:
             return []
         self._pending = "factory"
+        # Emit only (Phase 14 D-M5): probation stays armed until
+        # ack(True); ack(False) leaves the unproven accent under
+        # the 3-failed-boots auto-revert.
         acts = [Action("accent-restore", 0, b"accent=factory",
-                       self.guard.restore() + "; HU-local placeholder",
+                       "factory restore pending ack; probation "
+                       "remains armed until acked; HU-local "
+                       "placeholder",
                        placeholder=True, handback=True,
                        confirm_target="accent:factory")]
         if confirm == "accent:factory" and gate is not None \
@@ -1674,6 +1906,12 @@ def run_sequence(transport, actions, handback_actions=(),
     or exception -- and are never gated: returning outputs to
     auto outweighs contention, decided explicitly in fix2.
     Conditional / placeholder actions are refused, never sent.
+    Flags are type-strict (Phase 14): only handback is True
+    bypasses the binding and only sendable is True is sent -- a
+    truthy 1/"yes" flag on a forged/foreign action object opens
+    nothing.  That includes the handback_actions= argument
+    itself (Phase 15 D-M2), and mixed lists keep caller order
+    (D-M1) with hand-backs extracted after a failure.
 
     Returns (replies, handback_replies, error): replies are
     index-aligned with actions (None where not sent/failed), so
@@ -1685,8 +1923,16 @@ def run_sequence(transport, actions, handback_actions=(),
     hb_replies = [None] * len(handback_actions)
     errors = []
     try:
+        # Phase 15 D-M1: actions run in the caller's original
+        # order (mixed actuation/hand-back lists are never
+        # resequenced).  On any step failure, remaining
+        # actuations are skipped but every remaining true
+        # hand-back in the list still runs (hand-back always).
+        failed = False
         for i, a in enumerate(actions):
-            is_hb = bool(getattr(a, "handback", False))
+            is_hb = getattr(a, "handback", False) is True
+            if failed and not is_hb:
+                continue
             if not is_hb:
                 bound = lease_held is True and foreground is True
                 if callable(gate_check):
@@ -1694,40 +1940,55 @@ def run_sequence(transport, actions, handback_actions=(),
                         gate = gate_check() is True
                     except Exception as e:
                         errors.append(
-                            f"step {i} ({a.kind}) refused: "
+                            f"step {i} ({getattr(a, 'kind', '?')}) refused: "
                             f"gate_check raised "
                             f"{type(e).__name__}: {e}")
-                        break
+                        failed = True
+                        continue
                 else:
                     gate = gate_ok is True
                 if not bound or not gate:
                     errors.append(
-                        f"step {i} ({a.kind}) refused: lease/"
+                        f"step {i} ({getattr(a, 'kind', '?')}) refused: lease/"
                         "foreground/gate binding missing "
                         f"(lease={lease_held!r} "
                         f"foreground={foreground!r} gate={gate!r})")
-                    break
-            if not getattr(a, "sendable", False):
+                    failed = True
+                    continue
+            if getattr(a, "sendable", False) is not True:
                 errors.append(
-                    f"step {i} ({a.kind}) refusing unsendable "
+                    f"step {i} ({getattr(a, 'kind', '?')}) refusing unsendable "
                     f"placeholder/conditional action ecu={a.ecu}")
-                break
+                failed = True
+                continue
             try:
                 replies[i] = transport.exchange(a.ecu, a.payload)
             except Exception as e:
-                errors.append(f"step {i} ({a.kind}) "
+                errors.append(f"step {i} ({getattr(a, 'kind', '?')}) "
                               f"{type(e).__name__}: {e}")
-                break
+                failed = True
+                continue
     finally:
         for i, a in enumerate(handback_actions):
             try:
-                if not getattr(a, "sendable", False):
+                # Phase 15 D-M2: the argument name alone does not
+                # make an action a hand-back.  Only handback is
+                # True runs ungated here; anything else refuses
+                # structured and the remaining true hand-backs
+                # still run.
+                if getattr(a, "handback", False) is not True:
+                    raise ValueError(
+                        f"refusing handback_actions entry "
+                        f"{getattr(a, 'kind', '?')!r}: handback "
+                        f"is not True, so it is actuation and "
+                        f"never runs ungated")
+                if getattr(a, "sendable", False) is not True:
                     raise ValueError(
                         f"refusing unsendable placeholder hand-back "
-                        f"{a.kind!r}")
+                        f"{getattr(a, 'kind', '?')!r}")
                 hb_replies[i] = transport.exchange(a.ecu, a.payload)
             except Exception as e:
-                errors.append(f"hand-back step {i} ({a.kind}) "
+                errors.append(f"hand-back step {i} ({getattr(a, 'kind', '?')}) "
                               f"{type(e).__name__}: {e}")
     return replies, hb_replies, "; ".join(errors) or None
 
@@ -1815,6 +2076,14 @@ def simulate_all(now=1000.0):
           not xd.set_mode(0, gate, now, confirm="xdrive:0")[0])
     check("xdrive capability AWD",
           xd.capability(b"\x62\xdb\xe1\x01") == 1)
+    # DSC_G11 (this F90) is status-only: capability + confirm +
+    # parked still refuse the write (D17-02); a verified-write
+    # DSC identity (0F2850 DSC_G30N) is the evidence that opens it.
+    xd.identity_from_f150(bytes.fromhex("62f1500f2100"))
+    check("xdrive DSC_G11 status-only write refused",
+          not xd.set_mode(0, gate, now, confirm="xdrive:0")[0]
+          and xd.restore(now) == [])
+    xd.identity_from_f150(bytes.fromhex("62f1500f2850"))
     ok, _, acts = xd.set_mode(0, gate, now, confirm="xdrive:0")
     check("xdrive RWD write bytes, mode unclaimed pre-readback",
           ok and acts[0].payload == b"\x2e\xdb\xe1\x00"
@@ -1949,8 +2218,10 @@ def simulate_all(now=1000.0):
           ok and acts and not acts[0].sendable and acts[0].unverified)
     check("tune re-identify while pending refused",
           not ts.identify("mhd", profile, 1)[0])
-    check("tune mismatch read-back becomes current",
-          not ts.readback({0x12: 1, 0x13: 1})[0] and ts.current == 1)
+    check("tune placeholder read-back never confirms",
+          not ts.readback({0x12: 2, 0x13: 2})[0]
+          and ts.current != 2
+          and ts.bank_current == {0x12: 2, 0x13: 2})
     # Synthetic captured envelope (mock only, R2): binary-layout
     # marker deriving ROM S63TU2, source-bound request/replies.
     _marker = bytearray(255)
@@ -1976,6 +2247,7 @@ def simulate_all(now=1000.0):
     run(acts)
     ok2, _, acts2 = ts2.write_reply(0x12, b"\x6e\xf0\x01")
     run(acts2)
+    ts2.write_reply(0x13, b"\x6e\xf0\x01")
     check("tune slot conditional twin send + per-bank read-back",
           ok and ok2 and [a.ecu for a in acts] == [0x12]
           and [a.ecu for a in acts2] == [0x13]

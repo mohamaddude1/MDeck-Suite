@@ -1062,8 +1062,8 @@ def fuzz_scenarios(seed=20261213, cases=250):
                 sim_ecu.dtcs = [(f"{rng.randrange(0x1000000):06X}",
                                  rng.choice((0x2F, 0xAF, 0x08)))
                                 for _ in range(n)]
-                # SimEcu/scan dedupe identical records; keep truth
-                # honest by deduping the pattern itself.
+                # Duplicate DTC records refuse the ECU (D17-07);
+                # keep truth honest by deduping the pattern.
                 sim_ecu.dtcs = list(dict.fromkeys(sim_ecu.dtcs))
                 truth[ecu.address] = "faults"
             else:

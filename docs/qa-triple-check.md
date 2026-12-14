@@ -1056,3 +1056,69 @@ untouched.
 | Candidate/car/native | PASS | **11/11**, **0/11**, **0/15**; overall **60-70%** unchanged |
 
 Nothing on car, nothing pushed, NBT-AAD untouched.
+
+## Phase 14 INTEGRATION QA (2026-12-14, PC only)
+
+| Check | Result | Evidence |
+|---|---|---|
+| Visual QA generated packs | PASS flip | SportDeck 201/204 pixel-identical (59000 builder-replaced, shipped identical; 59201/59301 4 corner px each); RoadJet 35/104 identical, 69 fringe, max composite delta 13/255, 70% of differing px delta <=1; contact/zoom sheets reviewed |
+| Slim 9.3.11-rc1 8,871,416 B, 120 entries, sha256 `039d6d42…91` | PASS exact | sidecar OK; builder verify []; rebuild PYTHONHASHSEED=42 cmp clean |
+| Full 9.3.11-rc1 18,646,956 B, 215 entries, sha256 `0a9b1e3e…9b` | PASS exact | sidecar OK; verify []; rebuild PYTHONHASHSEED=999 cmp clean; personal-only |
+| All dist sidecars | PASS | `sha256sum -c *.sha256` 23/23 OK in dist/ |
+| Synthetic rehearsal | PASS | dry-run diff regenerated (66,931,427 B); install+rollback; foreign NbtAad/NBTApps byte-identical (nested binary/symlink/FIFO/hardlink); quarantine + journal `.done.json`; old MTools restored |
+| Superseded 9.3.10 refuses | PASS | slim+full dry-run install exit 2; rollback-load allowed (also 9.3.0) |
+| ci.sh | PASS | exit 0, **847 tests**, logic 2,839/2,663 + workers 1,358/1,026 vectors gcc/ASan+UBSan |
+| Bundle/installer suite | PASS after drift fix | first run 149 ran, 2 failures + 2 import errors (stray prepared-comment fragments + Phase 13 census/label expectations, integration drift); fixed, affected 27/27, full re-run **164/164**; **total 847+164=1011** |
+| Signing / porter | PASS | signing **26/26**; porter readiness **6/6** |
+| UI checker | PASS | ALL CHECKS PASS x3 byte-identical after 9.3.11 relabel/re-render; bundle-rail 11/11, primary-fill-rail 76/76, hit-slop 18/18; 14/21 screenshot-reviewed, diffs confined to version glyph |
+| Host RC 14.0.0-rc1 | PASS exact | 36,936 B sha256 `e338542d…8e` chain_root `f82cb8b4…2e`, 65 entries, UNSIGNED; Fix1 unbumped hash `cd4c02ba…0f` reproduced under 13.0.0-rc1 name |
+| Candidate/car/native | PASS | **11/11**, **0/11**, **0/15**; overall **60-70%** unchanged |
+
+Nothing on car, nothing pushed, NBT-AAD untouched.
+
+## Phase 15 INTEGRATION QA (2026-12-14, PC only)
+
+| Claim | Check 1 | Check 2 | Check 3 | Verdict |
+|---|---|---|---|---|
+| Canonical 9.3.12-rc1 slim 8,873,902 B/120 `b333ef91b92c…` conditional, full 18,649,825 B/215 `56a2f1e47c3e…` personal-only, UNSIGNED | builder verify [] both | sidecars 25/25 `sha256sum -c` OK | rebuild byte-identical across PYTHONHASHSEED, cmp clean | PASS |
+| Five Cal packs flip defensible | entry order/set + PNG dims identical all five | contact sheets/zooms: layout/labels unchanged, glyph/fringe deltas only | MService/MTools pixel-identical shipped-equivalent; Liberation Sans disclosed, never byte-identical claimed | PASS, flip all five |
+| Slim carved 33 -> 28, still conditional | census cal-carved 28, cal-source-generated 5 | 25 ELF + MBoost/MShift/MStrobe packs remain carved | 4 inference files + trademark residuals remain | PASS, not clean |
+| Marker dropped | manifest has no `phase15_cal_images` | crafted marker refuses as unknown key (new test) | PHASE15_DEFAULT=True, minimums 9.3.12 | PASS |
+| A15-04 signing mirror | EOCD disk-count refusal test | central offset/volume/create_system/internal_attr/DOS tests | signing suite 37/37 synthetic, no real key | PASS |
+| Foreign NBT-AAD untouched | synthetic dry-run/install/rollback rc 0 | NbtAad/NBTApps trees byte-identical incl. symlink/FIFO/hardlink | user file quarantined on rollback, old MTools restored | PASS |
+| Superseded refused | 9.3.11 slim/full install exit 2 | rollback-load 9.3.11 + 9.3.0 OK | SUPERSEDED.txt + dry-run-diff updated | PASS |
+| Counts | ci.sh 865 exit 0 | bundle 179/179, total 1044 | signing 37/37, porter 9/9, UI checker ALL CHECKS PASS | PASS |
+| Percentages | candidate 11/11 | car-proven 0/11, native 0/15 | overall 60-70% unchanged, not raised | PASS |
+
+Integration drift fixes: stale PHASE15-PREPARED verify lists
+reverted to []; fixture source_counts computed per app row;
+ceremony syntax error caught by signing suite and fixed;
+user-guide superseding-list typo corrected. Hero personal-use
+out of bundles/export; NBT-AAD foreign detection-only;
+nothing on car/pushed/authors. Record:
+`docs/phase15-integration.md`.
+
+## Phase 16 INTEGRATION QA (2026-12-14, PC only)
+
+| Claim | Check 1 | Check 2 | Check 3 | Verdict |
+|---|---|---|---|---|
+| Canonical 9.3.13-rc1 slim 8,904,574 B/120 `5e35578615e3…` conditional, full 18,680,503 B/215 `2fd7935d8101…` personal-only, UNSIGNED | builder verify [] both | sidecars 27/27 `sha256sum -c` OK | rebuild byte-identical across PYTHONHASHSEED (slim 999/full 42), cmp clean | PASS |
+| MBoost/MShift flip + MStrobe partial defensible | entry order/set + PNG dims identical (246/191/26) | contact sheets eyeballed: layout/labels identical, glyphs legible, no clipping; 55998/59000 builder-replaced as before | MShift 55950 pixel-identical; MStrobe 6 carved entries verbatim, not redrawn; per-pack font disclosure exact (RB15-01) | PASS, flip both, MStrobe stays cal-carved |
+| Slim carved 28 -> 26, still conditional | census cal-carved 26, cal-source-generated 7 | 25 ELF + MStrobe pack remain carved | 4 inference files + trademark residuals remain | PASS, not clean |
+| Marker dropped | manifest has no `phase16_cal_images` | crafted marker (any value) refuses as unknown key | PHASE16_DEFAULT=True, minimums 9.3.13, app-row `primary_source` | PASS |
+| Framework residuals | nested-tag id holder scan (RA15A-01) | pin-slot rebind refusals (RA15A-02/R-L2, signing 40/40) | nested-zip container audit (RA15A-03) | PASS |
+| Native/UI residuals | CMake QNX gates mirror Makefile, bounded 4.4.2 token (R-M1/R-L1) | 30-row upstream gate provenance table, MDeck-added safety labelled | UI location pins + day tag y660 (RC15-01..03), checker ALL CHECKS PASS | PASS, native still 0/15 |
+| Foreign NBT-AAD untouched | synthetic dry-run/install/rollback rc 0 | NbtAad/NBTApps trees byte-identical incl. symlink/FIFO/hardlink | user file quarantined on rollback, old MTools restored | PASS |
+| Superseded refused | 9.3.12 slim/full install refuse | rollback-load 9.3.12 + 9.3.11 + 9.3.0 OK | SUPERSEDED.txt + dry-run-diff updated | PASS |
+| Counts | ci.sh 878 exit 0 | bundle 196/196, total 1074 | signing 40/40, porter 10/10, UI checker ALL CHECKS PASS | PASS |
+| Percentages | candidate 11/11 | car-proven 0/11, native 0/15 | overall 60-70% unchanged, not raised | PASS |
+
+Integration drift fixes: stale-bundle verify assertions
+reverted to []; synthetic fixtures + mutation tests moved to
+`primary_source`; phase13/14/15 census expectations 28/5 ->
+26/7; newer-bundle test moved to 9.3.14; plugin_stub
+proprietary-header test now strips comments (ABI-honesty
+comment names the header it does not include). Hero
+personal-use out of bundles/export; NBT-AAD foreign
+detection-only; installer-exe untouched; nothing on
+car/pushed/authors. Record: `docs/phase16-integration.md`.

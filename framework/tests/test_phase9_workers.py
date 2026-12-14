@@ -29,6 +29,7 @@ def python_canonical():
     clear = w.ClearFlow()
     xd = w.XDrive()
     pacer = w.FlmPacer()
+    step_pacer = w.FlmPacer()
     for raw in (NATIVE / "tests" / "vectors_workers.txt") \
             .read_text().splitlines():
         if not raw or raw.startswith("#"):
@@ -91,6 +92,10 @@ def python_canonical():
             st, state, acts, delay = clear.retry_reread()
             lines.append(plan_line(f"clear_retry {state} {delay}",
                                    st, acts))
+        elif k == "clear_abandon":  # Phase 14
+            st, state, acts, delay = clear.abandon()
+            lines.append(plan_line(f"clear_abandon {state} {delay}",
+                                   st, acts))
         elif k == "flap":
             st, acts = w.flap_actions(*v)
             lines.append(plan_line("flap", st, acts))
@@ -101,8 +106,11 @@ def python_canonical():
             lines.append(plan_line(f"flapprobe {stage}", st, acts))
         elif k == "lamp":  # Phase 12 parity-gap closure
             lines.append(f"lamp {1 if w.lamp_allowed(*v) else 0}")
+        elif k == "strobe_pace_reset":
+            step_pacer = w.FlmPacer()
+            lines.append("strobe_pace_reset 0")
         elif k == "strobe_step":
-            st, acts = w.strobe_step(*v)
+            st, acts = w.strobe_step(*v, pacer=step_pacer)
             lines.append(plan_line("strobe_step", st, acts))
         elif k == "strobe_stop":
             st, acts = w.strobe_stop(v[0])
@@ -165,6 +173,15 @@ def python_canonical():
         elif k == "xd_reply":
             st, state, acts, delay = xd.reply(v[0], v[1])
             lines.append(plan_line(f"xd_reply {state} {delay}", st, acts))
+        elif k == "xd_identity":
+            reply = bytes.fromhex(p[2]) if p[2] != "-" else b""
+            ident = w.xdrive_identity_from_f150(v[0], reply)
+            if ident is None:
+                lines.append("xd_identity -1 000000")
+            else:
+                lines.append(f"xd_identity "
+                             f"{1 if ident['verified_write'] else 0} "
+                             f"{ident['index']:06x}")
         elif k == "xd_status":
             st, acts = xd.status_plan()
             lines.append(plan_line("xd_status", st, acts))
@@ -179,6 +196,15 @@ def python_canonical():
         elif k == "flapclass":
             reply = None if p[1] == "-" else bytes.fromhex(p[1])
             lines.append(f"flapclass {w.flap_reply_class(reply, (v[1], v[2]))}")
+        elif k == "flapnrc":  # Phase 14 fix1 D-M1
+            reply = None if p[1] == "-" else bytes.fromhex(p[1])
+            nrc = w.flap_reply_nrc(reply, (v[1], v[2]))
+            lines.append(f"flapnrc {-1 if nrc is None else nrc}")
+        elif k == "flapnext":  # Phase 14 fix1 D-M1
+            lines.append("flapnext %d" % w.flap_handback_next(
+                v[0], v[1], v[2],
+                nrc=None if v[3] < 0 else v[3],
+                prev_reply_class=None if v[4] < 0 else v[4]))
         elif k == "strobe_timed":
             try:
                 lines.append(plan_line("strobe_timed", w.OK,
@@ -287,9 +313,9 @@ class TestParity(unittest.TestCase):
                  if l and not l.startswith("#")]
         # Exact total AND unique (R8): duplicates are inherited,
         # unique is the honest coverage figure.
-        self.assertEqual(len(lines), 1274)
-        self.assertEqual(len(set(lines)), 980)
-        self.assertEqual(len({l.split()[0] for l in lines}), 57)
+        self.assertEqual(len(lines), 1385)  # +27 P17 fix3
+        self.assertEqual(len(set(lines)), 1048)
+        self.assertEqual(len({l.split()[0] for l in lines}), 62)  # +xd_identity/strobe_pace_reset P17 fix3
 
     def test_gcc_parity(self):
         if not shutil.which("gcc"):
@@ -365,7 +391,7 @@ class TestSimulatedECU(unittest.TestCase):
 
     def test_strobe_step_then_stop_handback_complete(self):
         sim = w.SimECU()
-        st, acts = w.strobe_step(0xBF, 100, 50, 1, 0, 0, confirm=1, session_mask=0xBF)  # no dipped bit
+        st, acts = w.strobe_step(0xBF, 100, 50, 1, 0, 0, confirm=1, session_mask=0xBF, now_ms=0, pacer=w.FlmPacer())  # no dipped bit; paced FLM (D17-06)
         self.assertEqual(st, w.OK)
         sim.run_plan(acts)
         st, stop = w.strobe_stop(0xFF)
@@ -389,7 +415,7 @@ class TestSimulatedECU(unittest.TestCase):
     def test_xdrive_busy_retry_then_readback(self):
         sim = w.SimECU()
         xd = w.XDrive()
-        _, _, acts, _ = xd.start(0, 1, 1, 0, 0, 1)
+        _, _, acts, _ = xd.start(0, 1, 1, 0, 0, 1, dsc_index=0x0F2850)
         for code, rb in [(1, -1), (1, -1), (0, -1), (-1, 0)]:
             sim.run_plan(acts)
             st, state, acts, _ = xd.reply(code, rb)

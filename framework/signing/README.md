@@ -1,4 +1,4 @@
-# Bundle signing (Phase 13, pin-ready, still UNSIGNED)
+# Bundle signing (Phase 15, pin-ready, still UNSIGNED)
 
 `mdeck_sign.py` implements the Ed25519 design in
 `docs/signed-updates.md` on the PC: `keygen` / `pin` / `sign` /
@@ -9,7 +9,7 @@ plus a pin: `--pubkey <hex|base64|pin-file>` or
 `--counter-state <file>` anti-downgrade memory.
 
 Honest state: **no release key exists and current bundles
-(9.3.10-rc1 slim 8,862,743 B/120 + full 18,638,237 B/215) are UNSIGNED.** The embedded pin slot in
+(9.3.13-rc1 slim 8,904,574 B/120 + full 18,680,503 B/215) are UNSIGNED.** The embedded pin slot in
 the installer (`PINNED_PUBKEYS_HEX`) is empty and
 `REVOKED_KEY_IDS` is empty. Authenticity today is the
 out-of-band sha256. A signature only authenticates against a
@@ -39,11 +39,11 @@ in counter-state BEFORE the envelope is written.
         --out /tmp/rehearsal.key --pin-out /tmp/pin.json
     python3 framework/signing/mdeck_sign.py sign \
         --key /tmp/rehearsal.key \
-        --bundle framework/installable-routes/dist/mdeck-suite-9.3.10-rc1-slim.zip \
+        --bundle framework/installable-routes/dist/mdeck-suite-9.3.13-rc1-slim.zip \
         --release-counter 1 --out /tmp/bundle.sig.json \
         --counter-state /tmp/counter.json
     python3 framework/signing/mdeck_sign.py verify \
-        --bundle framework/installable-routes/dist/mdeck-suite-9.3.10-rc1-slim.zip \
+        --bundle framework/installable-routes/dist/mdeck-suite-9.3.13-rc1-slim.zip \
         --signature /tmp/bundle.sig.json --pubkey /tmp/pin.json
     # or: --fingerprint "<grouped fingerprint from keygen>"
 
@@ -107,10 +107,49 @@ counter` warns loudly that no memory will be kept.
 `ceremony_dryrun.py` rehearses the ceremony mechanics on a
 synthetic bundle with a throwaway key created outside the tree
 and deleted before return; `--checklist` prints the C01-C14
-ceremony checklist and creates nothing. Canonical 9.3.10-rc1
+ceremony checklist and creates nothing. Canonical 9.3.13-rc1
 slim/full are only read (hash/sidecar/unsigned) and stay
 UNSIGNED. Record: `docs/phase13-signing-ceremony.md`; tests:
 `framework/signing/test_ceremony_dryrun.py`. One blocking
 decision it surfaces: slim+full envelopes cannot share one
 release counter under one counter-state file, so the counter
 allocation must be decided before a real key is generated.
+
+## Phase 14 counter plan + dry-run hardening
+
+`counter_plan.py --template` / `--check <plan.json>`
+validates the maintainer's written C02 allocation (distinct counters +
+floor/allow-downgrade sibling rule, sign-one-form, or
+format-change which refuses until implemented) before any
+keygen; it decides nothing and creates nothing. The dry-run
+now scans recursively for stray key/pin/signature material,
+pins canonical 9.3.13-rc1 size/sha256/entries in code
+(swapped zip+sidecar fails D03), and rehearses the pair
+allocation as D13. Record: `docs/phase14-team3-framework.md`.
+
+## Phase 15 A15-04 mirror + integration pins
+
+`MIN_SIGNABLE_VERSION` is 9.3.13 and ceremony pins are the
+canonical 9.3.13 slim/full size/sha256/entries. The signing
+tool now mirrors the installer's zip-differential refusals:
+EOCD disk counts must equal the entry count, the central-
+directory offset must not move under local-header parsing,
+and per-entry volume/create_system/internal_attr/DOS
+low-byte attributes must match installer parity. Tests:
+`test_phase15_integration_signing.py` (synthetic only, no
+real key); signing suite 37/37. Bundles remain UNSIGNED.
+Record: `docs/phase15-integration.md`.
+
+## Phase 16 pin-slot hardening + integration pins
+
+`MIN_SIGNABLE_VERSION` is 9.3.13 and ceremony pins are the
+canonical 9.3.13 slim/full size/sha256/entries. The pin-slot
+parser now refuses every module-executed rebind form
+(walrus, exec/eval/globals family, import bindings, `global`
+naming a slot, for/with/except/match targets, def/class/
+type-alias names, attribute/subscript slot stores,
+setattr/delattr slot constants; RA15A-02/R-L2). Defence in
+depth only: a static parser cannot cover all of Python, and
+the shipped installer is hash-pinned inside both bundles.
+Tests: `test_phase16_signing.py`; signing suite 40/40.
+Bundles remain UNSIGNED. Record: `docs/phase16-integration.md`.

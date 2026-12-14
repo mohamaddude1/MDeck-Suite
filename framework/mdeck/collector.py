@@ -32,6 +32,7 @@ class SharedCollector:
         # not contend: no acquire, no nudge, busy report.
         self.nbt_aad_active = nbt_aad_active
         self.foreground = True
+        self.last_scan_plan = None
         self.transport_kind = "HSFZ-only"  # MOST disabled unconditionally v1
 
     def step_aside(self):
@@ -42,7 +43,35 @@ class SharedCollector:
     def resume(self):
         self.foreground = True
 
-    def full_scan(self, **scan_kw):
+    def scan(self, mode="full", group=None, address=None,
+             previous=None, progress=None, **scan_kw):
+        """Leased selective scan (Phase 17 D17-01): full / quick
+        (17 primary) / group / single / faulty re-scan, all
+        under the same foreground + 42861 lease + NBT-AAD-busy
+        discipline as full_scan -- selective modes no longer
+        bypass the collector.  ``previous`` may be a ScanReport
+        or its results list (faulty mode).  The f90logic
+        ScanPlan for this exact run is bound to the report
+        (report.plan, collector.last_scan_plan): started only
+        after the lease is held, recorded per ECU, cancelled
+        (partial) on step-aside/cancel, never auto-resumed.
+        Mode/group/address/previous validation happens BEFORE
+        any lease acquire, so a bad selection takes no lease.
+        scan_kw goes to ScanEngine (mask/timeouts/ident);
+        passing mode/group/address/previous there is refused
+        explicitly instead of a ScanEngine TypeError."""
+        from .f90logic import ScanPlan
+        bad = [k for k in ("mode", "group", "address", "previous",
+                           "cancel", "progress") if k in scan_kw]
+        if bad:
+            raise TypeError(
+                f"scan() got {bad} in engine kwargs; pass "
+                "mode/group/address/previous/progress to "
+                "collector.scan(...) directly (leased path)")
+        if previous is not None and hasattr(previous, "results"):
+            previous = previous.results
+        plan = ScanPlan(mode, group, address, previous)
+        self.last_scan_plan = plan
         if self._scanning:
             # A nested scan would acquire idempotently, then RELEASE
             # the outer scan's lease on exit, leaving it unleased
@@ -75,15 +104,42 @@ class SharedCollector:
                 "another app; try again (no queueing, upstream semantics)")
         self._scanning = True
         try:
+            ok, why = plan.start(True, foreground=True,
+                                 transport="HSFZ",
+                                 nbt_aad_active=False)
+            if not ok:   # unreachable given checks above; fail closed
+                raise DiagnosticsBusy(why)
             engine = ScanEngine(self.transport, **scan_kw)
             # Cancel between ECUs if we lose foreground or a waiter has
             # been pending past the minimum lease.
-            return engine.scan(cancel=lambda: not self.foreground
-                               or self.lease.heartbeat())
+            report = engine.scan(
+                mode, group, address, previous,
+                cancel=lambda: not self.foreground
+                or self.lease.heartbeat(),
+                progress=progress)
+            for r in report.results:
+                plan.record(r.address, r.status)
+            if report.partial:
+                plan.cancel("stepped aside / cancelled mid-scan; "
+                            "partial results labelled partial")
+            report.plan = plan
+            return report
         finally:
             self._scanning = False
             self.lease.release()
 
+    def full_scan(self, **scan_kw):
+        """Full 36-ECU scan; selective modes go through scan()
+        (same lease).  mode/group/address/previous here are
+        refused explicitly, never silently full-scanned."""
+        bad = [k for k in ("mode", "group", "address", "previous")
+               if k in scan_kw]
+        if bad:
+            raise TypeError(
+                f"full_scan() got {bad}: use collector.scan("
+                "mode=..., group=..., address=..., "
+                "previous=...) for the leased selective path")
+        return self.scan("full", **scan_kw)
 
     def _nbt_aad_active(self):
         if not callable(self.nbt_aad_active):
@@ -105,16 +161,38 @@ class SharedCollector:
         never gated -- decided explicitly (fix2): returning
         held outputs to auto outweighs contention, hand-back
         actions are idempotent releases, and the error string
-        names the contention so it is never silent.  NBT-AAD
-        active = busy for actuation, no queueing, NBT-AAD itself
-        untouched (detection-only).  A raising gate/active/lease
-        check fails closed structured, never escapes.
-        Returns (replies, handback_replies, error) index-aligned.
-        Transport may be exchange(ecu, payload) (sim) or
-        exchange(ecu, payload, timeout_s) (HSFZ-shaped)."""
+        names the contention so it is never silent.  That
+        includes handback=True actions inside ``actions``
+        itself (Phase 14 D-H2): on early-refusal paths they are
+        partitioned out and run, replies index-aligned with the
+        original list, exactly like the separate
+        handback_actions= argument -- an adapter STOP list
+        passed as ``actions`` therefore still sends 23/23 under
+        contention.  On the bound path the list runs in the
+        caller's original order (Phase 15 D-M1: mixed lists are
+        never resequenced; run_sequence gates per actuation,
+        never gates hand-backs, and extracts remaining
+        hand-backs after a failure).  Only handback is True
+        partitions (a forged handback=1 opens nothing), in
+        handback_actions= too (D-M2).
+        NBT-AAD active = busy for actuation, no queueing, NBT-AAD
+        itself untouched (detection-only).  A raising
+        gate/active/lease check fails closed structured, never
+        escapes.  Returns (replies, handback_replies, error)
+        index-aligned.  Transport may be exchange(ecu, payload)
+        (sim) or exchange(ecu, payload, timeout_s) (HSFZ-shaped)."""
         from .writeops import run_sequence
         actions = list(actions)
         handback_actions = list(handback_actions)
+        # Partition (D-H2): hand-back-flagged actions always run;
+        # the rest are bound actuation.  Relative order within
+        # each class is preserved.
+        hb_idx = [i for i, a in enumerate(actions)
+                  if getattr(a, "handback", False) is True]
+        act_idx = [i for i in range(len(actions))
+                   if i not in set(hb_idx)]
+        hb_in_actions = [actions[i] for i in hb_idx]
+        actuation = [actions[i] for i in act_idx]
 
         class _T:
             def __init__(self, inner):
@@ -132,37 +210,41 @@ class SharedCollector:
                 return self.inner.exchange(ecu, payload)
 
         transport = _T(self.transport)
+
+        def merge(act_replies, all_hb_replies, err):
+            replies = [None] * len(actions)
+            for i, r in zip(act_idx, act_replies):
+                replies[i] = r
+            for i, r in zip(hb_idx,
+                            all_hb_replies[:len(hb_in_actions)]):
+                replies[i] = r
+            return (replies,
+                    all_hb_replies[len(hb_in_actions):], err)
+
+        def refused(why):
+            # Early refusal: no actuation, every hand-back runs.
+            _r, hb, err = run_sequence(
+                transport, [], hb_in_actions + handback_actions)
+            return merge([None] * len(actuation), hb,
+                         why + (f"; {err}" if err else ""))
+
         if not self.foreground or self._nbt_aad_active():
-            why = ("app not in foreground" if not self.foreground
-                   else "NBT-AAD active (foreign, detection-only): "
-                        "diagnostics busy, not contending")
-            replies = [None] * len(actions)
-            _r, hb, err = run_sequence(
-                transport, [], handback_actions)
-            return replies, hb, why + (f"; {err}" if err else "")
+            return refused(
+                "app not in foreground" if not self.foreground
+                else "NBT-AAD active (foreign, detection-only): "
+                     "diagnostics busy, not contending")
         if getattr(self.lease, "held", False):
-            replies = [None] * len(actions)
-            _r, hb, err = run_sequence(
-                transport, [], handback_actions)
-            return replies, hb, ("diagnostics busy: lease already "
-                                 "held; not contending"
-                                 + (f"; {err}" if err else ""))
-        if not callable(gate_check):
-            replies = [None] * len(actions)
-            _r, hb, err = run_sequence(
-                transport, [], handback_actions)
-            return replies, hb, (
+            return refused("diagnostics busy: lease already "
+                           "held; not contending")
+        if actuation and not callable(gate_check):
+            # A pure hand-back list needs no gate witness (D-H2).
+            return refused(
                 "refused: gate_check witness required for "
-                "actuation (Park/speed-0 never defaulted)"
-                + (f"; {err}" if err else ""))
+                "actuation (Park/speed-0 never defaulted)")
         if not self.lease.acquire():
-            replies = [None] * len(actions)
-            _r, hb, err = run_sequence(
-                transport, [], handback_actions)
-            return replies, hb, ("diagnostics busy: gateway lease "
-                                 "held by another app; try again "
-                                 "(no queueing)"
-                                 + (f"; {err}" if err else ""))
+            return refused("diagnostics busy: gateway lease "
+                           "held by another app; try again "
+                           "(no queueing)")
         try:
             def bound_gate():
                 if not self.foreground or self._nbt_aad_active():
@@ -170,6 +252,7 @@ class SharedCollector:
                 if self.lease.heartbeat():
                     return False   # waiter/step-aside: hand back
                 return gate_check() is True
+            # Bound path: original order, no partition reorder.
             return run_sequence(
                 transport, actions, handback_actions,
                 lease_held=True, foreground=True,

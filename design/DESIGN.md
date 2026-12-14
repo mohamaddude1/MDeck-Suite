@@ -696,8 +696,8 @@ UNVERIFIED; HealthOwlFS first-open and 0/11 car proof pending.
 
 Supersedes bundle-truth wording in earlier Phase 10 sections above.
 Screens/checker/gallery/guide now carry 9.3.x slim/full truth:
-slim 8.9 MB default-only, full 18.6 MB with personal-only optionals,
-default 11 apps 260-270 = 66.9 MB; exact-36 seed shipped
+slim 8.9 MB default-only, full 18.7 MB with personal-only optionals,
+default 11 apps 260-270 = 67.0 MB; exact-36 seed shipped
 (units.prefs in HealthOwlFS 264, registry presentation still native
 concept); 265 menu text Strobe (parked only), gates OFF;
 271/272/105 personal-only (full only, --allow-personal-only, none in
@@ -785,8 +785,8 @@ docs/phase12-team2-ui.md. Before copies: rounds/p12-before/.
 ## Phase 12 fix2 note (audit C C12-02..06 + lows + NBT-AAD foreign)
 
 Supersedes earlier wording wherever it differs. Bundle truth
-9.3.10-rc1: slim 8,862,743 B (120 entries), full 18,638,237 B
-(215 entries), default 66.9 MB / 106 files; installer rails + 13
+9.3.13-rc1: slim 8,904,574 B (120 entries), full 18,680,503 B
+(215 entries), default 67.0 MB / 106 files; installer rails + 13
 carry the exact version, gallery/current docs exact bytes,
 checker fails on a bump until relabelled.
 Design zone x180..1140 is inferred, NOT proven touch; proven key
@@ -836,7 +836,7 @@ zone glows) + front/rear (display-only rail) = 11 strobe (+ready,
 hero variants live in gitignored hero-art/ (mtools-picture-hero.png
 side + MStrobe-59000-hero.png top); payload-resources/ carries
 original programmatic art only, builder hash-pinned, so hero art
-is out of 9.3.10-rc1 slim/full and the public export; full/personal
+is out of 9.3.13-rc1 slim/full and the public export; full/personal
 inclusion not added, the maintainer decision pending (Phase 12 integration).
 Without the fetched artwork every render falls back to the original
 programmatic car (src/hero.py), so a public checkout still renders.
@@ -871,8 +871,8 @@ Detail: docs/phase12-fix2-ui.md (re-audit section).
 ## Phase 13 note (touch-zone mitigation, perf, hero guard)
 
 Supersedes geometry wording wherever it differs. Bundle truth
-9.3.10-rc1: slim 8,862,743 B (120 entries), full 18,638,237 B
-(215 entries), default 66.9 MB / 106 files. Touch beyond the
+9.3.13-rc1: slim 8,904,574 B (120 entries), full 18,680,503 B
+(215 entries), default 67.0 MB / 106 files. Touch beyond the
 proven key row x316..1124 stays UNVERIFIED (49/92 HU targets
 extend outside it; design zone x180..1140 inferred). Mitigation:
 floor-size targets 45 -> 36 (05 rows and 12 rows 76 -> 84 tall,
@@ -895,8 +895,8 @@ phase13-ui.md. Before copies: rounds/p13-before/.
 
 ## Phase 13 fix note (audit C)
 
-Bundle truth 9.3.10-rc1: slim 8,862,743 B (120 entries), full
-18,638,237 B (215 entries). Installer state renders re-rendered
+Bundle truth 9.3.13-rc1: slim 8,904,574 B (120 entries), full
+18,680,503 B (215 entries). Installer state renders re-rendered
 from current source; superseded bundle versions are now banned
 generically against runtime truth in declared words, current
 docs and render/gen sources, and installer bundle rails are
@@ -909,3 +909,118 @@ controller fallback, capture protocol in phase13-ui.md. Hero
 2021 LCI lineart (pre-LCI car, likeness UNVERIFIED) design-only,
 never in bundles, never in the public export. Detail:
 phase13-fix-ui.md. Before copies: rounds/p13fix-before/.
+
+## Phase 14 note (day accent, rail caption, onboarding/payload truth)
+
+Bundle truth 9.3.13-rc1: slim 8,904,574 B (120 entries), full
+18,680,503 B (215 entries), default 67.0 MB / 106 files. Day
+accent deepened to #0054A8 (day contrast 36/36, min 5.60:1;
+switch trigger TBD, glare UNVERIFIED). Screen 11 front/rear
+rail art carries its own "2021 LCI art" caption. Onboarding
+21/25 state bundle 9.3.13-rc1 (guide concept, not in bundle).
+Payload/hero docs are checker-scanned: shipped picture/previews
+are motif-free derivatives, design originals are inputs not the
+shipped files; PNGWing 2021 LCI lineart (pre-LCI car, likeness
+UNVERIFIED) personal-use only, never in bundles, never in the
+public export. Touch beyond proven key row x316..1124
+UNVERIFIED (49/92 outside it), controller fallback, capture
+protocol in phase13-ui.md. NBT-AAD foreign via NBTApps,
+detection-only, never installed/updated/removed/renumbered by
+MDeck, no second AA path, no HUD/cluster sender. Detail:
+phase14-ui.md. Before copies: rounds/p14-before/.
+
+## Phase 14 FIX3 note (audit C14-01/03/04)
+
+Bundle truth 9.3.13-rc1 unchanged (slim 8,904,574 B, full
+18,680,503 B); no bundle rebuild. Payload-resources design
+files are motif-free inputs only: do not install them directly,
+no live USB/zip-swap route, generator draws a single accent bar
+(three-bar mark removed, checker-banned); shipped picture/
+previews are motif-free via the bundle builder + hash pin.
+Installer rows + step rail are status only, not clickable,
+labelled on every installer screen/state/day render; only the
+bottom buttons act and they name CLI/manual equivalents.
+Cluster map (05) is concept only, source unproven, Unknown, no
+chevron, not an AA sender; it opens the concept explanation and
+writes nothing until a source is proven. The /// header/spine
+and M Dark split are concept motif only, shipped art is
+motif-free: a native build must not carry the motif into
+shipped payload art without a the maintainer decision; the concept design
+itself is unchanged. Touch beyond proven key row x316..1124
+UNVERIFIED (49/92 outside it), controller is the fallback.
+NBT-AAD foreign via NBTApps, detection-only, never
+installed/updated/removed/renumbered by MDeck, no second AA
+path, no HUD/cluster sender. Detail: ../docs/phase14-fix3-ui.md.
+Before copies: rounds/p14fix3-before/.
+
+## Phase 14 INTEGRATION note (9.3.13-rc1 relabel)
+
+Bundle truth 9.3.13-rc1: slim 8,904,574 B (8.9 MB, 120
+entries), full 18,680,503 B (18.7 MB, 215 entries), default
+66,931,427 B = 67.0 MB / 106 files. Rounded sizes unchanged
+from the previous bundle; only the version label moved (installer
+rails 14-20, 13, onboarding 21/25, installer states + day
+variants re-rendered; gallery/specs regenerated; checker
+runtime truth derives from the dist zips). SportDeck/RoadJet
+image packs are now source-generated in the bundle (slim
+inference 4 lib/worker files, still conditional not clean;
+full personal-only). Hero/payload truth unchanged: PNGWing
+2021 LCI lineart personal-use only, never in bundles/export;
+shipped picture/previews motif-free. Touch beyond proven
+key row x316..1124 UNVERIFIED, controller fallback. NBT-AAD
+foreign via NBTApps, detection-only. Detail:
+../docs/phase14-integration.md. Before copies:
+rounds/p14int-before/.
+
+## Phase 15 note (audit C15-01/02/03, CD14-01 design half)
+
+Bundle truth 9.3.13-rc1 unchanged (slim 8,904,574 B, full
+18,680,503 B); no bundle rebuild, rail stays 9.3.13-rc1 until
+coordinator integration relabels. Installer screens 14, 16 and
+states/14-installer-nocar (+ 14/16 day) now state the
+SSH-already-unlocked precondition on screen at SB(16) warn:
+SSH must already be unlocked by your tooling, MDeck does not
+open SSH, no Enavevo route, stop if not (docs/constraints.md).
+Checker guard is four-legged (declared, day declared, source
+literal x3, banned implication) with negative self-tests;
+declared/source drift of the C15-02 kind is banned. Hero LCI
+checker coverage now includes day variants 11/21/25 (2021 LCI
+lineart, your car pre-LCI; likeness unverified where drawn).
+Status-only labels unchanged; car-proven 0/11, native 0/15.
+Detail: phase15-ui.md. Before copies: rounds/p15-before/.
+
+## Phase 15 INTEGRATION note (9.3.13-rc1 relabel)
+
+Bundle truth 9.3.13-rc1: slim 8,904,574 B (8.9 MB, 120
+entries), full 18,680,503 B (18.7 MB, 215 entries), default
+67.0 MB / 106 files (66,957,065 B). Version/size label only (rails 13-20, onboarding 21/25, installer
+states + day re-rendered; SSH-already-unlocked precondition
+from Team 2 retained on 14/16/nocar). Five CalgonDD image
+packs source-generated in bundle (slim carved 33 -> 28);
+slim conditional, not clean; full personal-only; UNSIGNED.
+Hero PNGWing 2021 LCI lineart (your car pre-LCI, likeness
+unverified) personal-use only, out of bundles/export;
+shipped art motif-free. Touch beyond proven key row
+x316..1124 UNVERIFIED. NBT-AAD foreign via NBTApps,
+detection-only, never installed/updated/removed/renumbered
+by MDeck. Detail: ../docs/phase15-integration.md. Before
+copies: rounds/p15int-before/.
+
+## Phase 16 INTEGRATION note (9.3.13-rc1 relabel)
+
+Bundle truth 9.3.13-rc1: slim 8,904,574 B (8.9 MB, 120
+entries), full 18,680,503 B (18.7 MB, 215 entries), default
+67.0 MB / 106 files (66,957,065 B). Rails 13-20, onboarding
+21/25, installer states + day relabelled and re-rendered;
+SSH-already-unlocked precondition retained on 14/16/nocar;
+installer day tag y660 (RC15-03). MBoost/MShift image packs
+source-generated, MStrobe partial (20/26 entries regenerated,
+6 carved verbatim, pack stays cal-carved); slim carved
+28 -> 26, conditional, not clean; full personal-only;
+UNSIGNED. Hero PNGWing 2021 LCI lineart (your car pre-LCI,
+likeness unverified) personal-use only, out of bundles/
+export; shipped art motif-free. Touch beyond proven key row
+x316..1124 UNVERIFIED. NBT-AAD foreign via NBTApps,
+detection-only, never installed/updated/removed/renumbered
+by MDeck. Detail: ../docs/phase16-integration.md. Before
+copies: rounds/p16int-before/.

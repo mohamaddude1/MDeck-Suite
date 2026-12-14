@@ -48,7 +48,10 @@ ECU_KOMBI, ECU_DSC = 0x60, 0x29
 CBS_MODULES = (ECU_KOMBI, ECU_DME_R, ECU_DSC)   # upstream read set
 CBS_TWIN_PROBE = ECU_DME_L                      # MDeck addition, read-only
 
-_HEX = re.compile(r"([0-9A-F]{2})+\Z")
+# Capture tools emit lowercase as often as uppercase (Phase
+# 14): case is not evidence, accept both.  Whitespace/0x
+# prefixes stay refused -- ambiguous transcription.
+_HEX = re.compile(r"([0-9A-Fa-f]{2})+\Z")
 
 
 def _hex_bytes(text):
@@ -250,7 +253,9 @@ def validate_da2e_capture(doc):
                 errors.append(f"{key}: speed witness {speed} km/h "
                               "in a parked capture -- sheet cannot "
                               "be trusted as parked evidence")
-            samples[pos] = (da2e[0], da2e[1], sel_r if sel_r >= 0 else 0)
+            # Missing witness stays -1 unknown (Phase 14), never
+            # fabricated as selector 0 for calibration.
+            samples[pos] = (da2e[0], da2e[1], sel_r)
         cal = workers.da2e_calibration(samples) \
             if len(samples) == len(POSITIONS) else None
         calibrations[state] = cal
@@ -273,8 +278,17 @@ def validate_da2e_capture(doc):
     counts = {"cells": len([k for k in cells if k in want]),
               "cells_want": len(want),
               "states_calibrated": len(park)}
+    # Evidence-gated output (Phase 14): calibrations above are
+    # the dry-run derivation (synthetic/partial included, labelled
+    # as such); only evidence_calibrations may drive a gate, and
+    # it is empty unless this sheet is non-synthetic COMPLETE.
+    evidence = doc.get("synthetic") is False and not errors \
+        and not partial
     return _verdict(errors, partial, warnings, counts,
-                    {"calibrations": calibrations},
+                    {"calibrations": calibrations,
+                     "evidence_calibrations":
+                         calibrations if evidence else
+                         {state: None for state in ENGINE_STATES}},
                     synthetic=doc.get("synthetic")
                     if isinstance(doc.get("synthetic"), bool) else None)
 
@@ -392,8 +406,9 @@ def _cbs_item_bytes(item_id, value=1000, unit=1, status=0, count=3,
 
 def synthetic_cbs_capture(twin="absent"):
     """Dry-run fixture. SYNTHETIC values, upstream shapes only.
-    twin: absent (0x13 refuses/silent), mirrored (0x13 lists the
-    same oil item), different (0x13 lists oil, other values)."""
+    twin: absent (probe not attempted), refused (attempted, both
+    reads NRC), silent (attempted, no reply recorded), mirrored
+    (0x13 lists the same oil item), different (other values)."""
     def module(index, items):
         body = b"".join(items)
         return {"f150_reply": (b"\x62\xf1\x50"
@@ -415,10 +430,25 @@ def synthetic_cbs_capture(twin="absent"):
     elif twin == "different":
         modules["0x13"] = module(0x0F2430,
                                  [_cbs_item_bytes(0x01, value=900)])
+    elif twin == "refused":
+        modules["0x13"] = {"attempted": True,
+                           "f150_reply": "7F2231",
+                           "list_reply": "7F2231"}
+    elif twin == "silent":
+        modules["0x13"] = {"attempted": True,
+                           "f150_reply": None, "list_reply": None}
     elif twin != "absent":
         raise ValueError(f"unknown twin fixture {twin!r}")
     return {"format": "mdeck-cbs-capture", "version": 1,
             "synthetic": True, "modules": modules}
+
+
+def _settled_nrc(reply):
+    """True for a final 7F 22 xx refusal (xx != 0x78 pending):
+    proof a read was attempted and refused (Phase 14)."""
+    return isinstance(reply, (bytes, bytearray)) \
+        and len(reply) == 3 and reply[0] == 0x7F \
+        and reply[1] == 0x22 and reply[2] != 0x78
 
 
 def validate_cbs_capture(doc):
@@ -463,9 +493,44 @@ def validate_cbs_capture(doc):
                               else "(required CBS module)"))
             continue
         if not isinstance(entry, dict) or set(entry) - {
-                "f150_reply", "list_reply", "claimed_version"}:
+                "f150_reply", "list_reply", "claimed_version",
+                "attempted"}:
             errors.append(f"{key}: malformed module entry")
             continue
+        if "attempted" in entry \
+                and not isinstance(entry["attempted"], bool):
+            errors.append(f"{key}: attempted must be a bool")
+            continue
+        # Twin probe attempted-but-refused/silent (Phase 14):
+        # the capture question is answered ("0x13 does not serve
+        # CBS reads in this capture"), so it completes the capture
+        # exactly as the docstring always claimed.  Excuses only
+        # null / settled-NRC replies; garbage stays damage, a
+        # positive reply takes the normal parse path, and
+        # required modules get no such excuse.
+        if ecu == CBS_TWIN_PROBE:
+            # Present-but-unparseable is garbage (b"!"), never
+            # silence: only an explicit null is no-reply.
+            raw = [None if entry.get(k) is None
+                   else _hex_bytes(entry.get(k)) or b"!"
+                   for k in ("f150_reply", "list_reply")]
+            excused = all(r is None or _settled_nrc(r) for r in raw)
+            attempted = entry.get("attempted") is True or \
+                all(_settled_nrc(r) for r in raw)
+            if attempted and excused:
+                claimed = entry.get("claimed_version")
+                if claimed not in (None, 0):
+                    errors.append(
+                        f"{key}: claimed_version {claimed!r} with "
+                        "no F150 reply; claim refused")
+                warnings.append(
+                    f"{key}: twin probe attempted, refused/silent "
+                    "in this capture -- mirroring not seen, reset "
+                    "routes to 0x12 only")
+                parsed[ecu] = {"index": None, "family": None,
+                               "version": 0, "items": {},
+                               "attempted": True}
+                continue
         index = parse_f150_reply(_hex_bytes(entry.get("f150_reply"))
                                  or b"")
         family, version = (None, 0) if index is None \
@@ -518,6 +583,8 @@ def validate_cbs_capture(doc):
     twin = parsed.get(CBS_TWIN_PROBE)
     if twin is None:
         twin_verdict = "not-probed"
+    elif twin.get("attempted") and not twin["items"]:
+        twin_verdict = "refused-or-silent-on-0x13-in-this-capture"
     elif 0x01 not in twin["items"]:
         twin_verdict = "no-oil-item-on-0x13-in-this-capture"
     elif twin["items"][0x01] == parsed.get(ECU_DME_R, {}) \
@@ -534,6 +601,11 @@ def validate_cbs_capture(doc):
     counts = {"modules": len(parsed),
               "modules_want": len(CBS_MODULES) + 1,
               "offerable_items": len(offerable)}
+    # Evidence-gated output (Phase 14): offerable_items is the
+    # dry-run derivation; only evidence_offerable_items may be
+    # offered by a UI, empty unless non-synthetic COMPLETE.
+    evidence = doc.get("synthetic") is False and not errors \
+        and not partial
     return _verdict(errors, partial, warnings, counts,
                     {"modules_parsed": {
                         f"0x{e:02X}": {"family": m["family"],
@@ -541,6 +613,8 @@ def validate_cbs_capture(doc):
                                        "items": sorted(m["items"])}
                         for e, m in parsed.items()},
                      "offerable_items": offerable,
+                     "evidence_offerable_items":
+                         offerable if evidence else [],
                      "twin_verdict": twin_verdict,
                      "cluster_version": cluster.get("version", 0)},
                     synthetic=doc.get("synthetic")
@@ -560,8 +634,8 @@ def capture_readiness():
                 "engine-state witness is proven; until then only "
                 "identical-bytes calibrations decode state-unknown",
             "cbs_complete":
-                "reset offered per offerable_items with F150-derived "
-                "version; refusal reason readable at cluster if "
+                "reset offered per evidence_offerable_items with "
+                "F150-derived version; refusal reason readable at cluster if "
                 "CBS 6; twin verdict recorded, reset stays 0x12",
             "partial":
                 "gates stay fail-closed / resets stay unoffered for "

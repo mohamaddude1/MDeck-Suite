@@ -117,7 +117,11 @@ class TestH2Tune(unittest.TestCase):
         ts.set_slot(2, GATE, NOW, confirm="tune:2")
         self.assertFalse(ts.identify("mhd", self.PROFILE, 1)[0])
         self.assertFalse(ts.readback({0x12: 3, 0x13: 3})[0])
-        self.assertEqual(ts.current, 3)
+        # Phase 15 D-M3: placeholder read-back never adopts the
+        # reported slot as current; bank state is recorded and
+        # the stale claim withdrawn.
+        self.assertIsNone(ts.current)
+        self.assertEqual(ts.bank_current, {0x12: 3, 0x13: 3})
         ok, _, _ = ts.restore_previous(GATE, NOW, confirm="tune:1")
         self.assertTrue(ok)
 
@@ -209,7 +213,7 @@ class TestMediums(unittest.TestCase):
 
     def test_xdrive_stateful_restore_and_gated_verify(self):
         xd = w.XDrive()
-        xd.start(0, 1, 1, 0, 0, 1)
+        xd.start(0, 1, 1, 0, 0, 1, dsc_index=0x0F2850)
         st, acts = xd.restore_plan()
         self.assertEqual((xd.target, xd.state), (1, 2))
         self.assertEqual(len(acts), 1)
@@ -262,7 +266,7 @@ class TestMediums(unittest.TestCase):
 
     def test_manifest_273_absent(self):
         m = writeops.feature_manifest()
-        self.assertEqual((m["format"], m["phase"]), (2, 12))
+        self.assertEqual((m["format"], m["phase"]), (2, 15))  # Phase 15 integration
         f273 = [f for f in m["features"] if f["connector"] == 273][0]
         self.assertIn("ABSENT", f273["tier"])
         self.assertEqual({f["connector"] for f in m["features"]},

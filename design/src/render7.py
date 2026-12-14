@@ -24,7 +24,7 @@ S = 3
 
 DAY = dict(bg=(233,238,244), panel=(255,255,255), panel2=(219,232,246),
            line=(178,194,212), txt=(13,22,36), mut=(52,68,88),
-           dim=(70,86,106), acc=(0,94,184), ok=(0,100,60),
+           dim=(70,86,106), acc=(0,84,168), ok=(0,100,60),
            fault=(178,16,52), warn=(138,62,0), track=(203,216,230))
 NIGHT = dict(bg=BG, panel=PANEL, panel2=PANEL2, line=LINE, txt=TXT,
              mut=MUT, dim=DIM, acc=ACC, ok=OK, fault=FAULT, warn=WARN,
@@ -440,6 +440,10 @@ def installer_states():
     txt(d, 356, 512, 'Never guess a car or force a copy. Note train,', SB(17), MUT)
     txt(d, 356, 540, 'framework hashes and any clashing folder, then stop.',
         SB(17), MUT)
+    # C15-01/CD14-01: refusal names the unlocked precondition --
+    # no answer may mean SSH was never unlocked, not just cabling.
+    rr(d, (356, 584, 1232, 656), 16, fill=PANEL2, outline=LINE)
+    txt(d, 388, 610, 'SSH must already be unlocked by your tooling — MDeck does not open SSH; no Enavevo route. Stop if not.', SB(16), WARN)
     I.i_btn(d, I.BACK, 'Close')
     I.i_btn(d, I.SEC, 'Copy details', sub='no GUI · note it yourself')
     I.i_btn(d, I.PRIM, 'Check again', kind='primary', focused=True, sub='manual SSH inventory')

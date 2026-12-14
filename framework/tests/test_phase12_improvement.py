@@ -33,10 +33,10 @@ class TestNativeAudit(unittest.TestCase):
 
     def test_workers_every_declared_defined_and_exercised(self):
         u = self.audit["workers"]
-        self.assertEqual(u["declared_count"], 58)
-        self.assertEqual(u["defined_count"], 58)
+        self.assertEqual(u["declared_count"], 62)  # +mw_xdrive_identity P17 fix3
+        self.assertEqual(u["defined_count"], 62)
         self.assertEqual(u["declared_not_defined"], [])
-        self.assertEqual(u["harness_exercised_count"], 58)
+        self.assertEqual(u["harness_exercised_count"], 62)
         self.assertEqual(u["declared_not_exercised"], [])
         for fn in CLOSED_GAP:
             self.assertIn(fn, u["harness_exercised"])
@@ -46,11 +46,11 @@ class TestNativeAudit(unittest.TestCase):
         self.assertEqual(u["kinds_without_vectors"], [])
         self.assertEqual(u["vector_kinds_without_harness"], [])
         # 1111 + 78 fix3 + 72 fix2 vectors; unique asserted (R8).
-        self.assertEqual(u["vector_total"], 1274)
-        self.assertEqual(u["vector_unique"], 980)
-        self.assertEqual(len(u["vector_kinds"]), 57)
-        for kind, n in (("witness", 1), ("da2ecal", 12),
-                        ("clear_retry", 6), ("flapprobe", 24),
+        self.assertEqual(u["vector_total"], 1385)  # +27 P17 fix3
+        self.assertEqual(u["vector_unique"], 1048)
+        self.assertEqual(len(u["vector_kinds"]), 62)
+        for kind, n in (("witness", 1), ("da2ecal", 17),
+                        ("clear_retry", 8), ("flapprobe", 26),
                         ("lamp", 20), ("cbs_owner", 13)):
             self.assertEqual(u["vector_kinds"][kind], n, kind)
 
@@ -61,16 +61,22 @@ class TestNativeAudit(unittest.TestCase):
         self.assertEqual(u["harness_exercised_count"], 24)
         self.assertEqual(u["declared_not_exercised"],
                          list(nr.LOGIC_EDGE_ONLY))
-        self.assertEqual(u["vector_total"], 2839)
-        self.assertEqual(u["vector_unique"], 2663)
+        self.assertEqual(u["vector_total"], 2843)
+        self.assertEqual(u["vector_unique"], 2666)
         self.assertEqual(u["kinds_without_vectors"], [])
         self.assertEqual(u["vector_kinds_without_harness"], [])
 
     def test_makefile_gates_all_present(self):
+        # 15 flag/refusal/nm + 7 Phase 15 M6 needles (R-L3).
         gates = self.audit["makefile_gates"]
-        self.assertEqual(len(gates), 15)
+        self.assertEqual(len(gates), 24)  # +2 Phase 17
         self.assertTrue(all(g["present"] for g in gates),
                         [g for g in gates if not g["present"]])
+        cmake_gates = self.audit["cmake_gates"]
+        self.assertEqual(len(cmake_gates), 17)  # +4 Phase 17
+        self.assertTrue(all(g["present"] for g in cmake_gates),
+                        [g for g in cmake_gates
+                         if not g["present"]])
 
     def test_checklist_pass_gap_blocked_honest(self):
         counts = self.audit["checklist_counts"]
