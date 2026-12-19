@@ -85,6 +85,8 @@ typedef struct {
     int on_count, off_count;
     int has_last_key;
     double last_right_t, last_left_t;
+    int has_last_now;           /* Phase 19 D19-05 replay guard */
+    double last_now;
 } mdeck_balance_monitor;
 
 /* Defaults identical to Python BalanceConfig(). */
@@ -94,7 +96,10 @@ int mdeck_balance_config_valid(const mdeck_balance_config *cfg);
 void mdeck_balance_monitor_init(mdeck_balance_monitor *mon,
                                 const mdeck_balance_config *cfg);
 /* One evaluation. Re-evaluating the same sample pair never advances
- * debounce. Warning state survives data loss (status says unknown). */
+ * debounce; a pair/clock going backwards restarts the consecutive
+ * count (replay cannot accumulate). An invalid config (forged or
+ * mutated after init) fails closed: status unknown, no warning
+ * step. Warning state survives data loss (status says unknown). */
 void mdeck_balance_evaluate(mdeck_balance_monitor *mon,
                             const mdeck_bank_sample *right,
                             const mdeck_bank_sample *left,

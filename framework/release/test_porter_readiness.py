@@ -180,7 +180,8 @@ class TestPorterEvidence(unittest.TestCase):
         report = pr.host_probe()
         self.assertEqual(
             [i["id"] for i in report["items"]],
-            ["sdp-qcc", "framework-pair", "go", "pillow"])
+            ["sdp-qcc", "framework-pair", "pic-libgcc",
+             "go", "pillow"])  # Phase 19 pic-libgcc item
         self.assertIn("0/15", report["tier"])
         # This box has no qcc/pair/go: NOT READY is correct.
         # (If a future porter box has them, ready flips and

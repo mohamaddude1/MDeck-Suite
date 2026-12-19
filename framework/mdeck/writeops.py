@@ -8,7 +8,7 @@ state machines emitting Action intents, exercised end-to-end against
 a simulated write transport.  Nothing here connects to a car; the
 read-only scan path (scan.py) still cannot send any of these bytes.
 MDeck-native code here is host logic only: not staged, not
-car-proven.  The canonical upstream-payload bundles (9.3.13-rc1
+car-proven.  The canonical upstream-payload bundles (9.3.17-rc1
 slim/full, unsigned) are a separate installable-candidate tier;
 nothing in this module transfers car proof to them or vice versa.
 
@@ -29,7 +29,15 @@ No feature in this module is claimed car-proven as MDeck code.
 
 Interlocks are designed features, not exclusions: explicit confirm
 naming the target, fresh Park + speed-0 witness (VehicleGate) before
-every write step, speed cutoffs where the feature is driving-adjacent,
+every write step -- including reply-driven continuations (Phase 20
+D20-02: flap second bank/confirm, tune second bank, xDrive busy
+retry, clear-flow write steps and CBS pre-reset driving re-check a
+supplied witness at the adapter; where an adapter call carries no
+witness, gating is runner-owned and its output must go through
+run_sequence/SharedCollector with a per-step gate_check, never
+straight to a transport -- a future native worker must supply the
+witness at the adapter or keep the runner gate), speed cutoffs
+where the feature is driving-adjacent,
 single-owner rules (one flap owner, one accent owner, one tune
 vendor), read-back after every persistent change, and hand-back /
 restore ALWAYS: on stop, step-aside, gate loss, timeout, NRC, or
@@ -191,10 +199,11 @@ FEATURES = (
                     "capability read 22 DBE1",
                     "confirm + park + speed 0 two-witness",
                     "NRC 0x21 bounded retry", "read-back poll"],
-     "handback": "pending write: AWD restore always supersedes; "
-                 "nothing pending: restore write needs same "
-                 "identity evidence; car auto-restores AWD "
-                 "next ignition cycle"},
+     "handback": "pending write (write sent): AWD restore "
+                 "always supersedes; verify-only pending or "
+                 "nothing pending: restore is a fresh write "
+                 "and needs same identity evidence (RD17-01); "
+                 "car auto-restores AWD next ignition cycle"},
     {"connector": 270, "app": "MDeckRoadJet", "feature": "roadjet",
      "tier": "placeholder plan only (mock-tested allocation; "
              "no sendable write sequence in writeops)",
@@ -236,11 +245,15 @@ FEATURES = (
 
 def feature_manifest():
     """JSON-serialisable write-feature manifest for bundle staging."""
-    # Phase 15: manifest phase tracks the fix round that
-    # last changed writeops logic (Team 1 H1-H2/M1-M3/L2-L4);
-    # Phase 15 integration bumped the host RC to 15.0.0-rc1
-    # for these bytes, never reusing 14.0.0-rc1.
-    return {"format": 2, "phase": 15,
+    # Phase 19: manifest phase tracks the fix round that
+    # last changed writeops logic (Team 1 gate-witness /
+    # container / sendable / collector-lease-scan hardening,
+    # Fix3 D19-01/03/08; manifest phase bytes changed and
+    # the host RC bumped 18.0.0-rc1 -> 19.0.0-rc1, never
+    # reusing either; Phase 19 FINAL Fix2-cycle RCD19-04/05
+    # logic fixes patch-bumped it 19.0.0-rc1 -> 19.0.1-rc1,
+    # manifest phase stays 19).
+    return {"format": 2, "phase": 19,
             "policy": "write-capable host logic built + mock-tested "
                       "where a sendable sequence exists; "
                       "placeholder-only/absent tiers stated per "
@@ -268,9 +281,10 @@ def feature_manifest_text():
 
 
 def _gate_ok(gate, now):
-    if gate is None or not hasattr(gate, "parked_speed0"):
-        return False, "vehicle gate witness missing; fail closed"
-    return gate.parked_speed0(now, GATE_MAX_AGE_S)
+    # Phase 19: central fail-closed witness check (raising /
+    # malformed / truthy-verdict witnesses refuse structured,
+    # never escape and never open).  See f90logic.gate_witness.
+    return f90logic.gate_witness(gate, now, GATE_MAX_AGE_S)
 
 
 class SimWriteTransport:
@@ -340,9 +354,13 @@ class ExhaustFlap:
                     4: workers.FLAP_STAGE_FORCE_V4}
 
     def __init__(self, owner="codes", variant=None):
-        if owner not in ("codes", "tune"):
+        if type(owner) is not str or owner not in ("codes", "tune"):
             raise ValueError("flap owner must be codes or tune")
-        if variant is not None and variant not in (1, 2, 3, 4):
+        if variant is not None and (type(variant) is not int
+                                    or variant not in (1, 2, 3, 4)):
+            # Type-strict (Phase 18): True == 1 and 1.0 == 1
+            # previously bound variant 1 from a boolean/float
+            # state restore; a variant is evidence, not a flag.
             raise ValueError("flap variant must be 1-4 or None (probe)")
         self.owner = owner
         self.variant = variant
@@ -399,7 +417,11 @@ class ExhaustFlap:
         return [self._wrap(primary, kind, note)]
 
     def set_mode(self, mode, gate, now, confirm=False, other_owner=None):
-        if mode not in ("auto", "open", "closed"):
+        # Phase 20: exact str mode/owner -- __eq__==True
+        # objects claimed "auto"/the other owner and bypassed
+        # the one-owner interlock.
+        if type(mode) is not str or mode not in ("auto", "open",
+                                                 "closed"):
             return False, f"bad flap mode {mode!r}", []
         if mode == "auto":
             return True, "flap auto hand-back (reply-conditional)", \
@@ -409,10 +431,12 @@ class ExhaustFlap:
             return False, ("previous flap write/hand-back still "
                            "unacknowledged; never overwrite a "
                            "pending write"), []
-        if other_owner and other_owner != self.owner:
+        if other_owner is not None and not (
+                type(other_owner) is str
+                and other_owner == self.owner):
             return False, (f"flap held by {other_owner}; set it to "
                            "auto there first (one flap owner)"), []
-        if confirm != f"flap:{mode}":
+        if not workers.confirm_named(confirm, f"flap:{mode}"):
             return False, (f"confirm must name the actuation: "
                            f"confirm='flap:{mode}'"), []
         ok, why = _gate_ok(gate, now)
@@ -420,6 +444,12 @@ class ExhaustFlap:
             return False, f"refused: {why}", []
         st, acts = workers.flap_actions(
             self._MODE_NUM[mode], self.variant or 0, 1, 1, 0, 0, 1)
+        if st not in (workers.OK, workers.PROBE) or not acts:
+            # Phase 18 D18-02: never index an empty canonical
+            # plan or wedge pending_mode on a refused status;
+            # nothing was sent, state stays clean.
+            return False, (f"flap canonical plan refused "
+                           f"(status {st}); nothing sent"), []
         self.pending_mode = mode
         self._bank_results = {}
         if st == workers.PROBE:
@@ -443,7 +473,15 @@ class ExhaustFlap:
         the conditional 0x13 action when upstream would send it,
         else advances/aborts.  Reply bytes only (R7): an int
         class code is caller-asserted and fails closed as
-        no-answer, releasing no second bank."""
+        no-answer, releasing no second bank.
+
+        Phase 20 D20-02: the gate witness is consulted before
+        the 0x13 write step is released (it was accepted and
+        ignored, so a moving gate still got the second-bank
+        force action).  Gate loss hands back, exactly like
+        ack_reply's probe-continuation branch; the runner
+        re-gating non-handback sends is defence in depth, not
+        the adapter's interlock story."""
         if self._stage is None or self.pending_mode is None \
                 or self._await_second:
             return False, "no flap primary reply awaiting", []
@@ -459,6 +497,15 @@ class ExhaustFlap:
             return False, ("flap primary no-answer/pending/malformed; "
                            "0x13 not sent, handing back"), \
                 self.handback(now, "primary no-answer", always=True)
+        ok, why = _gate_ok(gate, now)
+        if not ok:
+            self.pending_mode = None
+            self._stage = None
+            self._conditional_second = None
+            return False, (f"gate lost before second bank ({why}); "
+                           "0x13 not sent, handing back"), \
+                self.handback(now, "gate loss before 0x13",
+                              always=True)
         second = workers.flap_second_bank(
             self._conditional_second, reply,
             self._identifier(self._primary_payload))
@@ -470,7 +517,13 @@ class ExhaustFlap:
 
     def ack_reply(self, ecu, reply, gate=None, now=None):
         """Feed the 0x13 reply bytes; only then advance the probe
-        or confirm the mode.  Per-bank NRC class is recorded."""
+        or confirm the mode.  Per-bank NRC class is recorded.
+        D20-02: a supplied gate witness that is no longer
+        fresh Park/speed-0 hands back instead of confirming
+        the held mode under a known-bad witness (the probe-
+        continuation branch below already gated; confirmation
+        did not).  No witness supplied = runner-owned gating
+        (see probe_reply / module contract)."""
         if ecu != DME_LEFT or not self._await_second:
             return False, "no second-bank reply awaiting", []
         cls = workers.flap_reply_class(
@@ -480,6 +533,18 @@ class ExhaustFlap:
         # Variant/result judged on 0x12 class (upstream).
         code = {0: 0, 1: 1, 2: 2}.get(self._primary_class, 3)
         result = workers.flap_variant(self._stage, code)
+        if result > 0 and (gate is not None or now is not None):
+            ok, why = _gate_ok(gate, now)
+            if not ok:
+                self.variant = result
+                self.pending_mode = None
+                self._stage = None
+                return False, (f"flap variant {result} on 0x12; "
+                               f"gate lost before confirm "
+                               f"({why}); handing back, mode "
+                               "not confirmed"), \
+                    self.handback(now, "gate loss before confirm",
+                                  always=True)
         if result > 0:
             self.variant = result
             self._stage = None
@@ -518,7 +583,10 @@ class ExhaustFlap:
     def ack(self, ecu, ok=True):
         """Legacy boolean ack: refused.  A boolean loses the
         per-bank NRC class; use ack_reply(ecu, reply_bytes)."""
-        self.log.append(f"boolean ack for 0x{ecu:02X} refused: "
+        # Phase 19 D19-08: ack("x") crashed formatting the ECU.
+        shown = f"0x{ecu:02X}" if type(ecu) is int \
+            and 0 <= ecu <= 0xFF else f90logic._short_repr(ecu)
+        self.log.append(f"boolean ack for {shown} refused: "
                         "reply bytes required")
         return False
 
@@ -561,6 +629,14 @@ class ExhaustFlap:
         st, acts = workers.flap_actions(
             self._MODE_NUM[self._confirmed_mode], self.variant,
             1, 1, 0, 0, 1)
+        if st != workers.OK or not acts:
+            # Phase 18 D18-02: a refused canonical re-send plan
+            # hands back instead of indexing acts[0] / wedging
+            # pending on a plan that was never emitted.
+            return False, (f"flap re-send plan refused "
+                           f"(status {st}); handing back"), \
+                self.handback(now, "re-send plan refused",
+                              always=True)
         self.pending_mode = self._confirmed_mode
         self._stage = self._FORCE_STAGE[self.variant]
         return True, "re-send held flap to 0x12 first", \
@@ -724,8 +800,12 @@ class XDrive:
     bypass).  Mode is claimed only on capability/read-back,
     never on write intent (D-M5); NRC 0x21 retry bounded,
     read-back polls bounded; restore supersedes a pending
-    write always, otherwise needs the same identity evidence
-    (cached mode never suppresses a pending hand-back)."""
+    WRITE (a 2E DBE1 was actually emitted) always, while a
+    verify-only pending state (capability == target, only
+    the 22 DBE1 status read emitted) or nothing pending
+    needs the same identity evidence -- status-only/no
+    identity never emits 2E DBE1 (RD17-01; cached mode
+    never suppresses a pending write hand-back)."""
 
     ECU = DSC
     # Canonical bytes from workers (D-H1 FIX2): no local byte table.
@@ -742,6 +822,9 @@ class XDrive:
         self._polls = 0
         self._target = None
         self._pending = False   # write/read-back unresolved
+        self._wrote = False     # a 2E DBE1 write was emitted
+        # (RD17-01: verify-only pending has _pending True,
+        # _phase "readback", but _wrote False)
         self._phase = None      # None | "write" | "readback"
         self.pending_actions = []
         self.log = []
@@ -783,11 +866,15 @@ class XDrive:
         identity dict or None (malformed/wrong ECU: identity
         cleared, fail closed).  A caller-asserted index is
         never accepted -- only a parsed reply binds identity.
-        While a write is pending the stored identity is not
-        overwritten (pending hand-back judgement stands)."""
+        While a write/verify is pending the stored identity
+        is not overwritten (pending judgement stands) and the
+        STORED identity is returned, so the return value can
+        never claim a new identity bound mid-pending
+        (RD17-01 related Info)."""
+        if self._pending:
+            return self.identity
         ident = workers.xdrive_identity_from_f150(ecu, reply)
-        if not self._pending:
-            self.identity = ident
+        self.identity = ident
         return ident
 
     @property
@@ -811,7 +898,7 @@ class XDrive:
                    "car evidence" if idx == 0x0F2100 else ""))
 
     def set_mode(self, target, gate, now, confirm=False):
-        if target not in (0, 1) or isinstance(target, bool):
+        if type(target) is not int or target not in (0, 1):
             return False, f"bad xDrive target {target!r}", []
         if self._pending:
             return False, ("previous xDrive write unresolved; "
@@ -822,7 +909,7 @@ class XDrive:
                            "no DBE1, no write"), []
         if self.mode != target and not self.write_allowed:
             return False, self._identity_refusal(), []
-        if confirm != f"xdrive:{target}":
+        if not workers.confirm_named(confirm, f"xdrive:{target}"):
             return False, (f"confirm must name the actuation: "
                            f"confirm='xdrive:{target}'"), []
         ok, why = _gate_ok(gate, now)
@@ -830,6 +917,7 @@ class XDrive:
             return False, f"refused: {why}", []
         self._target, self._tries, self._polls = target, 1, 0
         self._pending = True
+        self._wrote = self.mode != target
         self._phase = "readback" if self.mode == target else "write"
         if self.mode == target:
             return True, "cached mode is target; verifying by read-back", [
@@ -843,11 +931,21 @@ class XDrive:
                    unverified=True,
                    confirm_target=f"xdrive:{target}")]
 
-    def write_reply(self, reply, target=None):
+    def write_reply(self, reply, target=None, gate=None, now=None):
         """(status, retry?) -- NRC 0x21 busy is the only retry,
         bounded at BUSY_RETRIES sends total.  The stored target
         is authoritative; a caller-supplied target that disagrees
-        is refused and pending state is retained."""
+        is refused and pending state is retained.
+
+        D20-02: an RWD NRC21 retry is plain actuation, so a
+        supplied gate witness is re-checked before it is
+        emitted; on gate loss the retry is withheld (tries
+        not spent, phase retained -- re-feed the reply with a
+        fresh witness, or restore AWD).  An AWD retry is
+        hand-back and the read-back step is read-only: both
+        proceed ungated.  No witness supplied = runner-owned
+        gating; pending_actions must go through
+        run_sequence/collector, never straight to a transport."""
         if not self._pending:
             return "no xDrive write pending", False
         if self._phase != "write":
@@ -863,6 +961,15 @@ class XDrive:
                     f"{self._target}; state retained"), False
         if _is_nrc(reply, 0x2E) and reply[2] == 0x21 \
                 and self._tries < self.BUSY_RETRIES:
+            if self._target != 1 \
+                    and (gate is not None or now is not None):
+                ok, why = _gate_ok(gate, now)
+                if not ok:
+                    self.pending_actions = []
+                    return (f"gate lost ({why}); RWD busy retry "
+                            "withheld, write still pending; "
+                            "re-feed with a fresh witness or "
+                            "restore AWD"), False
             self._tries += 1
             self.pending_actions = [Action(
                 "xdrive-write", self.ECU, self.WRITE[self._target],
@@ -928,21 +1035,26 @@ class XDrive:
                        f"!= target {self._target}; unconfirmed")
 
     def restore(self, now):
-        """Hand-back: AWD restore write.  Supersedes any pending
-        write always, never gated/suppressed by cached mode;
-        read-back emitted by write_reply() into
-        pending_actions, judged against AWD (D-M4).  With
-        nothing pending, restore is a fresh write and needs
-        verified-write DSC identity (D17-02): status-only/
-        unknown DSC returns [] and logs the refusal --
-        nothing MDeck wrote needs handing back, and the car
-        auto-restores AWD next ignition."""
-        if not self._pending and not self.write_allowed:
+        """Hand-back: AWD restore write.  Supersedes a pending
+        WRITE (2E DBE1 actually emitted) always, never gated/
+        suppressed by cached mode; read-back emitted by
+        write_reply() into pending_actions, judged against
+        AWD (D-M4).  A verify-only pending state (only the
+        22 DBE1 status read emitted) or nothing pending makes
+        restore a fresh write needing verified-write DSC
+        identity (D17-02/RD17-01): status-only/unknown/no
+        identity returns [] and logs the refusal, NEVER
+        emitting 2E DBE1 -- nothing MDeck wrote needs handing
+        back, the verify state is retained for its read-back,
+        and the car auto-restores AWD next ignition."""
+        if not (self._pending and self._wrote) \
+                and not self.write_allowed:
             self.log.append("xdrive restore refused: "
                             + self._identity_refusal())
             return []
         self._target = 1
         self._pending = True
+        self._wrote = True
         self._phase = "write"
         self._tries, self._polls = 1, 0
         self.pending_actions = []
@@ -1053,7 +1165,22 @@ class ServiceReset:
             else "")
         return st == workers.OK, f"CBS sequence {state}", self._wrap(acts)
 
-    def reply(self, ecu, reply, now=None):
+    def reply(self, ecu, reply, now=None, gate=None):
+        """Drive the CBS sequence with a reply.  D20-02: the
+        reset write itself is gated at evidence_saved(); a
+        supplied gate witness additionally gates driving the
+        pre-reset read sequence toward it (gate loss: reply
+        not consumed, sequence retained, abandon() available).
+        Post-reset outcome reads (poll/refusal/relist) are
+        read-only and proceed ungated -- gate loss must not
+        strand the reset outcome unknown.  No witness
+        supplied = runner-owned gating for emitted actions."""
+        if gate is not None and self.seq.state == "reading":
+            ok, why = _gate_ok(gate, now)
+            if not ok:
+                return False, (f"CBS sequence {self.seq.state} "
+                               f"gate lost ({why}); reply not "
+                               "consumed, reset not driven"), []
         st, state, acts = self.seq.reply(ecu, reply)
         return st == workers.OK, f"CBS sequence {state} " \
             f"outcome={self.seq.outcome}", self._wrap(acts)
@@ -1091,6 +1218,18 @@ class ServiceReset:
         return st == workers.OK, f"CBS sequence {state} " \
             f"outcome={self.seq.outcome} " \
             f"relist_failed={self.seq.relist_failed}", \
+            self._wrap(acts)
+
+    def abandon(self):
+        """Operator abandon (Phase 18): pre-reset states refuse
+        cleanly with nothing sent; post-reset states terminate
+        with the outcome retained/unresolved, never a resend.
+        See workers.CbsSequence.abandon."""
+        st, state, acts = self.seq.abandon()
+        return st != workers.INVALID, \
+            f"CBS sequence {state} outcome={self.seq.outcome}" \
+            + (f" ({self.seq.refusal_reason})"
+               if self.seq.refusal_reason else ""), \
             self._wrap(acts)
 
     def request(self, item, version, before, gate, now,
@@ -1424,7 +1563,9 @@ class TuneSlot:
         if self._pending is not None or self._split is not None:
             return False, ("re-identify refused while a map change "
                            "is pending/unresolved")
-        if vendor not in self.VENDORS:
+        if type(vendor) is not str or vendor not in self.VENDORS:
+            # Phase 20: __eq__==True vendor passed membership
+            # then raised KeyError at SLOT_BOUNDS[vendor].
             return False, (f"vendor {vendor!r} not identified; tune "
                            "question first, no trial sends")
         if self.vendor is not None and vendor != self.vendor:
@@ -1477,7 +1618,7 @@ class TuneSlot:
         if type(slot) is not int or slot not in self.profile:
             return False, f"slot {slot!r} not in {self.vendor} " \
                           "profile; refusing to invent bytes", []
-        if confirm != f"tune:{slot}":
+        if not workers.confirm_named(confirm, f"tune:{slot}"):
             return False, (f"confirm must name the actuation: "
                            f"confirm='tune:{slot}'"), []
         ok, why = _gate_ok(gate, now)
@@ -1519,15 +1660,30 @@ class TuneSlot:
                    unverified=True, handback=_restore,
                    confirm_target=f"tune:{slot}")]
 
-    def write_reply(self, ecu, reply):
+    def write_reply(self, ecu, reply, gate=None, now=None):
         """Feed a bank's write reply.  0x12 positive releases
         the conditional 0x13 send; refusal/no-answer/malformed
         releases nothing (split-brain avoidance) and the change
         stays unresolved pending per-bank read-back.  0x13's
-        reply is recorded; confirmation is readback() only."""
+        reply is recorded; confirmation is readback() only.
+
+        D20-02: a supplied gate witness is re-checked before
+        the 0x13 map write is released; on gate loss nothing
+        is emitted and the change stays unresolved (per-bank
+        read-back / restore offered).  A restore second bank
+        is hand-back and proceeds ungated.  No witness
+        supplied = runner-owned gating; the emitted action
+        must go through run_sequence/collector with a per-step
+        gate_check, never straight to a transport.  Tune
+        remains placeholder/vendor-gated regardless."""
         if self._pending is None:
             return False, "no map change pending", []
         slot, _prev, was_restore = self._pending
+        # Phase 19 D19-08: unhashable ECU ([0x12]) crashed the
+        # profile lookup; only the twin DMEs name a bank.
+        if type(ecu) is not int or ecu not in (DME_RIGHT, DME_LEFT):
+            return False, (f"bad tune write ECU "
+                           f"{f90logic._short_repr(ecu)}"), []
         payload = self.profile[slot].get(ecu) \
             if isinstance(self.profile, dict) else None
         if payload is None:
@@ -1549,6 +1705,14 @@ class TuneSlot:
                 return False, (f"0x12 write {cls}; 0x13 not "
                                "sent, map change unresolved, "
                                "per-bank read-back required"), []
+            if not was_restore \
+                    and (gate is not None or now is not None):
+                ok, why = _gate_ok(gate, now)
+                if not ok:
+                    return False, (f"0x12 accepted; gate lost "
+                                   f"({why}); 0x13 not sent, "
+                                   "map change unresolved, "
+                                   "per-bank read-back required"), []
             self._second_released = True
             return True, "0x12 accepted; sending 0x13", [
                 Action("tune-map", DME_LEFT, self._second_payload,
@@ -1722,7 +1886,13 @@ class LaunchArm:
         if "mode" in settings and (type(settings["mode"]) is not int
                                    or not 0 <= settings["mode"] <= 7):
             raise ValueError("launch mode must be int 0..7")
-        self.settings = dict(settings)
+        # Deep-enough copy (Phase 18): dict(settings) aliased
+        # the caller's target_kmh list, so mutating it after
+        # construction smuggled unvalidated targets (999) into
+        # the arm payload past the schema check above.
+        self.settings = {
+            k: list(v) if isinstance(v, (list, tuple)) else v
+            for k, v in settings.items()}
         self.armed = False
         self._pending_arm = False
         self._saved = None
@@ -1735,7 +1905,14 @@ class LaunchArm:
         if self._pending_arm:
             return False, ("previous launch arm unresolved; ack "
                            "or disarm first"), []
-        if confirm != "launch:arm":
+        if self.armed:
+            # Phase 18: re-arming while armed claimed armed
+            # throughout the new pending write (ack(False)
+            # left armed + unresolved).  A settings change
+            # goes through disarm (hand-back) first.
+            return False, ("launch already armed; disarm "
+                           "(hand-back) before re-arming"), []
+        if not workers.confirm_named(confirm, "launch:arm"):
             return False, ("confirm must name the actuation: "
                            "confirm='launch:arm'"), []
         if isinstance(speed_kmh, bool) \
@@ -1745,7 +1922,9 @@ class LaunchArm:
         ok, why = _gate_ok(gate, now)
         if not ok:
             return False, f"refused: {why}", []
-        self._saved = dict(self.settings)
+        self._saved = {
+            k: list(v) if isinstance(v, (list, tuple)) else v
+            for k, v in self.settings.items()}
         self._pending_arm = True
         return True, "launch arm pending ack (parked setup)", [
             Action("launch-settings-persist", 0,
@@ -1795,7 +1974,7 @@ class AccentTools:
         if self._pending is not None:
             return False, ("previous accent write unresolved; ack "
                            "or restore factory first"), []
-        if not isinstance(name, str) or not name \
+        if type(name) is not str or not name \
                 or len(name) > 32 or not all(
                     c.isalnum() or c in "-_" for c in name):
             return False, f"bad accent name {name!r}", []
@@ -1805,7 +1984,7 @@ class AccentTools:
             # disarmed probation.
             return False, ("accent name 'factory' is reserved "
                            "for the factory-restore hand-back"), []
-        if confirm != f"accent:{name}":
+        if not workers.confirm_named(confirm, f"accent:{name}"):
             return False, (f"confirm must name the actuation: "
                            f"confirm='accent:{name}'"), []
         ok, why = _gate_ok(gate, now)
@@ -1855,7 +2034,8 @@ class AccentTools:
                        "placeholder",
                        placeholder=True, handback=True,
                        confirm_target="accent:factory")]
-        if confirm == "accent:factory" and gate is not None \
+        if workers.confirm_named(confirm, "accent:factory") \
+                and gate is not None \
                 and now is not None and _gate_ok(gate, now)[0]:
             acts.append(Action("idrive-restart", 0, b"restart",
                                "parked + named confirm; conditional "
@@ -1866,7 +2046,7 @@ class AccentTools:
         return acts
 
     def restart_idrive(self, gate, now, confirm=False):
-        if confirm != "accent:restart":
+        if not workers.confirm_named(confirm, "accent:restart"):
             return False, ("confirm must name the actuation: "
                            "confirm='accent:restart'"), []
         ok, why = _gate_ok(gate, now)
@@ -1884,6 +2064,56 @@ def fault_clear_flow():
     Non-DME ECUs are read-only here; widening needs a deliberate
     per-class decision, not a registry-wide default."""
     return ClearFlow()
+
+
+MAX_ACTIONS = 4096  # legit lists are tens (STOP 23); bound a
+# runaway/infinite generator instead of hanging the runner.
+
+
+def _materialize_actions(value, name):
+    """(actions, error, base_exc) -- see materialize_actions.
+    A BaseException from iteration is returned, not raised, so
+    the runner/collector can attempt every materialised
+    hand-back first and then re-raise it (Phase 19 D19-03)."""
+    if isinstance(value, (str, bytes, bytearray, dict)):
+        return [], (f"{name} malformed: "
+                    f"{type(value).__name__} is not a list of "
+                    "actions; nothing actuated"), None
+    out = []
+    try:
+        for item in value:
+            out.append(item)
+            if len(out) > MAX_ACTIONS:
+                return out[:MAX_ACTIONS], (
+                    f"{name} malformed: more than {MAX_ACTIONS} "
+                    "actions; list truncated, nothing actuated"), None
+    except BaseException as e:
+        err = (f"{name} malformed: iteration raised "
+               f"{f90logic.safe_exc_text(e)}; "
+               "nothing actuated from the incomplete list")
+        if isinstance(e, Exception):
+            return out, err, None
+        return out, err, e
+    return out, None, None
+
+
+def materialize_actions(value, name):
+    """(actions, error) for a caller-supplied action container
+    (Phase 19).  list(actions) on None/int/str or a generator
+    that raises mid-iteration escaped run_sequence/collector
+    BEFORE any hand-back ran -- the hand-back-always rule was
+    defeated by the container, not the actions.  Strings/bytes/
+    dicts are not action lists (they iterated as malformed
+    char/key actions).  Items yielded before an iteration
+    failure are kept so their hand-backs still run; the error
+    refuses all actuation from an incomplete list.  A
+    BaseException from iteration re-raises here (interrupt
+    semantics); run_sequence/collector use the internal form
+    so hand-backs are attempted before it propagates."""
+    out, err, base = _materialize_actions(value, name)
+    if base is not None:
+        raise base
+    return out, err
 
 
 def run_sequence(transport, actions, handback_actions=(),
@@ -1916,80 +2146,213 @@ def run_sequence(transport, actions, handback_actions=(),
     Returns (replies, handback_replies, error): replies are
     index-aligned with actions (None where not sent/failed), so
     the caller can tell exactly which step failed; hand-back
-    errors are appended, never masking the primary error."""
-    actions = list(actions)
-    handback_actions = list(handback_actions)
+    errors are appended, never masking the primary error.
+    Phase 19: a malformed action/hand-back container (None,
+    str, raising/infinite generator) refuses structured with
+    every materialised hand-back still run and no actuation --
+    an incomplete hand-back list also blocks actuation, since
+    the hand-back guarantee cannot be shown.  Error text is
+    crash-proof (huge kind/ecu, unprintable exception), and the
+    wire shape (ecu byte, payload bytes) is re-validated here
+    rather than trusting a forged sendable flag.
+    Phase 19 D19-03: a BaseException (KeyboardInterrupt/
+    SystemExit) from the transport, gate_check, a forged
+    action property or a container generator no longer strands
+    hand-backs: every remaining in-list true hand-back and
+    every separate hand-back is attempted (a BaseException
+    from one hand-back does not strand the rest), then the
+    first BaseException re-raises.  Interrupt semantics are
+    preserved; held outputs are not."""
+    actions, act_err, act_base = _materialize_actions(
+        actions, "actions")
+    handback_actions, hb_err, hb_base = _materialize_actions(
+        handback_actions, "handback_actions")
     replies = [None] * len(actions)
     hb_replies = [None] * len(handback_actions)
-    errors = []
-    try:
-        # Phase 15 D-M1: actions run in the caller's original
-        # order (mixed actuation/hand-back lists are never
-        # resequenced).  On any step failure, remaining
-        # actuations are skipped but every remaining true
-        # hand-back in the list still runs (hand-back always).
-        failed = False
+    errors = [e for e in (act_err, hb_err) if e]
+    pending_base = act_base if act_base is not None else hb_base
+    attempted_hb = set()   # in-list hand-back indices attempted
+
+    def _attr(a, name, default=None):
+        # Phase 18 D18-01: a malformed/forged action (None, no
+        # ecu, raising property) must refuse structured, never
+        # crash the runner and strand a later hand-back in the
+        # same list.  Every attribute read on a caller-supplied
+        # action goes through here.
+        try:
+            return getattr(a, name, default)
+        except Exception:
+            return default
+
+    def _label(a):
+        kind = _attr(a, "kind", "?")
+        if isinstance(kind, str):
+            return kind[:40]
+        if isinstance(kind, int) and not isinstance(kind, bool) \
+                and abs(kind) < 10**6:
+            return kind
+        return "?"
+
+    def _wire(a):
+        """(ecu, payload) if the action is wire-shaped, else
+        None.  Independent of the sendable flag: a forged
+        sendable=True with ecu=-1/10**9 or payload="3101"
+        previously reached the transport verbatim."""
+        ecu = _attr(a, "ecu")
+        payload = _attr(a, "payload")
+        if isinstance(ecu, bool) or not isinstance(ecu, int) \
+                or not 1 <= ecu <= 0xFF \
+                or not isinstance(payload, (bytes, bytearray)) \
+                or not payload:
+            return None
+        return ecu, bytes(payload)
+
+    def _attempt_handback(a, label):
+        """Validate + send one hand-back; returns its reply.
+        Raises ValueError for a refused shape, or whatever the
+        transport raises.  Phase 15 D-M2: the argument name
+        alone does not make an action a hand-back -- only
+        handback is True runs ungated here."""
+        if _attr(a, "handback", False) is not True:
+            raise ValueError(
+                f"refusing handback_actions entry "
+                f"{_label(a)!r}: handback "
+                f"is not True, so it is actuation and "
+                f"never runs ungated")
+        if _attr(a, "sendable", False) is not True:
+            raise ValueError(
+                f"refusing unsendable placeholder hand-back "
+                f"{_label(a)!r}")
+        wire = _wire(a)
+        if wire is None:
+            raise ValueError(
+                f"refusing malformed hand-back "
+                f"{_label(a)!r}: ecu must be a byte and "
+                f"payload non-empty bytes")
+        return transport.exchange(*wire)
+
+    def _hb_error(prefix, i, a, e):
+        """Append a hand-back failure without letting error
+        FORMATTING abort the hand-back loop (D20-01: a kind
+        property or exception __str__ raising
+        KeyboardInterrupt while naming the failure escaped
+        _run_remaining_handbacks and stranded every later
+        separate hand-back).  A formatting BaseException is
+        recorded for re-raise after the hand-back set, like
+        any other interrupt in the phase."""
+        nonlocal pending_base
+        try:
+            errors.append(f"{prefix} {i} ({_label(a)}) "
+                          f"{f90logic.safe_exc_text(e)}")
+        except BaseException as fmt:
+            errors.append(f"{prefix} {i} (?) "
+                          f"{type(e).__name__}: "
+                          "<error formatting raised>")
+            if pending_base is None and \
+                    not isinstance(fmt, Exception):
+                pending_base = fmt
+
+    def _run_remaining_handbacks():
+        """Attempt every not-yet-attempted in-list true
+        hand-back, then every separate hand-back.  Ordinary
+        failures append to errors; a BaseException is recorded
+        (first one wins) and the rest still run (D19-03)."""
+        nonlocal pending_base
         for i, a in enumerate(actions):
-            is_hb = getattr(a, "handback", False) is True
-            if failed and not is_hb:
+            if i in attempted_hb:
+                continue
+            try:
+                is_hb = _attr(a, "handback", False) is True
+            except BaseException as e:
+                if pending_base is None:
+                    pending_base = e
                 continue
             if not is_hb:
-                bound = lease_held is True and foreground is True
-                if callable(gate_check):
-                    try:
-                        gate = gate_check() is True
-                    except Exception as e:
-                        errors.append(
-                            f"step {i} ({getattr(a, 'kind', '?')}) refused: "
-                            f"gate_check raised "
-                            f"{type(e).__name__}: {e}")
-                        failed = True
-                        continue
-                else:
-                    gate = gate_ok is True
-                if not bound or not gate:
-                    errors.append(
-                        f"step {i} ({getattr(a, 'kind', '?')}) refused: lease/"
-                        "foreground/gate binding missing "
-                        f"(lease={lease_held!r} "
-                        f"foreground={foreground!r} gate={gate!r})")
-                    failed = True
-                    continue
-            if getattr(a, "sendable", False) is not True:
-                errors.append(
-                    f"step {i} ({getattr(a, 'kind', '?')}) refusing unsendable "
-                    f"placeholder/conditional action ecu={a.ecu}")
-                failed = True
                 continue
+            attempted_hb.add(i)
             try:
-                replies[i] = transport.exchange(a.ecu, a.payload)
-            except Exception as e:
-                errors.append(f"step {i} ({getattr(a, 'kind', '?')}) "
-                              f"{type(e).__name__}: {e}")
-                failed = True
-                continue
-    finally:
+                replies[i] = _attempt_handback(a, i)
+            except BaseException as e:
+                if isinstance(e, Exception):
+                    _hb_error("step", i, a, e)
+                elif pending_base is None:
+                    pending_base = e
         for i, a in enumerate(handback_actions):
             try:
-                # Phase 15 D-M2: the argument name alone does not
-                # make an action a hand-back.  Only handback is
-                # True runs ungated here; anything else refuses
-                # structured and the remaining true hand-backs
-                # still run.
-                if getattr(a, "handback", False) is not True:
-                    raise ValueError(
-                        f"refusing handback_actions entry "
-                        f"{getattr(a, 'kind', '?')!r}: handback "
-                        f"is not True, so it is actuation and "
-                        f"never runs ungated")
-                if getattr(a, "sendable", False) is not True:
-                    raise ValueError(
-                        f"refusing unsendable placeholder hand-back "
-                        f"{getattr(a, 'kind', '?')!r}")
-                hb_replies[i] = transport.exchange(a.ecu, a.payload)
-            except Exception as e:
-                errors.append(f"hand-back step {i} ({getattr(a, 'kind', '?')}) "
-                              f"{type(e).__name__}: {e}")
+                hb_replies[i] = _attempt_handback(a, i)
+            except BaseException as e:
+                if isinstance(e, Exception):
+                    _hb_error("hand-back step", i, a, e)
+                elif pending_base is None:
+                    pending_base = e
+
+    if pending_base is None:
+        try:
+            # Phase 15 D-M1: actions run in the caller's original
+            # order (mixed actuation/hand-back lists are never
+            # resequenced).  On any step failure, remaining
+            # actuations are skipped but every remaining true
+            # hand-back in the list still runs (hand-back always).
+            failed = bool(errors)  # incomplete container: no actuation
+            for i, a in enumerate(actions):
+                is_hb = _attr(a, "handback", False) is True
+                if is_hb:
+                    attempted_hb.add(i)
+                if failed and not is_hb:
+                    continue
+                if not is_hb:
+                    bound = lease_held is True and foreground is True
+                    if callable(gate_check):
+                        try:
+                            gate = gate_check() is True
+                        except Exception as e:
+                            errors.append(
+                                f"step {i} ({_label(a)}) refused: "
+                                f"gate_check raised "
+                                f"{f90logic.safe_exc_text(e)}")
+                            failed = True
+                            continue
+                    else:
+                        gate = gate_ok is True
+                    if not bound or not gate:
+                        errors.append(
+                            f"step {i} ({_label(a)}) refused: lease/"
+                            f"foreground/gate binding missing "
+                            f"(lease={f90logic._short_repr(lease_held)} "
+                            f"foreground={f90logic._short_repr(foreground)} "
+                            f"gate={gate!r})")
+                        failed = True
+                        continue
+                if _attr(a, "sendable", False) is not True:
+                    errors.append(
+                        f"step {i} ({_label(a)}) refusing unsendable "
+                        f"placeholder/conditional action "
+                        f"ecu={f90logic._short_repr(_attr(a, 'ecu', '?'))}")
+                    failed = True
+                    continue
+                wire = _wire(a)
+                if wire is None:
+                    errors.append(
+                        f"step {i} ({_label(a)}) refusing malformed "
+                        f"action: ecu must be a byte and payload "
+                        f"non-empty bytes, whatever sendable claims")
+                    failed = True
+                    continue
+                try:
+                    replies[i] = transport.exchange(*wire)
+                except Exception as e:
+                    errors.append(f"step {i} ({_label(a)}) "
+                                  f"{f90logic.safe_exc_text(e)}")
+                    failed = True
+                    continue
+        except BaseException as e:
+            # D19-03: fall through to the hand-back phase with
+            # the interrupt recorded; it re-raises after every
+            # remaining hand-back has been attempted.
+            pending_base = e
+    _run_remaining_handbacks()
+    if pending_base is not None:
+        raise pending_base
     return replies, hb_replies, "; ".join(errors) or None
 
 
@@ -2023,10 +2386,10 @@ def simulate_all(now=1000.0):
     check("clear confirm emits 14 FF FF FF to 0x12",
           ok and act.payload == b"\x14\xff\xff\xff" and act.ecu == 0x12)
     r, _, err = run([act])
-    cf.clear_reply(0x12, b"\x54", now)
+    cf.clear_reply(0x12, b"\x54", now, gate=gate)
     info = cf.pending_actions
     r2, _, err2 = run(info)
-    cf.clear_reply(0x12, b"\x71\x01\x0f\x06", now)
+    cf.clear_reply(0x12, b"\x71\x01\x0f\x06", now, gate=gate)
     check("clear info erase + reply-parsed reread verified",
           err is None and err2 is None and r == [b"\x54"]
           and [a.payload for a in info] == [b"\x31\x01\x0f\x06"]
@@ -2083,21 +2446,30 @@ def simulate_all(now=1000.0):
     check("xdrive DSC_G11 status-only write refused",
           not xd.set_mode(0, gate, now, confirm="xdrive:0")[0]
           and xd.restore(now) == [])
+    # RD17-01: verify-only pending (mode == target, only the
+    # 22 DBE1 status read emitted) must not turn restore into
+    # an ungated hand-back write on a status-only DSC.
+    ok, _, acts = xd.set_mode(1, gate, now, confirm="xdrive:1")
+    check("xdrive DSC_G11 verify-then-restore never writes",
+          ok and acts[0].payload == b"\x22\xdb\xe1"
+          and xd.restore(now) == []
+          and xd.readback(b"\x62\xdb\xe1\x01", 1)[0]
+          and xd.restore(now) == [])
     xd.identity_from_f150(bytes.fromhex("62f1500f2850"))
     ok, _, acts = xd.set_mode(0, gate, now, confirm="xdrive:0")
     check("xdrive RWD write bytes, mode unclaimed pre-readback",
           ok and acts[0].payload == b"\x2e\xdb\xe1\x00"
           and xd.mode == 1)
     check("xdrive NRC21 retry only",
-          xd.write_reply(b"\x7f\x2e\x21", 0) == ("busy", True)
+          xd.write_reply(b"\x7f\x2e\x21", 0, gate=gate, now=now) == ("busy", True)
           and xd.pending_actions[0].payload == b"\x2e\xdb\xe1\x00")
-    xd.write_reply(b"\x6e\xdb\xe1", 0)
+    xd.write_reply(b"\x6e\xdb\xe1", 0, gate=gate, now=now)
     run(xd.pending_actions)
     check("xdrive read-back RWD",
           xd.readback(b"\x62\xdb\xe1\x00", 0)[0])
     restore = xd.restore(now)
     run(restore)
-    xd.write_reply(b"\x6e\xdb\xe1", 1)
+    xd.write_reply(b"\x6e\xdb\xe1", 1, gate=gate, now=now)
     run(xd.pending_actions)
     check("xdrive AWD restore write then read-back",
           t.sent[-2:] == [(DSC, b"\x2e\xdb\xe1\x01"),
@@ -2245,9 +2617,9 @@ def simulate_all(now=1000.0):
           and ts2.evidence_ok and ts2.twin_proven)
     ok, _, acts = ts2.set_slot(2, gate, now, confirm="tune:2")
     run(acts)
-    ok2, _, acts2 = ts2.write_reply(0x12, b"\x6e\xf0\x01")
+    ok2, _, acts2 = ts2.write_reply(0x12, b"\x6e\xf0\x01", gate=gate, now=now)
     run(acts2)
-    ts2.write_reply(0x13, b"\x6e\xf0\x01")
+    ts2.write_reply(0x13, b"\x6e\xf0\x01", gate=gate, now=now)
     check("tune slot conditional twin send + per-bank read-back",
           ok and ok2 and [a.ecu for a in acts] == [0x12]
           and [a.ecu for a in acts2] == [0x13]

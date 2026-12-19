@@ -27,6 +27,13 @@
 # The option split, banner, bounded-token qcc -V parse and
 # build-time pair sha256 are MDeck-added safety, never
 # upstream behaviour; upstream basis is cited per gate there.
+# Phase 19: PIC libgcc link is OwlDrive-only
+# (tools/build.sh:32-33,85; undefined-__aeabi gating is
+# MDeck-added, OwlDrive :91 prints only), licence-flake retry
+# is adapted/narrowed to the qcc -V probe from CalgonDD mtools
+# only (build_mtools.sh:23), runtime soname symlinks mirror
+# CalgonDD/iDriveDeck build.sh:14-18, QNX env defaults mirror
+# build.sh:4-6 / OwlDrive tools/build.sh:16-18 (empty = unset).
 # Toggling modes needs a fresh build directory (the C compiler
 # is chosen before project(), as CMake requires).
 # No BMW/QNX proprietary library is bundled or downloaded here;
@@ -47,6 +54,10 @@ relative paths resolve against the source dir")
 set(NBTEVO_RUNTIME_DIR "" CACHE PATH
   "Porter runtime sonames dir; default \
 $ENV{NBTEVO_RUNTIME_DIR} then <source>/runtime")
+set(QNX_LIBGCC "" CACHE FILEPATH
+  "PIC libgcc.a (OwlDrive tools/build.sh:32-33); default \
+$ENV{QNX_LIBGCC} then $QNX_HOST/usr/lib/gcc/\
+arm-unknown-nto-qnx6.5.0eabi/4.4.2/pic/libgcc.a")
 # Phase 17 D16-04: honour the upstream environment names
 # (CalgonDD/iDriveDeck native/build.sh:7-8) when no -D is
 # given; -D still wins.  MDeck-added CMake plumbing, the
@@ -57,10 +68,25 @@ endif()
 if(NOT NBTEVO_RUNTIME_DIR AND DEFINED ENV{NBTEVO_RUNTIME_DIR})
   set(NBTEVO_RUNTIME_DIR "$ENV{NBTEVO_RUNTIME_DIR}")
 endif()
-if(NOT DEFINED ENV{QNX_HOST})
-  set(_mdeck_qnx_host "/opt/qnx650/host/linux/x86")
-else()
+if(NOT QNX_LIBGCC AND DEFINED ENV{QNX_LIBGCC})
+  set(QNX_LIBGCC "$ENV{QNX_LIBGCC}")
+endif()
+# Empty env = unset upstream (${VAR:-default}); Phase 19.
+if(DEFINED ENV{QNX_HOST} AND NOT "$ENV{QNX_HOST}" STREQUAL "")
   set(_mdeck_qnx_host "$ENV{QNX_HOST}")
+else()
+  set(_mdeck_qnx_host "/opt/qnx650/host/linux/x86")
+endif()
+if(DEFINED ENV{QNX_TARGET} AND NOT "$ENV{QNX_TARGET}" STREQUAL "")
+  set(_mdeck_qnx_target "$ENV{QNX_TARGET}")
+else()
+  set(_mdeck_qnx_target "/opt/qnx650/target/qnx6")
+endif()
+if(DEFINED ENV{QNX_CONFIGURATION}
+    AND NOT "$ENV{QNX_CONFIGURATION}" STREQUAL "")
+  set(_mdeck_qnx_configuration "$ENV{QNX_CONFIGURATION}")
+else()
+  set(_mdeck_qnx_configuration "/etc/qnx")
 endif()
 
 # Pinned W20204I (= V20153I) framework pair hashes, same pins
@@ -107,13 +133,28 @@ if(MDECK_QNX OR MDECK_QNX_STUB)
         "required; nothing QNX-compiled")
     endif()
   endif()
-  execute_process(COMMAND "${_qcc}" -V
-    OUTPUT_VARIABLE _qcc_out ERROR_VARIABLE _qcc_err
-    RESULT_VARIABLE _qcc_rc)
+  # Licence-flake retry, probe only: retry a nonzero qcc -V
+  # exit up to 3 attempts total (adapted/narrowed from
+  # CalgonDD mtools build_mtools.sh:23 qccr; OwlDrive
+  # tools/build.sh:132 is the licence-exit basis, no main
+  # upstream build retries).  An exit-0 wrong version is not
+  # retried.  Compile/link are never retried.
+  set(_qcc_rc 1)
+  foreach(_attempt 1 2 3)
+    execute_process(COMMAND "${_qcc}" -V
+      OUTPUT_VARIABLE _qcc_out ERROR_VARIABLE _qcc_err
+      RESULT_VARIABLE _qcc_rc)
+    if(_qcc_rc EQUAL 0)
+      break()
+    endif()
+  endforeach()
   if(NOT _qcc_rc EQUAL 0)
     message(FATAL_ERROR
-      "REFUSED: qcc present but unlicensed (qcc -V exited "
-      "${_qcc_rc}; OwlDrive tools/build.sh:132 licence check); "
+      "REFUSED: qcc present but unlicensed after 3 attempts "
+      "(qcc -V exited ${_qcc_rc}; OwlDrive "
+      "tools/build.sh:132 licence check; licence-flake "
+      "retry adapted from CalgonDD mtools "
+      "build_mtools.sh:23, probe only); "
       "nothing QNX-compiled")
   endif()
   string(REGEX MATCH "${MDECK_QCC_442_REGEX}" _qcc_ver
@@ -157,21 +198,58 @@ if(MDECK_QNX OR MDECK_QNX_STUB)
       "'-DMDECK_QNX_STUB=ON' alone builds the link-shape stub "
       "only -- NOT a payload, do not stage or install it.")
   endif()
-  # Runtime soname note, parity with Makefile qnx-stub: absent
-  # sonames mean not stageable (it never is -- link shape only).
+  # PIC libgcc gate (stub only, after the MDECK_QNX refusal
+  # above so `make qnx` parity refusal order is unchanged):
+  # OwlDrive tools/build.sh:32-33,85.  Missing = refuse
+  # before any compile, never link without it silently.
+  if(QNX_LIBGCC)
+    get_filename_component(_libgcc "${QNX_LIBGCC}"
+      ABSOLUTE BASE_DIR "${CMAKE_CURRENT_SOURCE_DIR}")
+  else()
+    set(_libgcc "${_mdeck_qnx_host}/usr/lib/gcc/"
+      "arm-unknown-nto-qnx6.5.0eabi/4.4.2/pic/libgcc.a")
+  endif()
+  if(NOT EXISTS "${_libgcc}" OR IS_DIRECTORY "${_libgcc}")
+    message(FATAL_ERROR
+      "REFUSED: PIC libgcc.a not found at ${_libgcc} "
+      "(OwlDrive tools/build.sh:32-33 QNX_LIBGCC/default "
+      "path, :85 linked in; set QNX_LIBGCC or QNX_HOST to "
+      "the licensed SDP 6.5); nothing QNX-compiled")
+  endif()
+  # Runtime soname symlinks, parity with Makefile qnx-stub /
+  # CalgonDD+iDriveDeck build.sh:14-18 (Phase 19: CMake was
+  # note-only and never created the unversioned links or
+  # searched the runtime dir).  Links live in the build dir,
+  # targets are absolute; absent = NOTE + stale-link removal,
+  # present-but-not-a-file = REFUSED (MDeck-added safety).
   if(NBTEVO_RUNTIME_DIR)
     get_filename_component(_rt_dir "${NBTEVO_RUNTIME_DIR}"
       ABSOLUTE BASE_DIR "${CMAKE_CURRENT_SOURCE_DIR}")
   else()
     set(_rt_dir "${CMAKE_CURRENT_SOURCE_DIR}/runtime")
   endif()
-  foreach(_soname libm.so.2 libsocket.so.3 libstdc++.so.6)
-    if(NOT EXISTS "${_rt_dir}/${_soname}")
-      message(STATUS
-        "NOTE: runtime ${_soname} absent in ${_rt_dir}; stub "
-        "is not stageable (it never is -- link shape only)")
-    endif()
-  endforeach()
+  set(_rt_link_dir "${CMAKE_CURRENT_BINARY_DIR}/mdeck-qnx-runtime")
+  include("${CMAKE_CURRENT_SOURCE_DIR}/cmake/runtime_links.cmake")
+  mdeck_qnx_runtime_links("${_rt_dir}" "${_rt_link_dir}")
+  # QNX env for compile/link, parity with Makefile explicit
+  # QNX_HOST/TARGET/CONFIGURATION on every qcc line and
+  # upstream exports (build.sh:4-6).  Values are frozen at
+  # configure time (env or upstream defaults, empty = unset);
+  # the build shell need not re-export them.  MDeck CMake
+  # plumbing via compiler/linker launchers; the linker
+  # launcher variable needs CMake >= 3.21, older CMake still
+  # gets the compile launcher and must export the env for
+  # the link step (labelled, not silent).
+  set(_mdeck_qnx_env_launcher "${CMAKE_COMMAND}" -E env
+    "QNX_HOST=${_mdeck_qnx_host}"
+    "QNX_TARGET=${_mdeck_qnx_target}"
+    "QNX_CONFIGURATION=${_mdeck_qnx_configuration}")
+  set(CMAKE_C_COMPILER_LAUNCHER ${_mdeck_qnx_env_launcher})
+  set(CMAKE_C_LINKER_LAUNCHER ${_mdeck_qnx_env_launcher})
+  message(STATUS
+    "QNX env frozen at configure: QNX_HOST=${_mdeck_qnx_host} "
+    "QNX_TARGET=${_mdeck_qnx_target} "
+    "QNX_CONFIGURATION=${_mdeck_qnx_configuration}")
   set(CMAKE_C_COMPILER "${_qcc}")
 endif()
 
@@ -207,15 +285,23 @@ target_link_options(MDeckCodes PRIVATE
   -Wl,--exclude-libs,ALL -Wl,-soname,libMDeckCodes.so)
 if(MDECK_QNX_STUB)
   target_link_options(MDeckCodes PRIVATE -Wl,--allow-shlib-undefined)
+  target_link_directories(MDeckCodes PRIVATE "${_rt_link_dir}")
+  # OwlDrive order :83-85: pair, -lm -lsocket, PIC libgcc
+  # last (archive searched after the objects that need
+  # __aeabi_*).  m is already in the common link line above.
   target_link_libraries(MDeckCodes PRIVATE
     "${_fw_dir}/libAppFramework.A.so"
-    "${_fw_dir}/libCoreFramework.A.so" socket)
+    "${_fw_dir}/libCoreFramework.A.so" socket "${_libgcc}")
 endif()
 
 # Post-link nm gate, parity with Makefile nm-gate / qnx-stub:
-# no undefined mdeck_/mw_ symbols, sole export pluginAppInfo.
+# no undefined mdeck_/mw_ or __aeabi_* symbols (Phase 19
+# MDeck-added aeabi gate), sole export pluginAppInfo.
 # Host mode uses nm, stub mode the QNX arm nm (Makefile name);
-# a missing nm is a loud WARNING, never a silent pass.
+# a missing nm REFUSES at configure time (Phase 18 D18-04:
+# the old WARNING/skip built successfully with the gate never
+# run, so a porter script checking exit codes saw success --
+# Makefile parity is refusal, not a loud pass).
 if(MDECK_QNX_STUB)
   find_program(MDECK_NM arm-unknown-nto-qnx6.5.0eabi-nm
     HINTS "${_mdeck_qnx_host}/usr/bin")
@@ -229,9 +315,17 @@ if(MDECK_NM)
       -P "${CMAKE_CURRENT_SOURCE_DIR}/cmake/nm_gate.cmake"
     VERBATIM)
 else()
-  message(WARNING
-    "nm gate SKIPPED: no nm found for this mode; sole-export "
-    "pluginAppInfo / undefined mdeck_*/mw_* NOT verified")
+  if(MDECK_QNX_STUB)
+    set(_mdeck_nm_want "arm-unknown-nto-qnx6.5.0eabi-nm")
+  else()
+    set(_mdeck_nm_want "nm")
+  endif()
+  message(FATAL_ERROR
+    "REFUSED: nm not found (${_mdeck_nm_want} for this mode) -- "
+    "sole-export pluginAppInfo / undefined mdeck_*/mw_* gate "
+    "cannot run, not a silent pass (Makefile nm-gate parity); "
+    "install nm (host) or the QNX SDP 6.5 arm nm (stub) and "
+    "reconfigure in a fresh build directory")
 endif()
 if(MDECK_QNX_STUB)
   add_custom_command(TARGET MDeckCodes POST_BUILD

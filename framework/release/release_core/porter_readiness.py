@@ -25,10 +25,22 @@ porter evidence JSON against the pinned expectations below
 (all cited in docs/phase13-native-blockers.md /
 framework/QNX-PORT.md): SDP 6.5, qcc 4.4.2
 gcc_ntoarmv7le(+_gpp), framework pair hashes = the pinned
-W20204I (= V20153I) pair, runtime sonames, Go 1.27.3,
+W20204I (= V20153I) pair, runtime sonames, PIC libgcc.a
+(Phase 19; OwlDrive tools/build.sh:32-33,85 only -- CalgonDD/
+iDriveDeck main builds link no libgcc), Go 1.27.3,
 Python+Pillow for RHMI resources.  Evidence that bundles or
 redistributes the framework pair refuses outright: the pair
-is a link input from the maintainer's HU, never shipped.
+is a link input from the maintainer's HU, never shipped.  The qcc -V
+licence probe retries a nonzero exit up to 3 attempts
+(Phase 19, adapted/narrowed to the probe from CalgonDD
+mtools build_mtools.sh:23; OwlDrive tools/build.sh:132 is
+the licence-exit basis).  Evidence is attestation, not
+proof; --host checks what it can on the porter machine.
+Phase 20: forbidden-source wording (bundled/downloaded/
+shared/public/...) matches case-insensitively -- capitalised
+"Downloaded copy from the maintainer's HU" previously passed -- and the
+host Go version is a bounded token like qcc 4.4.2
+(go1.27.3.1 no longer reads as go1.27.3).
 """
 import argparse
 import datetime
@@ -70,8 +82,11 @@ EVIDENCE_KEYS = frozenset({
     "kind", "version", "sdp_version", "qcc_version",
     "qcc_targets", "framework_pair_sha256", "pair_source",
     "pair_bundled_or_redistributed", "runtime_sonames",
-    "libscreen", "go_version", "python_version",
+    "pic_libgcc", "libscreen", "go_version", "python_version",
     "pillow_version", "porter", "date"})
+# OwlDrive tools/build.sh:32-33 default PIC libgcc path shape.
+PIC_LIBGCC_SUFFIX = ("usr/lib/gcc/arm-unknown-nto-qnx6.5.0eabi/"
+                     "4.4.2/pic/libgcc.a")
 TEMPLATE = {
     "kind": "mdeck-porter-evidence", "version": 1,
     "sdp_version": "6.5",
@@ -82,6 +97,7 @@ TEMPLATE = {
                    "read-only)",
     "pair_bundled_or_redistributed": False,
     "runtime_sonames": list(EXPECTED_SONAMES),
+    "pic_libgcc": "$QNX_HOST/" + PIC_LIBGCC_SUFFIX,
     "libscreen": "absent (only needed for full-screen "
                  "renderer)",
     "go_version": "1.27.3",
@@ -117,12 +133,14 @@ def validate_evidence(ev):
     if ev.get("qcc_version") != "4.4.2":
         problems.append("qcc_version must be 4.4.2")
     targets = ev.get("qcc_targets")
-    if not isinstance(targets, list) or not {
+    if not isinstance(targets, list) or not all(
+            isinstance(x, str) and x for x in targets) \
+            or len(set(targets)) != len(targets) or not {
             "gcc_ntoarmv7le", "gcc_ntoarmv7le_gpp"} <= set(
                 targets):
         problems.append(
             "qcc_targets must include gcc_ntoarmv7le and "
-            "gcc_ntoarmv7le_gpp")
+            "gcc_ntoarmv7le_gpp (strings, no duplicates)")
     if ev.get("framework_pair_sha256") != EXPECTED_PAIR:
         problems.append(
             "framework pair hashes != pinned W20204I "
@@ -141,18 +159,44 @@ def validate_evidence(ev):
                    r"public",
                    re.sub(r"(?i)never (bundled|redistributed)|"
                           r"not (bundled|redistributed)", "",
-                          pair_source)) \
+                          pair_source), re.I) \
             or not re.search(r"hu\b|head unit", pair_source, re.I):
         problems.append(
             "pair_source must name a porter copy from the maintainer's HU "
             "(parked, read-only); downloaded/forum/bundled/"
             "redistributed pair sources refuse")
     sonames = ev.get("runtime_sonames")
-    if not isinstance(sonames, list) or not set(
+    if not isinstance(sonames, list) or not all(
+            isinstance(x, str) and x for x in sonames) \
+            or len(set(sonames)) != len(sonames) or not set(
             EXPECTED_SONAMES) <= set(sonames):
         problems.append(
-            "runtime_sonames must include %s"
+            "runtime_sonames must include %s "
+            "(strings, no duplicates)"
             % (", ".join(EXPECTED_SONAMES),))
+    pic = ev.get("pic_libgcc")
+    if not isinstance(pic, str) or not pic.strip():
+        problems.append(
+            "pic_libgcc must name the PIC libgcc.a path "
+            "(OwlDrive tools/build.sh:32-33 QNX_LIBGCC/"
+            "default; Phase 19 evidence key)")
+    else:
+        pic_norm = pic.strip().replace("\\", "/")
+        if re.search(r"bundl|redistribut|download|forum|shared|"
+                     r"shipped",
+                     re.sub(r"(?i)never (bundled|redistributed)|"
+                            r"not (bundled|redistributed)", "",
+                            pic), re.I) \
+                or not (pic_norm.endswith("/" + PIC_LIBGCC_SUFFIX)
+                        or (pic_norm.startswith("QNX_LIBGCC=")
+                            and pic_norm.endswith(
+                                "/pic/libgcc.a")
+                            and "4.4.2" in pic_norm)):
+            problems.append(
+                "pic_libgcc must be the SDP PIC libgcc.a "
+                "($QNX_HOST/%s, or QNX_LIBGCC=<path with "
+                "4.4.2>/pic/libgcc.a); bundled/downloaded "
+                "libgcc refuses" % PIC_LIBGCC_SUFFIX)
     if ev.get("go_version") != "1.27.3":
         problems.append(
             "go_version must be 1.27.3 (both upstream "
@@ -166,7 +210,7 @@ def validate_evidence(ev):
                    r"shipped",
                    re.sub(r"(?i)never (bundled|redistributed)|"
                           r"not (bundled|redistributed)", "",
-                          libscreen)) \
+                          libscreen), re.I) \
             or not re.match(
                 r"(?i)(absent\b.*|.*(hu[- ]dump|porter copy "
                 r"from moe's hu).*link input.*)",
@@ -255,16 +299,26 @@ def host_probe(frameworks_dir=None, which=None, run=None, env=None):
                       "cost/entitlement UNVERIFIED, "
                       "the maintainer decision)"})
     else:
-        out, rc = _run_version_rc([qcc, "-V"], run)
+        # Licence-flake retry, probe only (Phase 19): retry
+        # nonzero qcc -V exits up to 3 attempts total,
+        # adapted/narrowed from CalgonDD mtools
+        # build_mtools.sh:23; exit-0 wrong version is final.
+        out, rc, attempts = "", None, 0
+        for attempts in (1, 2, 3):
+            out, rc = _run_version_rc([qcc, "-V"], run)
+            if rc == 0:
+                break
         ok = rc == 0 and _qcc_reports_442(out)
         items.append({
             "id": "sdp-qcc", "ready": ok, "verified": ok,
             "detail": (f"qcc at {qcc} reports 4.4.2 "
-                       "(licence/entitlement still the maintainer/QNX "
-                       "evidence, not proven here)") if ok else
+                       f"(attempt {attempts}/3; licence/"
+                       "entitlement still the maintainer/QNX evidence, "
+                       "not proven here)") if ok else
             (f"qcc present at {qcc} but qcc -V exited {rc} "
-             "(unlicensed; OwlDrive tools/build.sh:132 "
-             "licence check; present-unverified, not ready)")
+             "after 3 attempts (unlicensed; OwlDrive "
+             "tools/build.sh:132 licence check; "
+             "present-unverified, not ready)")
             if rc != 0 else
             f"qcc present at {qcc} but version unverified/"
             "not 4.4.2 (present-unverified, not ready; SDP "
@@ -298,6 +352,25 @@ def host_probe(frameworks_dir=None, which=None, run=None, env=None):
             else ("pair present in %s but hashes do NOT match "
                   "the pinned W20204I pair (present-"
                   "unverified, not ready; stop)" % pair_dir)})
+    env_map = os.environ if env is None else env
+    libgcc_env = env_map.get("QNX_LIBGCC") or ""
+    if libgcc_env.strip():
+        libgcc = Path(libgcc_env)
+    else:
+        host_dir = env_map.get("QNX_HOST") or \
+            "/opt/qnx650/host/linux/x86"
+        libgcc = Path(host_dir) / PIC_LIBGCC_SUFFIX
+    libgcc_ok = libgcc.is_file()
+    items.append({
+        "id": "pic-libgcc", "ready": libgcc_ok,
+        "verified": libgcc_ok,
+        "detail": (f"PIC libgcc.a present at {libgcc} "
+                   "(OwlDrive tools/build.sh:32-33,85; "
+                   "linked into stub, __aeabi_* gated)")
+        if libgcc_ok else
+        (f"no PIC libgcc.a at {libgcc} (OwlDrive "
+         "tools/build.sh:32-33 QNX_LIBGCC/default; stub "
+         "refuses without it, native remains 0/15)")})
     go = which("go")
     if not go:
         items.append({
@@ -305,7 +378,8 @@ def host_probe(frameworks_dir=None, which=None, run=None, env=None):
             "detail": "no Go (1.27.3 pinned upstream)"})
     else:
         out, rc = _run_version_rc([go, "version"], run)
-        ok = rc == 0 and bool(re.search(r"go1\.27\.3\b", out))
+        ok = rc == 0 and bool(re.search(
+            r"(?<![0-9.])go1\.27\.3(?![0-9]|\.[0-9])", out))
         items.append({
             "id": "go", "ready": ok, "verified": ok,
             "detail": f"go at {go} reports 1.27.3" if ok else
@@ -412,8 +486,9 @@ def main(argv=None):
             for problem in problems:
                 print("REFUSED: " + problem, file=sys.stderr)
             return 2
-        print("porter evidence OK: toolchain/pair/sonames "
-              "match pinned W20204I expectations (build "
+        print("porter evidence OK: toolchain/pair/sonames/"
+              "pic-libgcc match pinned W20204I expectations "
+              "(build "
               "order in docs/phase13-native-blockers.md; "
               "native remains 0/15 until built + parked "
               "proof)")

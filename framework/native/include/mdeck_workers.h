@@ -284,7 +284,11 @@ void mw_sport_channel(int64_t did, int64_t raw, int64_t out[2]);
  * verified-write F150 indices 0F1860/0F2510/0F2850; DSC_G11
  * 0F2100 (this F90)/unknown/none = status-only, MW_GATE, no
  * bypass.  dsc_index 0 = none bound. */
-typedef struct { int state, target, tries, polls, dsc_index; } mw_xdrive;
+/* wrote: 1 only once a 2E DBE1 write was emitted (RD17-01:
+ * state 3 alone cannot distinguish write read-back from
+ * verify-only status read). */
+typedef struct { int state, target, tries, polls, dsc_index, wrote; }
+    mw_xdrive;
 void mw_xdrive_init(mw_xdrive *x);
 /* 22 F150 reply from DSC: 1 verified-write, 0 status-only
  * (known or unknown index), -1 malformed/wrong ECU. */
@@ -297,8 +301,9 @@ int mw_xdrive_start(mw_xdrive *x, int target, int capability, int park,
                     int64_t *delay_ms);
 int mw_xdrive_reply(mw_xdrive *x, int code, int readback,
                     mdeck_plan *plan, int64_t *delay_ms);
-/* Pending supersede always; nothing pending needs bound
- * verified-write identity else MW_GATE, no plan (D17-02). */
+/* Pending-WRITE supersede always; verify-only pending or
+ * nothing pending needs bound verified-write identity else
+ * MW_GATE, no plan, never 2E DBE1 (D17-02/RD17-01). */
 int mw_xdrive_restore_plan(mw_xdrive *x, mdeck_plan *plan);
 
 /* 272 Tune slot interlocks/ownership: actions are MW_PLACEHOLDER,

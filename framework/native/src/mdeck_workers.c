@@ -222,9 +222,45 @@ int mw_launch_set_mode(mw_launch *t, int mode) {
     t->best_ms = t->best_by_mode[mode];
     return MW_OK;
 }
+static int launch_state_forged(const mw_launch *t) {
+    /* D20-05: state domain, not just input domain.  Forged
+     * start_ms/peak_kph = INT64_MIN reached signed-overflow
+     * UB in launch_running (now_ms - start_ms, peak_kph - 4);
+     * forged prev kph reached it in launch_crossing
+     * (kph0 * 1000).  Mirror of workers.Launch._state_forged:
+     * a forged run aborts, forged idle state is ignored. */
+    int i;
+    if (t->state < 0 || t->state > 4 ||
+        t->last_ms < -1 || t->last_ms > 1000000000000LL ||
+        t->last_mkph < -1000 || t->last_mkph > 400000 ||
+        t->last_kph < -1 || t->last_kph > 400 ||
+        t->start_ms < 0 || t->start_ms > 1000000000000LL ||
+        t->first_ms < 0 || t->first_ms > 1000000000000LL ||
+        t->change_ms < 0 || t->change_ms > 1000000000000LL ||
+        t->last_zero_ms < 0 ||
+        t->last_zero_ms > 1000000000000LL ||
+        t->split_ms < 0 || t->split_ms > 1000000000000LL ||
+        t->result_ms < 0 || t->result_ms > 1000000000000LL ||
+        t->best_ms < 0 || t->best_ms > 1000000000000LL ||
+        t->first_kph < 0 || t->first_kph > 400 ||
+        t->change_kph < 0 || t->change_kph > 400 ||
+        t->peak_kph < 0 || t->peak_kph > 400 ||
+        t->peak_mkph < 0 || t->peak_mkph > 400000 ||
+        (t->start_refined != 0 && t->start_refined != 1))
+        return 1;
+    for (i = 0; i < 8; i++)
+        if (t->best_by_mode[i] < 0 ||
+            t->best_by_mode[i] > 1000000000000LL) return 1;
+    return 0;
+}
 static int64_t launch_crossing(int64_t t0, int64_t kph0, int64_t t1,
                                int64_t kph1, int64_t target_mkph) {
-    int64_t lo = kph0 * 1000, hi = kph1 * 1000;
+    int64_t lo, hi;
+    if (t0 < 0 || t0 > 1000000000000LL || t1 < 0 ||
+        t1 > 1000000000000LL || kph0 < 0 || kph0 > 400 ||
+        kph1 < 0 || kph1 > 400)
+        return 0;   /* D20-05 forged sample: no crossing */
+    lo = kph0 * 1000; hi = kph1 * 1000;
     if (!(lo < target_mkph && target_mkph <= hi)) return 0;
     return t0 + (target_mkph - lo) * (t1 - t0) / (hi - lo);
 }
@@ -285,7 +321,10 @@ int mw_launch_update(mw_launch *t, int64_t now_ms, int64_t mkph) {
      * crossing interpolation cannot overflow int64. */
     if (t == NULL || t->mode < 0 || t->mode >= 8 || now_ms < 0 ||
         now_ms > 1000000000000LL || mkph < -1000 || mkph > 400000 ||
-        (t->last_ms >= 0 && now_ms <= t->last_ms)) return 0;
+        (t->last_ms >= 0 && t->last_ms <= 1000000000000LL &&
+         now_ms <= t->last_ms)) return 0;
+    if (launch_state_forged(t))
+        return t->state == 2 ? launch_abort(t) : 0;
     kph = mkph >= 0 ? mkph / 1000 : -1;
     prev_ms = t->last_ms; prev_kph = t->last_kph;
     t->last_ms = now_ms; t->last_mkph = mkph; t->last_kph = kph;
@@ -480,7 +519,9 @@ int mw_clear_reply(mw_clear *c, int code, mdeck_plan *plan, int64_t *delay_ms) {
          * re-read -> bounded retries, then unresolved (8). */
         if (code == 5) return clear_finish(c, 0, plan);
         if (code != 0) {
-            c->reread_fails++;
+            /* Phase 19 D19-07: saturate -- forged state with
+             * reread_fails == INT_MAX was signed-overflow UB. */
+            if (c->reread_fails < INT_MAX) c->reread_fails++;
             if (c->reread_fails < 5)
                 return clear_reread(c, plan, delay_ms);
             c->state = 8; plan_init(plan, MW_UNRESOLVED);
@@ -665,8 +706,14 @@ int mw_flap_probe_actions(int next_step, int mode, int owner, int park,
 }
 
 int mw_lamp_allowed(int d542, unsigned code, unsigned on) {
-    if (d542) return code != 0x03 || !on;
-    return !on || (code != 0x01 && code != 0x02 && code != 0xFE);
+    /* Phase 20 parity with workers.lamp_allowed: exact off
+     * always allowed (hand-back); non-flag d542/on or a
+     * non-byte code refuses switching on. */
+    if (on == 0) return 1;
+    if (on != 1 || (d542 != 0 && d542 != 1) || code > 0xFF)
+        return 0;
+    if (d542) return code != 0x03;
+    return code != 0x01 && code != 0x02 && code != 0xFE;
 }
 static const int HELD_OUT[4] = {0x10, 0x11, 0x20, 0x21};
 static const int TIMED_FN[2] = {0x03, 0x05};
@@ -912,12 +959,34 @@ void mw_flm_pacer_init(mw_flm_pacer *p, int64_t min_toggle_ms,
         p->timeouts[i] = 0;
     }
 }
+static void flm_pacer_sanitize(mw_flm_pacer *p) {
+    /* D20-05 forged-state parity with workers.FlmPacer:
+     * config mutated after init outside 0..60000 falls back
+     * to the defaults (forged min_toggle_ms = INT64_MAX made
+     * check refuse with wait_ms = 0 -- a caller retrying on
+     * wait busy-loops against a refusal; forged
+     * cooldown_ms = INT64_MIN with a negative timeout count
+     * overflowed cooldown_ms * mult).  Timeout counts clamp
+     * to 0..1000 so the backoff multiplier is never
+     * negative. */
+    int i;
+    if (p == NULL) return;
+    if (p->min_toggle_ms < 0 || p->min_toggle_ms > 60000)
+        p->min_toggle_ms = 250;
+    if (p->cooldown_ms < 0 || p->cooldown_ms > 60000)
+        p->cooldown_ms = 1000;
+    for (i = 0; i < 2; i++) {
+        if (p->timeouts[i] < 0) p->timeouts[i] = 0;
+        if (p->timeouts[i] > 1000) p->timeouts[i] = 1000;
+    }
+}
 int mw_flm_pace_check(mw_flm_pacer *p, int ecu, int64_t now_ms,
                       int handback, int64_t *wait_ms) {
     int idx;
     int64_t wait = 0;
     if (wait_ms != NULL) *wait_ms = 0;
     if (handback) return 1;
+    flm_pacer_sanitize(p);
     idx = flm_idx(ecu);
     if (p == NULL || idx < 0 || now_ms < 0) {
         if (wait_ms != NULL)
@@ -951,6 +1020,7 @@ int64_t mw_flm_pace_timeout(mw_flm_pacer *p, int ecu,
     int idx = flm_idx(ecu), mult;
     if (p == NULL || idx < 0 || now_ms < 0 || plan == NULL)
         return -1;
+    flm_pacer_sanitize(p);
     if (p->timeouts[idx] < 1000) p->timeouts[idx]++;  /* saturate */
     mult = p->timeouts[idx] < 4 ? p->timeouts[idx] : 4;
     /* Monotonic: earlier-stamped timeout must not move the
@@ -1315,7 +1385,7 @@ void mw_sport_channel(int64_t did, int64_t raw, int64_t out[2]) {
 void mw_xdrive_init(mw_xdrive *x) {
     if (x == NULL) return;
     x->state = 0; x->target = 1; x->tries = 0; x->polls = 0;
-    x->dsc_index = 0;
+    x->dsc_index = 0; x->wrote = 0;
 }
 /* iDriveDeck dsc_control_table.h verified_write rows only
  * (Phase 17 D17-02); DSC_G11 0F2100 is status-only. */
@@ -1372,6 +1442,7 @@ int mw_xdrive_start(mw_xdrive *x, int target, int capability, int park,
         /* Status verify read: allowed on status-only DSC. */
         static const unsigned char cap[] = {0x22, 0xDB, 0xE1};
         x->target = target; x->polls = 0; x->state = 3;
+        x->wrote = 0; /* verify-only: no write to hand back */
         if (dsc_index != 0) x->dsc_index = dsc_index;
         plan_init(plan, MW_OK);
         plan_add(plan, DSC, MW_DIAG, cap, 3);
@@ -1383,6 +1454,7 @@ int mw_xdrive_start(mw_xdrive *x, int target, int capability, int park,
     }
     x->dsc_index = dsc_index;
     x->target = target; x->tries = 1; x->polls = 0; x->state = 2;
+    x->wrote = 1;
     d[3] = (unsigned char)target;
     plan_init(plan, MW_OK);
     plan_addf(plan, DSC, MW_DIAG, d, 4, 0, 1, 0);
@@ -1404,9 +1476,9 @@ int mw_xdrive_reply(mw_xdrive *x, int code, int readback,
             *delay_ms = 500;
             return plan->status; /* R4: truncation never silent OK */
         }
-        if (code == 2) {
-            x->state = 4; plan_init(plan, MW_OK); return plan->status; /* R4: truncation never silent OK */
-        }
+        /* Phase 18 D18-06: other-NRC (code 2) also reads back,
+         * aligning canonical/C with the adapter; pending is
+         * retained until the 22 DBE1 read-back judges it. */
         x->state = 3;
         plan_init(plan, MW_OK);
         plan_add(plan, DSC, MW_DIAG, cap, 3);
@@ -1420,7 +1492,9 @@ int mw_xdrive_reply(mw_xdrive *x, int code, int readback,
         if (readback == -1 || (readback != 0 && readback != 1)) {
             /* Mirror Python MAX_POLLS=8 (Phase 11 H2): the 8th
              * unknown read-back is unresolved, never a 9th poll. */
-            x->polls++;
+            /* Phase 19 D19-07: saturate (INT_MAX forged state
+             * was signed-overflow UB). */
+            if (x->polls < INT_MAX) x->polls++;
             if (x->polls >= 8) {
                 x->state = 4;
                 plan_init(plan, MW_UNRESOLVED);
@@ -1439,17 +1513,20 @@ int mw_xdrive_reply(mw_xdrive *x, int code, int readback,
     return MW_INVALID;
 }
 int mw_xdrive_restore_plan(mw_xdrive *x, mdeck_plan *plan) {
-    /* Stateful hand-back: supersedes pending write/read-back,
-     * judged against AWD; read-back via mw_xdrive_reply.
-     * Nothing pending: fresh write, needs bound verified-
-     * write identity else MW_GATE/no plan (D17-02). */
+    /* Stateful hand-back: supersedes a pending WRITE/read-
+     * back (wrote=1), judged against AWD; read-back via
+     * mw_xdrive_reply.  Verify-only pending (state 3,
+     * wrote=0) or nothing pending: fresh write, needs bound
+     * verified-write identity else MW_GATE/no plan and
+     * NEVER 2E DBE1 (D17-02/RD17-01); verify state retained. */
     static const unsigned char awd[] = {0x2E, 0xDB, 0xE1, 0x01};
     if (x == NULL || plan == NULL) return MW_INVALID;
-    if (x->state != 2 && x->state != 3 &&
+    if (!((x->state == 2 || x->state == 3) && x->wrote) &&
         !xdrive_write_index(x->dsc_index)) {
         plan_init(plan, MW_GATE); return MW_GATE;
     }
     x->target = 1; x->tries = 1; x->polls = 0; x->state = 2;
+    x->wrote = 1;
     plan_init(plan, MW_OK);
     plan_addf(plan, DSC, MW_DIAG, awd, 4, 1, 1, 0);
     return plan->status; /* R4: truncation never silent OK */

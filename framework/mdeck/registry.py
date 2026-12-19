@@ -8,6 +8,23 @@ SGBD names are identifiers from that scan, not bundled BMW data files.
 """
 from dataclasses import dataclass
 
+
+def _short_repr(v):
+    """Crash-proof repr for refusal text (Phase 19: formatting
+    a huge-int mode/address raised the int-max-str-digits
+    ValueError instead of the structured unknown-mode one, and
+    a raising __repr__ escaped select())."""
+    if isinstance(v, int) and not isinstance(v, bool) \
+            and abs(v) >= 10**6:
+        return "<huge int>"
+    if isinstance(v, (str, bytes, bytearray)) and len(v) > 80:
+        v = v[:77]
+    try:
+        r = repr(v)
+    except Exception:
+        return f"<{type(v).__name__} repr raised>"
+    return r if len(r) <= 80 else r[:77] + "..."
+
 @dataclass(frozen=True)
 class Ecu:
     address: int
@@ -62,39 +79,62 @@ assert BY_ADDR[0x12].sgdb == "DME8FF_R" and BY_ADDR[0x13].sgdb == "DME8FF_L"
 
 def select(mode="full", group=None, address=None, previous=None):
     """Selective scan sets (DreckSoft issue-#34 point, adopted phase 1)."""
+    if not isinstance(mode, str):
+        raise ValueError(f"unknown scan mode {_short_repr(mode)}")
     if mode == "full":
         return list(ECUS)
     if mode == "quick":
         return [e for e in ECUS if e.primary]
     if mode == "group":
-        if group not in GROUPS:
-            raise ValueError(f"unknown group {group!r}; known: {GROUPS}")
+        if not isinstance(group, str) or group not in GROUPS:
+            raise ValueError(f"unknown group {_short_repr(group)}; "
+                             f"known: {GROUPS}")
         return [e for e in ECUS if e.group == group]
     if mode == "single":
         if isinstance(address, bool) or not isinstance(address, int) \
                 or address not in BY_ADDR:
-            raise ValueError(f"address {address!r} not in F90 registry")
+            raise ValueError(
+                f"address {_short_repr(address)} not in F90 registry")
         return [BY_ADDR[address]]
     if mode == "faulty":
+        if isinstance(previous, (str, bytes, bytearray, dict)) \
+                or previous is None:
+            raise ValueError("previous results must be EcuResult-like")
+        # Phase 19: a non-iterable / raising-generator previous
+        # or a result whose status/address property raises
+        # escaped as TypeError/RuntimeError; select() validation
+        # is structured ValueError before any lease is taken.
+        try:
+            previous = list(previous)
+        except Exception as e:
+            raise ValueError(
+                "previous results must be EcuResult-like "
+                f"(iteration raised {type(e).__name__})") from None
         if not previous:
             raise ValueError("faulty-only re-scan needs previous results")
-        if isinstance(previous, (str, bytes, dict)):
-            raise ValueError("previous results must be EcuResult-like")
         out, seen = [], set()
         for r in previous:
-            if not hasattr(r, "status") or not hasattr(r, "address"):
-                raise ValueError(f"previous result {r!r} malformed")
-            if r.status in ("faults", "no-answer", "refused"):
+            try:
+                status = getattr(r, "status", None)
+                address = getattr(r, "address", None)
+            except Exception:
+                raise ValueError(
+                    "previous result malformed (status/address "
+                    "raised)") from None
+            if status is None or address is None:
+                raise ValueError(
+                    f"previous result {_short_repr(r)} malformed")
+            if status in ("faults", "no-answer", "refused"):
                 # Phase 6: validate BEFORE the seen-set lookup -- an
                 # unhashable address (list) crashed with TypeError.
-                if isinstance(r.address, bool) \
-                        or not isinstance(r.address, int) \
-                        or r.address not in BY_ADDR:
+                if isinstance(address, bool) \
+                        or not isinstance(address, int) \
+                        or address not in BY_ADDR:
                     raise ValueError(
-                        f"previous result address {r.address!r} not in "
-                        "F90 registry")
-                if r.address not in seen:
-                    seen.add(r.address)
-                    out.append(BY_ADDR[r.address])
+                        "previous result address "
+                        f"{_short_repr(address)} not in F90 registry")
+                if address not in seen:
+                    seen.add(address)
+                    out.append(BY_ADDR[address])
         return out
-    raise ValueError(f"unknown scan mode {mode!r}")
+    raise ValueError(f"unknown scan mode {_short_repr(mode)}")

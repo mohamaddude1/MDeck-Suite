@@ -77,6 +77,9 @@ int mdeck_balance_config_valid(const mdeck_balance_config *cfg) {
             && cfg->warn_off_abs_kpa < cfg->warn_on_abs_kpa)) return 0;
     if (cfg->stale_s <= 0 || cfg->debounce_on < 1 || cfg->debounce_off < 1
             || cfg->min_mean_kpa < 0) return 0;
+    /* Phase 19 D19-06: alert_enabled is a bool in Python; any
+     * other int is a forged/mutated config, not "enabled". */
+    if (cfg->alert_enabled != 0 && cfg->alert_enabled != 1) return 0;
     return 1;
 }
 
@@ -84,7 +87,13 @@ void mdeck_balance_monitor_init(mdeck_balance_monitor *mon,
                                 const mdeck_balance_config *cfg) {
     if (mon == NULL) return;
     memset(mon, 0, sizeof(*mon));
-    if (cfg != NULL) mon->cfg = *cfg;
+    /* Phase 19 D19-06: an invalid config is not copied in --
+     * Python BalanceConfig refuses to construct one, and a
+     * debounce_on=0 copy warned on a healthy pair.  Default
+     * (alert disabled) is the fail-closed substitute; callers
+     * can check mdeck_balance_config_valid before init. */
+    if (cfg != NULL && mdeck_balance_config_valid(cfg))
+        mon->cfg = *cfg;
     else mdeck_balance_config_default(&mon->cfg);
 }
 
@@ -147,6 +156,13 @@ void mdeck_balance_evaluate(mdeck_balance_monitor *mon,
     out->status = MDECK_BAL_UNKNOWN;
     out->weaker_bank = -1;
     out->ambient_source = -1;
+    /* Phase 19 D19-06: config mutated/forged after init also
+     * fails closed -- unknown, counters reset, never a warning
+     * step on an invalid config. */
+    if (!mdeck_balance_config_valid(&mon->cfg)) {
+        reset_counters(mon);
+        return;
+    }
     if ((right != NULL && right->present && right->address != 0x12)
             || (left != NULL && left->present && left->address != 0x13)) {
         out->status = MDECK_BAL_BAD_ADDRESS;
@@ -217,9 +233,22 @@ void mdeck_balance_evaluate(mdeck_balance_monitor *mon,
     }
     if (!mon->has_last_key || mon->last_right_t != right->t
             || mon->last_left_t != left->t) {
+        /* Phase 19 D19-05 mirror: alternating replay A/B/A
+         * advanced the debounce from two distinct pairs.  A
+         * pair going backwards in either bank, or a backwards
+         * evaluation clock, restarts the consecutive count. */
+        if ((mon->has_last_key
+                && (right->t < mon->last_right_t
+                    || left->t < mon->last_left_t))
+            || (mon->has_last_now && now < mon->last_now)) {
+            mon->on_count = 0;
+            mon->off_count = 0;
+        }
         mon->has_last_key = 1;
         mon->last_right_t = right->t;
         mon->last_left_t = left->t;
+        mon->has_last_now = 1;
+        mon->last_now = now;
         step(mon, out);
     }
     out->status = mon->warning ? MDECK_BAL_WARNING : MDECK_BAL_OK;

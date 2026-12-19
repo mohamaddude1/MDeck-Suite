@@ -36,7 +36,7 @@ cmake -S framework/native -B /tmp/mdeck-native && cmake --build /tmp/mdeck-nativ
 | C++ variant | `_gpp -lang-c++ -Wc,-std=gnu++98` (`build.sh:22`) | + `-D_QNX_SOURCE -mno-unaligned-access` (`build.sh:22`) | `_gpp gnu++98` (`tools/build.sh:36`) | iDriveDeck line |
 | Worker link | `worker()` HSFZ+MOST `-lm -lsocket` (`build.sh:32`) | same shape (`build.sh:27`) | diagbridge MOST (`tools/build.sh` bridge) | HSFZ-only (NBT-AAD rule), `-lm -lsocket` on QNX |
 | Plugin link | `-fPIC -shared -fno-exceptions --allow-shlib-undefined -soname` (`build.sh:46`) | same shape | + `-fvisibility=hidden`, `--exclude-libs,ALL` (`tools/build.sh:37-38,83`) | all of it; sole export `pluginAppInfo` |
-| Post-link gate | — | `nm -D -u \| grep bd_` (`build.sh:115`) | aeabi count + export list (`tools/build.sh:90-93`) | nm gate adapted to `mdeck_`/`mw_`, exact export list |
+| Post-link gate | — | `nm -D -u \| grep bd_` (`build.sh:115`) | aeabi count + export list (`tools/build.sh:90-93`, print only) | nm gate adapted to `mdeck_`/`mw_`, exact export list, undefined `__aeabi_*` gated (Phase 19, MDeck-added safety); PIC libgcc linked last |
 | Licence gate | framework-pair refusal (`build.sh:9-11`) | same (`build.sh:9-11`) | `qcc -V` or exit (`tools/build.sh:132`) | both refusals, in `qnx-check` |
 | Strobe gates | `MSTROBE_GATES` default 0 (`build.sh:97-99`) | BEAMer worker | — | gates in logic; macro `=1` consumed by `mdeck_workers.c` `#error` guard since Phase 17 (`=0` refuses to compile, no ungated build) |
 | Static helper | `fileops.c -static` (`build.sh:122`) | `fileops.c -static` (`build.sh:47`) | — | porter step (QNX-PORT.md), not host-built |
@@ -59,8 +59,9 @@ launch/accent are placeholder plans only, tune is placeholder-only
 without captured vendor+twin evidence, and there are no native
 History/CBS sequence ports (standalone plans fail closed; see
 missing list below). Mirrored in `mdeck/workers.py`.
-1,385 shared vectors
-(`tests/vectors_workers.txt`, 1,048 unique; Phase 17 fix3 +27) byte-identical
+1,411 shared vectors
+(`tests/vectors_workers.txt`, 1,052 unique; Phase 17 fix3 +27,
+RD17-01 verify-then-restore +26) byte-identical
 gcc == clang == Python; gcc ASan+UBSan clean (`make test-asan`;
 clang sanitizer runtimes absent on this box). Spec + citations:
 `docs/phase9-native-workers.md`, `docs/phase12-fix2-f90.md`
@@ -75,3 +76,12 @@ file worker, UI/launcher, signing/update, install staging.
 NBT-AAD via NBTApps is foreign, detection-only: never
 installed/updated/removed/renumbered by MDeck; HSFZ-only
 diagnostics, no second Android Auto path, no HUD/cluster sender.
+
+## Phase 19 FINAL INTEGRATION note
+
+PIC libgcc/`__aeabi` gate, `qcc -V` licence-retry probe
+(never compile/link), CMake runtime-soname links + QNX env
+defaults at Makefile parity (gate needles Makefile 28 /
+CMake 23). Canonical 9.3.17-rc1 slim/full UNSIGNED;
+car-proven 0/11, MDeck-native QNX 0/15. Record:
+`../../docs/phase19-integration.md` (FINAL section).

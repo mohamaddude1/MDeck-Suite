@@ -38,7 +38,14 @@ def _short_repr(v):
     repr(10**5000) raises ValueError, int-max-str-digits)."""
     if isinstance(v, int) and not isinstance(v, bool) and abs(v) >= 10**6:
         return "<huge int>"
-    r = repr(v)
+    if isinstance(v, (str, bytes, bytearray)) and len(v) > 80:
+        v = v[:77]
+    try:
+        r = repr(v)
+    except Exception:
+        # Phase 19: a forged object whose __repr__ raises must not
+        # crash the refusal path that is trying to name it.
+        return f"<{type(v).__name__} repr raised>"
     return r if len(r) <= 80 else r[:77] + "..."
 
 def _hex_short(data):
@@ -94,8 +101,12 @@ class HsfzTransport:
                              "in host skeleton, no car connection by default)")
         self.host, self.port, self.sock = host, port, None
         self.dropped_late = 0
+        self.last_close_error = None
 
     def connect(self):
+        # Phase 19: reconnecting leaked the previous socket
+        # (still open to the gateway) under the new one.
+        self.close()
         self.sock = socket.create_connection((self.host, self.port), timeout=5)
         # Phase 6: HSFZ is small request/reply frames; Nagle +
         # delayed ACK added ~80 ms per ECU on loopback (2.9 s for a
@@ -108,9 +119,15 @@ class HsfzTransport:
         return self
 
     def close(self):
-        if self.sock:
-            self.sock.close()
-            self.sock = None
+        # Phase 19: state clears even if close() raises, and
+        # close is a safety exit -- recorded, never raised
+        # (it previously left sock set and every retry raised).
+        sock, self.sock = self.sock, None
+        if sock is not None:
+            try:
+                sock.close()
+            except Exception as e:
+                self.last_close_error = e
 
     def _exact(self, n, deadline):
         out = b""
@@ -121,7 +138,10 @@ class HsfzTransport:
             try:
                 self.sock.settimeout(remaining)
                 chunk = self.sock.recv(n - len(out))
-            except OSError as e:
+            except Exception as e:
+                # Phase 19: a broken socket object raising
+                # non-OSError is the same clean transport
+                # failure as a reset, not an escaping crash.
                 # Timeout, reset, broken pipe: one clean transport
                 # failure type for callers (cycle-3 fuzz found raw
                 # ConnectionResetError escaping exchange()).
@@ -175,8 +195,9 @@ class HsfzTransport:
     def _send(self, data):
         try:
             self.sock.sendall(data)
-        except OSError as e:
-            raise TransportTimeout(f"gateway send failed ({e})")
+        except Exception as e:
+            raise TransportTimeout(
+                f"gateway send failed ({type(e).__name__})")
 
     @staticmethod
     def _check_ecu(ecu):
@@ -381,6 +402,18 @@ class ScanEngine:
             else:
                 r.detail = "did not answer this scan (not absent/dead)"
             return r
+        except Exception as e:
+            # Phase 19: scan() already isolated a non-timeout
+            # transport error per ECU, but direct scan_one()
+            # callers got the raw exception and lost the result
+            # shape.  Same verdict here: unresolved, presence
+            # distinction kept, never absent/dead.
+            r.status = "unresolved"
+            r.detail = (f"transport error {type(e).__name__} "
+                        "(not absent/dead)"
+                        + ("; presence proven (3E positive)"
+                           if presence_proven else ""))
+            return r
         if reply[:1] == b"\x7f":
             if len(reply) != 3 or reply[1] != 0x19:
                 r.status = "refused"
@@ -463,8 +496,7 @@ class ScanEngine:
                 results.append(EcuResult(
                     ecu.address, ecu.name, ecu.sgdb, "unresolved",
                     detail=(f"transport error "
-                            f"{type(e).__name__}: "
-                            f"{_short_repr(str(e))} "
+                            f"{type(e).__name__} "
                             "(not absent/dead)")))
             if progress:
                 try:

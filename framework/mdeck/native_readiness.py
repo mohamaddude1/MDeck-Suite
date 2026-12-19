@@ -140,23 +140,323 @@ def _strip_hash_comments(text):
 _strip_make_comments = _strip_hash_comments
 
 
+# ----------------------------------------------------------------------
+# Phase 19 D19-09: preprocessor-disabled and dead-branch code is
+# not declared/defined/used.  The audit is still textual (not a
+# compiler proof), but `#if 0 ... mw_fake ... #endif` and
+# `if (0) mw_fake(1);` no longer count.  Object-like macros
+# defined in the file are tracked (include guards work);
+# identifiers with no in-file definition evaluate to 0, exactly
+# as the C preprocessor treats them.  Compiler-predefined names
+# (__cplusplus, __GNUC__) therefore read as undefined here --
+# the blocks they guard in this tree hold no mw_/mdeck_
+# declarations, and the label stays textual.
+# ----------------------------------------------------------------------
+
+_PP_TOKEN = re.compile(
+    r"\s*(?:(0[xX][0-9a-fA-F]+|\d+)[uUlL]*"
+    r"|([A-Za-z_]\w*)"
+    r"|(<<|>>|<=|>=|==|!=|&&|\|\||[-+*/%<>&^|!~?:()]))")
+
+
+def _pp_eval(expr, macros, depth=0):
+    """Integer value of a #if expression, or None if it cannot
+    be evaluated textually (caller treats None as disabled --
+    fail closed for an audit).  Recursive descent over the C
+    operator precedence ladder; division/modulo by zero and
+    oversized shifts refuse."""
+    if depth > 8:
+        return None
+    tokens = []
+    pos = 0
+    expr = expr.strip()
+    while pos < len(expr):
+        m = _PP_TOKEN.match(expr, pos)
+        if not m or m.end() == pos:
+            return None
+        pos = m.end()
+        num, ident, op = m.groups()
+        if num is not None:
+            tokens.append(("num", int(num, 0)))
+        elif ident is not None:
+            tokens.append(("id", ident))
+        else:
+            tokens.append(("op", op))
+    tokens.append(("end", None))
+    state = {"i": 0}
+
+    def peek():
+        return tokens[state["i"]]
+
+    def take(kind=None, val=None):
+        tok = tokens[state["i"]]
+        if kind is not None and tok[0] != kind:
+            raise ValueError
+        if val is not None and tok[1] != val:
+            raise ValueError
+        state["i"] += 1
+        return tok
+
+    def primary():
+        kind, val = peek()
+        if kind == "num":
+            take()
+            return val
+        if kind == "id":
+            take()
+            if val == "defined":
+                if peek() == ("op", "("):
+                    take()
+                    name = take("id")[1]
+                    take("op", ")")
+                else:
+                    name = take("id")[1]
+                return 1 if name in macros else 0
+            if val in macros:
+                inner = _pp_eval(macros[val], macros, depth + 1)
+                if inner is None:
+                    raise ValueError
+                return inner
+            return 0     # undefined identifier: 0, as in C
+        if (kind, val) == ("op", "("):
+            take()
+            v = ternary()
+            take("op", ")")
+            return v
+        raise ValueError
+
+    def unary():
+        kind, val = peek()
+        if (kind, val) in (("op", "!"), ("op", "~"),
+                           ("op", "-"), ("op", "+")):
+            take()
+            v = unary()
+            return {"!": 0 if v else 1, "~": ~v,
+                    "-": -v, "+": v}[val]
+        return primary()
+
+    def binary(level):
+        ops = (("|",), ("^",), ("&",), ("==", "!="),
+               ("<", "<=", ">", ">="), ("<<", ">>"),
+               ("+", "-"), ("*", "/", "%"))
+        if level == len(ops):
+            return unary()
+        left = binary(level + 1)
+        while peek()[0] == "op" and peek()[1] in ops[level]:
+            op = take()[1]
+            right = binary(level + 1)
+            if op == "|":
+                left = left | right
+            elif op == "^":
+                left = left ^ right
+            elif op == "&":
+                left = left & right
+            elif op == "==":
+                left = 1 if left == right else 0
+            elif op == "!=":
+                left = 1 if left != right else 0
+            elif op == "<":
+                left = 1 if left < right else 0
+            elif op == "<=":
+                left = 1 if left <= right else 0
+            elif op == ">":
+                left = 1 if left > right else 0
+            elif op == ">=":
+                left = 1 if left >= right else 0
+            elif op in ("<<", ">>"):
+                if not 0 <= right < 63:
+                    raise ValueError
+                left = left << right if op == "<<" else left >> right
+            elif op == "+":
+                left = left + right
+            elif op == "-":
+                left = left - right
+            elif op == "*":
+                left = left * right
+            elif op == "/":
+                if right == 0:
+                    raise ValueError
+                left = abs(left) // abs(right) * \
+                    (1 if (left < 0) == (right < 0) else -1)
+            elif op == "%":
+                if right == 0:
+                    raise ValueError
+                left = left - (abs(left) // abs(right) *
+                               (1 if (left < 0) == (right < 0)
+                                else -1)) * right
+        return left
+
+    def logic_or():
+        left = logic_and()
+        while peek() == ("op", "||"):
+            take()
+            right = logic_and()
+            left = 1 if (left or right) else 0
+        return left
+
+    def logic_and():
+        left = binary(0)
+        while peek() == ("op", "&&"):
+            take()
+            right = binary(0)
+            left = 1 if (left and right) else 0
+        return left
+
+    def ternary():
+        cond = logic_or()
+        if peek() == ("op", "?"):
+            take()
+            yes = ternary()
+            take("op", ":")
+            no = ternary()
+            return yes if cond else no
+        return cond
+
+    try:
+        value = ternary()
+        if peek()[0] != "end":
+            return None
+        return value
+    except (ValueError, IndexError, RecursionError):
+        return None
+
+
+def _strip_pp_disabled(text):
+    """Remove preprocessor-disabled blocks (#if 0 / #ifdef
+    UNDEFINED / #elif / #else chains) and the directive lines
+    themselves.  In-file object-like #define values are tracked
+    for later #if evaluation; function-like macros are recorded
+    as defined with no evaluable value.  Unterminated or
+    unevaluable conditionals disable their block (fail closed).
+    Input is expected comment-stripped."""
+    # Join backslash-continued lines first (directives and
+    # macro definitions may span them).
+    text = re.sub(r"\\\n", " ", text)
+    macros = {}
+    out = []
+    # Stack frames: [parent_active, branch_taken, active]
+    stack = []
+    active = True
+    for line in text.splitlines():
+        m = re.match(r"\s*#\s*(\w+)\b[ \t]*(.*)$", line)
+        if m:
+            directive, rest = m.group(1), m.group(2).strip()
+            if directive in ("if", "ifdef", "ifndef"):
+                if directive == "if":
+                    value = _pp_eval(rest, macros) if active else 0
+                    cond = bool(value)
+                elif directive == "ifdef":
+                    name = rest.split()[0] if rest.split() else ""
+                    cond = name in macros
+                else:
+                    name = rest.split()[0] if rest.split() else ""
+                    cond = name not in macros
+                stack.append([active, cond, active and cond])
+                active = stack[-1][2]
+                continue
+            if directive == "elif" and stack:
+                parent, taken, _was = stack[-1]
+                if taken or not parent:
+                    stack[-1][2] = False
+                else:
+                    cond = bool(_pp_eval(rest, macros))
+                    stack[-1][1] = cond
+                    stack[-1][2] = cond
+                active = stack[-1][2]
+                continue
+            if directive == "else" and stack:
+                parent, taken, _was = stack[-1]
+                stack[-1][1] = True
+                stack[-1][2] = parent and not taken
+                active = stack[-1][2]
+                continue
+            if directive == "endif" and stack:
+                stack.pop()
+                active = stack[-1][2] if stack else True
+                continue
+            if directive == "define" and active:
+                dm = re.match(r"([A-Za-z_]\w*)(\([^)]*\))?"
+                              r"[ \t]*(.*)$", rest)
+                if dm:
+                    macros[dm.group(1)] = \
+                        "" if dm.group(2) else dm.group(3).strip()
+                continue
+            if directive == "undef" and active:
+                macros.pop(rest.split()[0] if rest.split() else "",
+                           None)
+                continue
+            continue    # include/pragma/error/...: not code
+        if active:
+            out.append(line)
+    return "\n".join(out)
+
+
+def _strip_dead_branches(text):
+    """Remove `if (0) stmt;`, `if (0) { ... }` (keeping any
+    else branch) and `while (0) ...` from comment/literal-
+    stripped C text (Phase 19 D19-09).  Textual only: constant
+    folding beyond a literal 0 is the compiler's job."""
+    pattern = re.compile(r"\b(?:if|while)\s*\(\s*0\s*\)")
+    while True:
+        m = pattern.search(text)
+        if not m:
+            return text
+        i = m.end()
+        while i < len(text) and text[i].isspace():
+            i += 1
+        if i < len(text) and text[i] == "{":
+            depth, j = 0, i
+            while j < len(text):
+                if text[j] == "{":
+                    depth += 1
+                elif text[j] == "}":
+                    depth -= 1
+                    if depth == 0:
+                        break
+                j += 1
+            end = j + 1
+        else:
+            semi = text.find(";", i)
+            if semi < 0:
+                return text[:m.start()] + " " + text[m.end():]
+            end = semi + 1
+        # Keep an else branch: `if (0) A else B` -> `B` shape is
+        # approximated by dropping only through the else keyword
+        # when the dead branch was a block/statement, leaving B.
+        rest = text[end:]
+        else_m = re.match(r"\s*else\b", rest) \
+            if text[m.start():].startswith("if") else None
+        if else_m:
+            text = text[:m.start()] + " " + rest[else_m.end():]
+        else:
+            text = text[:m.start()] + " " + text[end:]
+
+
+def _c_active_text(text, strip_literals=True):
+    """Comment/literal-stripped, preprocessor-active,
+    dead-branch-stripped C text for the textual audit."""
+    stripped = _strip_c_comments(
+        text, strip_literals=strip_literals)
+    return _strip_dead_branches(_strip_pp_disabled(stripped))
+
+
 def _declared(header_text):
     return set(re.findall(
         r"\b(mw_\w+|mdeck_\w+)\s*\(",
-        _strip_c_comments(header_text, strip_literals=True)))
+        _c_active_text(header_text)))
 
 
 def _defined(source_text):
     return set(re.findall(
         r"^(?:static\s+)?[\w\*\s]+?\b(mw_\w+|mdeck_\w+)\s*"
         r"\([^;]*\)\s*\{",
-        _strip_c_comments(source_text, strip_literals=True), re.M))
+        _c_active_text(source_text), re.M))
 
 
 def _harness_used(harness_text):
     return set(re.findall(
         r"\b(mw_\w+|mdeck_\w+)\s*\(",
-        _strip_c_comments(harness_text, strip_literals=True)))
+        _c_active_text(harness_text)))
 
 
 def _vector_kinds(vector_text):
@@ -171,8 +471,9 @@ def _vector_kinds(vector_text):
 
 
 def _harness_kinds(harness_text):
-    return set(re.findall(r'strcmp\(kind, "([a-z_0-9]+)"\)',
-                          _strip_c_comments(harness_text)))
+    return set(re.findall(
+        r'strcmp\(kind, "([a-z_0-9]+)"\)',
+        _c_active_text(harness_text, strip_literals=False)))
 
 
 def _audit_unit(root, header, source, harness, vectors):
@@ -204,9 +505,19 @@ def _audit_unit(root, header, source, harness, vectors):
     }
 
 
-# Makefile gates a porter relies on, as exact needles. Each was cited
-# from an upstream build script (framework/QNX-PORT.md s2); if one
-# disappears the QNX build silently changes shape, so it is a gap.
+# Makefile gates a porter relies on, as exact needles. Provenance is
+# mixed and labelled per gate in docs/phase16-team3-native.md (Phase
+# 17 deltas, Phase 18 re-verification): compile/link flags are
+# upstream-cited, while the bounded-token qcc parse, build-time pair
+# sha256 and stub/refusal modes are MDeck-added safety -- never
+# present those as upstream behaviour. Phase 19 provenance:
+# PIC libgcc link OwlDrive-only (tools/build.sh:32-33,85),
+# undefined-__aeabi gating MDeck-added (OwlDrive :91 prints),
+# licence-flake retry adapted/narrowed to qcc -V probe from
+# CalgonDD mtools build_mtools.sh:23, runtime soname links
+# CalgonDD/iDriveDeck build.sh:14-18. If a needle disappears the
+# QNX build silently changes shape, so it is a gap. Textual audit
+# only, not a compiler proof.
 MAKEFILE_GATES = (
     ("qcc C variant 4.4.2 gcc_ntoarmv7le",
      "-V4.4.2,gcc_ntoarmv7le"),
@@ -247,6 +558,19 @@ MAKEFILE_GATES = (
     ("pinned pair hash libCoreFramework (M6)",
      "56705e56c349d9ae57a7782bd39b795cfc01391"
      "ba8ff155046f32fbe8ffad2cb"),
+    # Phase 19 residuals: PIC libgcc/__aeabi, licence retry,
+    # runtime soname absolutise.  Phase 20: nm gates also
+    # refuse weak-undefined (w) mdeck_/mw_/__aeabi_ symbols;
+    # needle above pins the [Uw] shape, count unchanged.
+    ("PIC libgcc.a default path (OwlDrive-only, Phase 19)",
+     "arm-unknown-nto-qnx6.5.0eabi/4.4.2/pic/libgcc.a"),
+    ("undefined __aeabi_* nm gate incl. weak w (MDeck-added, "
+     "Phase 19/20)",
+     "[Uw][[:space:]]+__aeabi_"),
+    ("qcc -V licence-flake retry x3 probe-only (Phase 19)",
+     "while test $$attempt -le 3"),
+    ("runtime soname dir absolutised before ln (Phase 19)",
+     'runtime="$$(pwd)/$$runtime"'),
 )
 
 # CMake mirror gates (Phase 16 R-M1/R-L3): MDECK_QNX refuses
@@ -278,6 +602,8 @@ CMAKE_GATES = (
     ("qcc C variant 4.4.2 gcc_ntoarmv7le",
      "-V4.4.2,gcc_ntoarmv7le"),
     ("post-link nm gate script", "cmake/nm_gate.cmake"),
+    ("nm-absent refusal, not silent (Phase 18 D18-04)",
+     "REFUSED: nm not found"),
     ("NBTEVO_FRAMEWORKS_DIR env fallback (Phase 17)",
      "ENV{NBTEVO_FRAMEWORKS_DIR}"),
     ("QNX_HOST/usr/bin qcc hint (Phase 17)",
@@ -286,6 +612,17 @@ CMAKE_GATES = (
      "SKIP_BUILD_RPATH TRUE"),
     ("MSTROBE_GATES=1 compile definition (Phase 17)",
      "add_compile_definitions(MSTROBE_GATES=1)"),
+    # Phase 19 CMake divergences closed: libgcc, soname
+    # symlinks, QNX env defaults/launcher, licence retry.
+    ("PIC libgcc.a default path (OwlDrive-only, Phase 19)",
+     "arm-unknown-nto-qnx6.5.0eabi/4.4.2/pic/libgcc.a"),
+    ("runtime soname symlink module (Phase 19)",
+     "cmake/runtime_links.cmake"),
+    ("QNX_TARGET env default (Phase 19)", "ENV{QNX_TARGET}"),
+    ("qcc -V licence-flake retry x3 probe-only (Phase 19)",
+     "foreach(_attempt 1 2 3)"),
+    ("QNX env compiler launcher (Phase 19)",
+     "CMAKE_C_COMPILER_LAUNCHER"),
 )
 
 

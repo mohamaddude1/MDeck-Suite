@@ -88,10 +88,28 @@ RESERVED_NAMES = {MANIFEST_NAME, NOTICE_NAME,
 # is never reused (unbumped hash 04f37f3b... under the
 # 14.0.0-rc1 name at integration; bumped bundle repinned
 # in tests).
+# 17.0.0-rc1 Phase 17 INTEGRATION: Fix3 logic (manifest
+# phase 17) changed writeops-manifest bytes, so 15.0.0-rc1
+# is never reused (16.0.0 skipped: no Phase 16 writeops
+# change; bumped bundle repinned in tests).
+# 17.0.1-rc1 Phase 17 re-audit fix: RD17-01 verify-pending
+# restore gate changed the xDrive handback manifest text,
+# so 17.0.0-rc1 is likewise never reused for new bytes.
+# 18.0.0-rc1 Phase 18 INTEGRATION: Team 1 logic (manifest
+# phase 18) changed writeops-manifest bytes, so 17.0.1-rc1
+# is never reused.
+# 19.0.0-rc1 Phase 19 INTEGRATION: Team 1/Fix3 logic
+# (manifest phase 19) changed writeops-manifest bytes, so
+# 18.0.0-rc1 is never reused.
+# 19.0.1-rc1 Phase 19 FINAL integration: Fix2-cycle
+# RCD19-04/05 logic fixes (workers.release_condition
+# forged-step crash, StrobeGate clock domain) changed
+# host logic semantics, so 19.0.0-rc1 is never reused for
+# the final bytes (patch bump; manifest phase stays 19).
 # -rc1 load-bearing: no QNX binary exists (A=0), bundle
 # UNSIGNED, nothing installs on a car, never present as
-# final 15.0.0.
-RC_VERSION = "15.0.0-rc1"
+# final 19.0.1.
+RC_VERSION = "19.0.1-rc1"
 
 # Licence bundle (phase 7): full MIT texts for the three cores at
 # their pinned copyright lines, the Barlow OFL 1.1 text (font itself
