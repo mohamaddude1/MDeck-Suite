@@ -61,7 +61,19 @@ def _short_repr(v):
     repr(10**5000) raises ValueError, int-max-str-digits)."""
     if isinstance(v, int) and not isinstance(v, bool) and abs(v) >= 10**6:
         return "<huge int>"
-    r = repr(v)
+    if isinstance(v, (str, bytes, bytearray)) and len(v) > 80:
+        v = v[:77]
+    try:
+        r = repr(v)
+    except BaseException:
+        # Phase 19/20 D20-01: a forged object whose __repr__
+        # raises (even KeyboardInterrupt) must not crash the
+        # refusal path that is trying to name it -- formatting
+        # a failure must never strand a later hand-back.  Only
+        # the formatting interrupt is absorbed; a witness/
+        # transport BaseException still propagates after the
+        # hand-back set (run_sequence/collector).
+        return f"<{type(v).__name__} repr raised>"
     return r if len(r) <= 80 else r[:77] + "..."
 
 DME_RIGHT, DME_LEFT = 0x12, 0x13
@@ -103,9 +115,14 @@ class Action:
 
     @property
     def sendable(self):
+        # Phase 19: ecu is one HSFZ address byte and payload is
+        # wire bytes.  ecu=-1/256/10**9 or payload="3101"/123
+        # previously read sendable and reached the transport.
         return not self.placeholder and not self.condition \
             and isinstance(self.ecu, int) \
-            and not isinstance(self.ecu, bool) and self.ecu != 0 \
+            and not isinstance(self.ecu, bool) \
+            and 1 <= self.ecu <= 0xFF \
+            and isinstance(self.payload, (bytes, bytearray)) \
             and bool(self.payload)
 
 
@@ -150,11 +167,15 @@ class VehicleGate:
             return False, f"gate witnesses stale (age {shown}s)"
         if self.park is not True:
             return False, "Park not confirmed"
-        if self.park_source is not None and not isinstance(
-                self.park_source, str):
+        if self.park_source is not None and \
+                type(self.park_source) is not str:
+            # Phase 20: a str subclass overriding strip/upper
+            # hid a DA2E source from the calibration check.
             return False, "Park witness provenance malformed"
-        if isinstance(self.park_source, str) and \
-                self.park_source.strip().upper() == "DA2E" \
+        if type(self.park_source) is str and \
+                "DA2E" in "".join(
+                    c for c in self.park_source.upper()
+                    if c.isalnum()) \
                 and self.da2e_calibrated is not True:
             return False, ("Park from DA2E without bound calibration: "
                            "encoding UNVERIFIED on this F90")
@@ -165,6 +186,66 @@ class VehicleGate:
                 or abs(self.speed_kmh) < 10**6 else "huge"
             return False, f"speed {shown} km/h, not zero"
         return True, "parked, speed 0"
+
+
+def safe_exc_text(e):
+    """Exception text that cannot crash the refusal naming it
+    (Phase 19: an exception whose __str__ raises escaped
+    run_sequence/collector and stranded the structured error;
+    hand-backs in finally still ran, the verdict did not)."""
+    try:
+        text = str(e)
+    except BaseException:
+        # D20-01: __str__ raising KeyboardInterrupt escaped
+        # the hand-back loop's error formatting and stranded
+        # every later hand-back.
+        text = "<unprintable exception>"
+    if len(text) > 200:
+        text = text[:197] + "..."
+    return f"{type(e).__name__}: {text}"
+
+
+def gate_witness(gate, now, max_age_s):
+    """(ok, why) from a caller-supplied gate witness, fail closed
+    (Phase 19).  VehicleGate.parked_speed0 returns (bool, str);
+    a foreign/broken witness that raises (property or method),
+    is not callable, or returns a malformed/truthy verdict
+    ("yes", (1, "ok"), 1-tuple) previously escaped the adapter
+    as an exception -- or, for truthy ok, OPENED the gate.
+    Only an exact (True, str) opens; exact (False, str) refuses
+    with its reason; everything else refuses as malformed."""
+    # Phase 20: one clock contract at the witness boundary
+    # (StrobeGate RCD19-05 domain).  A permissive/foreign
+    # witness previously opened flap/tune/xdrive/launch/
+    # accent/clear on now=nan/inf/"1000"/10**30, and a huge
+    # max_age made any stale witness "fresh".  Host bounds:
+    # 0..1e12 s clock, witness age at most 60 s (callers
+    # use 2 s); outside refuses before the witness is asked.
+    if not _finite(now) or not 0 <= now <= 10**12 \
+            or not _finite(max_age_s) \
+            or not 0 <= max_age_s <= 60:
+        return False, "gate clock invalid; fail closed"
+    if gate is None:
+        return False, "vehicle gate witness missing; fail closed"
+    try:
+        check = getattr(gate, "parked_speed0", None)
+    except Exception as e:
+        return False, ("vehicle gate witness malformed "
+                       f"({safe_exc_text(e)}); fail closed")
+    if not callable(check):
+        return False, "vehicle gate witness missing; fail closed"
+    try:
+        verdict = check(now, max_age_s)
+    except Exception as e:
+        return False, ("vehicle gate witness raised "
+                       f"{safe_exc_text(e)}; fail closed")
+    if not isinstance(verdict, tuple) or len(verdict) != 2 \
+            or not isinstance(verdict[0], bool) \
+            or not isinstance(verdict[1], str):
+        return False, ("vehicle gate witness malformed verdict "
+                       f"{_short_repr(verdict)}; fail closed")
+    ok, why = verdict
+    return ok, why[:200]
 
 
 # ----------------------------------------------------------------------
@@ -251,6 +332,7 @@ class BankBalanceMonitor:
         self._on_count = 0
         self._off_count = 0
         self._last_key = None
+        self._last_now = None
 
     def _fresh(self, s, now):
         if s is None or not _finite(s.t) or not _finite(now):
@@ -361,7 +443,23 @@ class BankBalanceMonitor:
             return r
         key = (right.t, left.t)
         if key != self._last_key:
+            # Phase 19 D19-05: alternating replay of two sample
+            # pairs (A/B/A) advanced the debounce three times
+            # from two distinct pairs, with `now` moving
+            # backwards.  A pair that goes backwards in either
+            # bank, or an evaluation clock that goes backwards,
+            # restarts the consecutive count from this pair --
+            # replay can never accumulate a warning/clear.
+            backwards = (
+                (self._last_key is not None
+                 and (key[0] < self._last_key[0]
+                      or key[1] < self._last_key[1]))
+                or (self._last_now is not None
+                    and now < self._last_now))
+            if backwards:
+                self._on_count = self._off_count = 0
             self._last_key = key
+            self._last_now = now
             self._step(r)
         r.status = "warning" if self.warning else "ok"
         delta_shown = (f"{r.delta_abs_kpa:.1f}"
@@ -460,7 +558,8 @@ class ScanPlan:
         if self.state in ("partial", "complete"):
             return False, ("scan already finished/partial; no "
                            "auto-resume, start a new ScanPlan")
-        if transport != "HSFZ":
+        if type(transport) is not str or transport != "HSFZ":
+            # Phase 20: foreign __eq__==True object claimed HSFZ.
             self.state, self.refusal = "refused", (
                 f"transport {transport!r} refused: HSFZ-only, MOST "
                 "diagnostics disabled (NBT-AAD via NBTApps is "
@@ -475,7 +574,11 @@ class ScanPlan:
                 "diagnostics busy: gateway lease 127.0.0.1:42861 held "
                 "by another app; try again (no queueing)")
             return False, self.refusal
-        if nbt_aad_active:
+        if nbt_aad_active is not False:
+            # Phase 20: only exact False clears (collector
+            # doctrine); 0/[]/None malformed probe verdicts
+            # previously started a scan over a possibly-active
+            # foreign gateway user.  Detection-only either way.
             # One v1 coexistence rule (Phase 13 D-L1), same as
             # SharedCollector: NBT-AAD actively using the gateway
             # = diagnostics busy, no contention, no queueing.
@@ -501,14 +604,13 @@ class ScanPlan:
         running. Anything else is dropped and counted, never handed
         to the next ECU (OwlDrive v2.28)."""
         if self.state != "running" \
-                or isinstance(reply_addr, bool) \
-                or not isinstance(reply_addr, int) \
-                or isinstance(expected_addr, bool) \
-                or not isinstance(expected_addr, int) \
+                or type(reply_addr) is not int \
+                or type(expected_addr) is not int \
                 or reply_addr != expected_addr \
                 or expected_addr not in self.addresses \
                 or (generation is not None
-                    and generation != self.generation):
+                    and (type(generation) is not int
+                         or generation != self.generation)):
             self.dropped_late += 1
             return False
         return True
@@ -517,7 +619,7 @@ class ScanPlan:
         if self.state != "running":
             self.dropped_late += 1
             return False
-        if isinstance(address, bool) or not isinstance(address, int) \
+        if type(address) is not int \
                 or address not in self.addresses:
             # Includes 0x50: unknown source is a finding, dropped.
             self.dropped_unknown += 1
@@ -525,8 +627,11 @@ class ScanPlan:
         if address in self.results:
             self.dropped_duplicate += 1
             return False
-        if status not in ("ok", "faults", "no-answer", "refused",
-                          "unresolved"):
+        if type(status) is not str or status not in (
+                "ok", "faults", "no-answer", "refused",
+                "unresolved"):
+            # Phase 20: __eq__==True status was stored and
+            # counted as every status at once in summary().
             raise ValueError(f"bad ECU status {status!r}")
         self.results[address] = status
         if len(self.results) == len(self.addresses):
@@ -591,7 +696,7 @@ _STATUS_BITS = ((0x01, "present"), (0x02, "failed-this-cycle"),
 
 
 def decode_status(status_byte):
-    if not isinstance(status_byte, int) or isinstance(status_byte, bool) \
+    if type(status_byte) is not int \
             or not 0 <= status_byte <= 0xFF:
         raise ValueError(f"bad DTC status byte {status_byte!r}")
     return tuple(name for bit, name in _STATUS_BITS if status_byte & bit)
@@ -619,8 +724,7 @@ class FaultDetail:
 def fault_details(address, dtcs):
     """dtcs: [(code_hex, status_byte)] from one ECU's 19 02 reply.
     Twin DME stay separate: call per bank, render per bank."""
-    if isinstance(address, bool) or not isinstance(address, int) \
-            or address not in registry.BY_ADDR:
+    if type(address) is not int or address not in registry.BY_ADDR:
         raise ValueError(f"address {address!r} not in F90 registry")
     if isinstance(dtcs, (str, bytes)) or dtcs is None:
         raise ValueError(f"dtcs {dtcs!r} is not a list of (code, status)")
@@ -631,7 +735,7 @@ def fault_details(address, dtcs):
             raise ValueError(f"bad DTC entry {entry!r}")
         code, status = entry
         decode_status(status)  # raises on non-byte status (QA phase 4)
-        if not (isinstance(code, str) and len(code) == 6
+        if not (type(code) is str and len(code) == 6
                 and all(c in "0123456789ABCDEFabcdef" for c in code)):
             raise ValueError(f"bad DTC code {code!r}")
         if code.upper() in seen_codes:
@@ -647,9 +751,8 @@ def parse_dtc_reply(address, reply, mask=0x0C):
     Returns [(code_hex, status)] or None (malformed/wrong mask/
     ragged/duplicate).  This is the only provenance a snapshot or
     re-read may claim as reply-parsed (Phase 12 D-M5)."""
-    if isinstance(address, bool) or not isinstance(address, int) \
-            or address not in registry.BY_ADDR \
-            or mask not in (0x0C, 0xFF, 0xAF) \
+    if type(address) is not int or address not in registry.BY_ADDR \
+            or type(mask) is not int or mask not in (0x0C, 0xFF, 0xAF) \
             or not isinstance(reply, (bytes, bytearray)) \
             or len(reply) < 3 or bytes(reply[:2]) != b"\x59\x02" \
             or reply[2] != mask or (len(reply) - 3) % 4:
@@ -818,8 +921,7 @@ class ClearFlow:
             return self._refuse(now, None,
                                 "clear-all refused: per-ECU only, "
                                 "each bank separately")
-        if isinstance(address, bool) or not isinstance(address, int) \
-                or address not in registry.BY_ADDR:
+        if type(address) is not int or address not in registry.BY_ADDR:
             return self._refuse(now, address,
                                 "address not in F90 registry")
         if address not in self.allowed:
@@ -866,14 +968,18 @@ class ClearFlow:
         return True, "awaiting explicit confirm for this ECU only"
 
     def _clear_gate(self, gate, now):
-        if gate is None or not hasattr(gate, "parked_speed0"):
-            return False, "vehicle gate witness missing; fail closed"
-        ok, why = gate.parked_speed0(now, self.gate_max_age_s)
+        ok, why = gate_witness(gate, now, self.gate_max_age_s)
         if not ok:
             return False, why
-        if gate.ignition_on is not True:
+        try:
+            ignition_on = gate.ignition_on
+            engine_on = gate.engine_on
+        except Exception as e:
+            return False, ("vehicle gate witness malformed "
+                           f"({safe_exc_text(e)}); fail closed")
+        if ignition_on is not True:
             return False, "ignition-on not confirmed"
-        if gate.engine_on is not False:
+        if engine_on is not False:
             return False, "engine-off not confirmed"
         return True, "parked, speed 0, ignition on, engine off"
 
@@ -882,8 +988,7 @@ class ClearFlow:
         codes. Returns (ok, Action|reason). Gate re-checked at send
         moment: moving since request aborts."""
         if self.state != "awaiting-confirm" \
-                or isinstance(address, bool) \
-                or not isinstance(address, int) or address != self._addr:
+                or type(address) is not int or address != self._addr:
             return self._refuse(now, address,
                                 "no pending clear request for this ECU")
         if self._snapshot is None or self._snapshot_consumed:
@@ -893,7 +998,7 @@ class ClearFlow:
                 "record a fresh reply-parsed snapshot first")
         snap_codes = tuple(d.code for d in self._snapshot[1])
         if not isinstance(codes, (list, tuple)) \
-                or not all(isinstance(c, str) for c in codes) \
+                or not all(type(c) is str for c in codes) \
                 or tuple(c.upper() for c in codes) != snap_codes:
             return self._refuse(now, address,
                                 "confirm codes do not match snapshot")
@@ -985,12 +1090,38 @@ class ClearFlow:
         # status bytes allowed after the echo.
         return 0 if any(reply.startswith(p) for p in positives) else 6
 
-    def clear_reply(self, address, reply, t):
+    def _clear_reply_writes(self, code):
+        """True when feeding this reply would emit a non-handback
+        write step (erase retry / extended session / session
+        erase / info erase), mirroring workers.ClearFlow.reply.
+        Re-read and session-restore transitions are hand-back
+        class and never gated."""
+        state = self._seq.state
+        if state in (1, 2, 4) and code == 0:
+            return True     # info-memory erase
+        if state == 1 and code == 1:
+            return True     # NRC21 erase retry
+        if state in (1, 2) and code == 2:
+            return True     # extended session 10 03
+        return state == 3 and code == 0   # session erase
+
+    def clear_reply(self, address, reply, t, gate=None, now=None):
         """Feed each canonical step's reply (erase, retry, session,
         info erase) with strict per-step parsing.  Next canonical
         sends land in pending_actions.  Ambiguous/no-answer/
         malformed = possibly delivered: never resend the erase,
-        re-read only.  NRC 0x78 pending advances nothing."""
+        re-read only.  NRC 0x78 pending advances nothing.
+
+        Phase 20 D20-02: reply-driven write steps re-check the
+        fresh Park/speed-0/ignition/engine witness when one is
+        supplied (gate/now); on gate loss the reply is NOT
+        consumed and no write step is emitted -- re-feed it
+        with a fresh witness or abandon().  Hand-back-class
+        transitions (re-read, session restore) proceed ungated.
+        With no witness supplied, gating is runner-owned:
+        pending_actions must go through run_sequence/collector
+        with a per-step gate_check, never straight to a
+        transport."""
         if self.state not in ("awaiting-reread",
                               "sequence-incomplete",
                               # Phase 14 D-H1: a failed re-read
@@ -1014,6 +1145,19 @@ class ClearFlow:
             self._log(t, "clear-pending", address,
                       "NRC 78 response pending; awaiting final reply")
             return True, "response pending; awaiting final reply"
+        if (gate is not None or now is not None) \
+                and self._clear_reply_writes(code):
+            ok, why = self._clear_gate(
+                gate, t if now is None else now)
+            if not ok:
+                self._log(t, "clear-reply-gate-lost", address,
+                          f"gate lost before reply-driven write "
+                          f"step ({why}); reply not consumed, "
+                          "no write emitted")
+                return False, (f"gate lost ({why}); reply not "
+                               "consumed, no write step emitted; "
+                               "re-feed with a fresh witness or "
+                               "abandon()")
         st, _state, acts, delay = self._seq.reply(code)
         self.state = "awaiting-reread"
         self.pending_actions = [
@@ -1336,6 +1480,8 @@ class StrobeGate:
         self.awaiting_handback = []  # emitted, not yet confirmed
         self.awaiting_timed = []     # timed ends awaiting confirm
         self.awaiting_flm = []       # FLM stops awaiting confirm
+        self.awaiting_session = []   # 10 01 defaults awaiting confirm
+        self.last_stop_actions = []  # most recent STOP hand-back set
         self._handback_tries = {}
         self._session_retries = set()  # ECUs that used their retry
         self._off_fallback_sent = set()
@@ -1352,21 +1498,35 @@ class StrobeGate:
         self.log.append(msg)
 
     # -- start / step -------------------------------------------------
+    def _clock_in_domain(self, now):
+        """RCD19-05: one clock contract everywhere.  The
+        1e12 monotonic-seconds domain bound (_CLOCK_MAX_S,
+        defined with the FLM path below) used to apply
+        only in _now_ms, so start(gate, 10**400) returned
+        running on an absurd finite clock.  Start, step
+        and tick now refuse/hand back outside
+        0 <= now <= _CLOCK_MAX_S, exactly as _now_ms."""
+        return _finite(now) and 0 <= now <= self._CLOCK_MAX_S
+
     def start(self, gate, now, confirm=False):
-        if confirm != "strobe:start":
+        if not workers.confirm_named(confirm, "strobe:start"):
             # Named confirm only (R7): legacy boolean True retired.
             return False, ("explicit confirm required to start "
                            "strobe (confirm='strobe:start')")
         if self.state == "running":
             return False, "already running"
         if self.pending_handback or self.awaiting_handback \
-                or self.awaiting_timed or self.awaiting_flm:
+                or self.awaiting_timed or self.awaiting_flm \
+                or self.awaiting_session:
             return False, ("previous hand-back incomplete; outputs "
                            "still owned, refusing to start")
-        if gate is None or not hasattr(gate, "parked_speed0"):
+        if not self._clock_in_domain(now):
+            self._note("start refused: clock invalid")
+            return False, "refused: clock invalid (fail closed)"
+        ok, why = gate_witness(gate, now, self.gate_max_age_s)
+        if not ok and "missing" in why:
             self._note("start refused: gate witness missing")
             return False, "refused: vehicle gate witness missing (fail closed)"
-        ok, why = gate.parked_speed0(now, self.gate_max_age_s)
         if not ok:
             self._note(f"start refused: {why}")
             return False, f"refused: {why} (fail closed)"
@@ -1380,10 +1540,53 @@ class StrobeGate:
         """Before every step. Gate loss = immediate hand-back."""
         if self.state != "running":
             return False, "not running", []
-        if gate is None or not hasattr(gate, "parked_speed0"):
+        # Phase 19 D19-01: the max-run / step-timeout caps and
+        # clock monotonicity live here, not only in tick(): a
+        # caller that steps without ticking could hold outputs
+        # indefinitely, and a backwards `now` rewrote
+        # _last_step so a later tick saw no age.  Any cap or
+        # clock violation hands back via stop() before the
+        # gate witness is even consulted.
+        try:
+            step_age = now - self._last_step
+            run_age = now - self._started
+        except (OverflowError, TypeError):
+            step_age = run_age = None
+        if not self._clock_in_domain(now) \
+                or step_age is None \
+                or not _finite(step_age) or not _finite(run_age):
+            actions = self.stop(now, reason="clock invalid")
+            return False, ("refused, handed back: clock "
+                           "invalid"), actions
+        if step_age < 0 or run_age < 0:
+            actions = self.stop(now, reason="clock backwards")
+            return False, ("refused, handed back: clock "
+                           "backwards"), actions
+        if step_age > self.step_timeout_s:
+            actions = self.stop(now, reason="step timeout")
+            return False, ("refused, handed back: step "
+                           "timeout"), actions
+        if run_age > self.max_run_s:
+            actions = self.stop(now, reason="max run")
+            return False, ("refused, handed back: max run"), \
+                actions
+        # Phase 19: a raising/malformed witness is gate loss,
+        # so it hands back exactly like a missing witness --
+        # it previously escaped _step_gate with outputs held.
+        # D19-03: a BaseException (KeyboardInterrupt/SystemExit)
+        # from the witness also transitions to handing-back
+        # first (the set is in last_stop_actions for the caller
+        # that catches it), then re-raises -- interrupt
+        # semantics are preserved, held outputs are not
+        # stranded in `running`.
+        try:
+            ok, why = gate_witness(gate, now, self.gate_max_age_s)
+        except BaseException:
+            self.stop(now, reason="gate witness interrupted")
+            raise
+        if not ok and "missing" in why:
             actions = self.stop(now, reason="gate witness missing")
             return False, "refused, handed back: gate witness missing", actions
-        ok, why = gate.parked_speed0(now, self.gate_max_age_s)
         if not ok:
             actions = self.stop(now, reason=f"gate lost: {why}")
             return False, f"refused, handed back: {why}", actions
@@ -1431,7 +1634,7 @@ class StrobeGate:
     def _now_ms(cls, now):
         if not _finite(now) or now < 0 or now > cls._CLOCK_MAX_S:
             return None
-        return int(now * 1000)
+        return int(now * 1000)  # RCD19-05: same domain as start/step/tick
 
     def _flm_emit(self, ecu, levels, gate, now, what):
         """Paced/debounced composed-frame emit.  Identical frame
@@ -1535,7 +1738,12 @@ class StrobeGate:
                 workers.flm_element_action(ecu, element, int(pwm))
             except ValueError as e:
                 return False, str(e), []
-        elif element not in workers.FLM01_CHANNELS:
+        elif not isinstance(element, str) \
+                or element not in workers.FLM01_CHANNELS:
+            # Phase 19 D19-04: unhashable element (list/dict)
+            # crashed this OFF path with TypeError; an
+            # OFF/hand-back-shaped call must refuse structured
+            # exactly like the PWM>0 canonical path.
             # Element-off (incl. low/none) is composed with the
             # side's other levels below or routine stop; the
             # canonical all-zero frame is invalid standalone
@@ -1544,7 +1752,8 @@ class StrobeGate:
                            "(car-proven 2026-12-14); "
                            "mirror-repeater/BDC route only"
                            if element == "indicator" else
-                           f"FLM element {element!r} refused"), []
+                           f"FLM element {_short_repr(element)} "
+                           "refused"), []
         levels = list(self._flm_levels[ecu])
         for ch in workers.FLM01_CHANNELS.get(element, ()):
             levels[ch - 1] = int(pwm)
@@ -1840,6 +2049,15 @@ class StrobeGate:
     def _handback_one(self, output, track=False):
         if output in self.held:
             self.held.remove(output)
+        if track and output in self.pending_handback:
+            # D20-04: re-emitting the hand-back (manual OFF /
+            # STOP) supersedes the failed-pending entry; the
+            # output is now awaiting confirmation of THIS
+            # emission, not both pending and awaiting (which
+            # let retry_handback append a duplicate awaiting
+            # entry and made clean stop unreachable by acking
+            # what was emitted).
+            self.pending_handback.remove(output)
         if track and output not in self.awaiting_handback:
             # Manual/direct off is a hand-back like STOP's:
             # unconfirmed until the worker reports it, even if
@@ -1931,8 +2149,16 @@ class StrobeGate:
             a = workers.session_action(ecu, False)
             actions.append(Action("session-default", a.ecu, a.data,
                                   handback=True))
+            # Phase 19 D19-11: session defaults are tracked
+            # like every other STOP set -- acking only the
+            # timed/held/FLM sets previously reached
+            # stopped/zero_held with session restore never
+            # reported.  session_default_result() confirms.
+            if ecu not in self.awaiting_session:
+                self.awaiting_session.append(ecu)
         self.sessions = set()
         self.state = "handing-back"
+        self.last_stop_actions = list(actions)
         self._note(f"{reason}: stop-all hand-back "
                    f"{len(actions)} action(s), held now {self.held}")
         return actions
@@ -1959,9 +2185,23 @@ class StrobeGate:
         self._maybe_stopped()
         return self.state
 
+    def session_default_result(self, ecu, ok, now):
+        """Worker reports a 10 01 session-default.  Failure
+        keeps it awaiting (STOP re-emits); never claim clean
+        meanwhile (Phase 19 D19-11)."""
+        if isinstance(ecu, int) and not isinstance(ecu, bool) \
+                and ok is True and ecu in self.awaiting_session:
+            self.awaiting_session.remove(ecu)
+        elif ok is not True:
+            self._note("session default unconfirmed; "
+                       "STOP re-emits")
+        self._maybe_stopped()
+        return self.state
+
     def _maybe_stopped(self):
         if not self.pending_handback and not self.awaiting_handback \
                 and not self.awaiting_timed and not self.awaiting_flm \
+                and not self.awaiting_session \
                 and self.state == "handing-back":
             self.state = "stopped"
 
@@ -1980,14 +2220,19 @@ class StrobeGate:
             self._note(f"hand-back result for bad output {output!r} "
                        "ignored")
             return self.state
-        if output in self.awaiting_handback:
-            self.awaiting_handback.remove(output)
         if ok is True:
+            # D20-04: clear every awaiting/pending entry for
+            # this output, so even a forged duplicate cannot
+            # survive the ack of the emitted hand-back.
+            while output in self.awaiting_handback:
+                self.awaiting_handback.remove(output)
             self._handback_tries.pop(output, None)
             self._off_fallback_sent.discard(output)
-            if output in self.pending_handback:
+            while output in self.pending_handback:
                 self.pending_handback.remove(output)
         else:
+            while output in self.awaiting_handback:
+                self.awaiting_handback.remove(output)
             if output not in self.pending_handback:
                 self.pending_handback.append(output)
             self._note(f"hand-back failed for output 0x{output:02X}; "
@@ -2016,7 +2261,12 @@ class StrobeGate:
             self._handback_tries[output] = tries
             if tries <= self.handback_retries:
                 self.pending_handback.remove(output)
-                self.awaiting_handback.append(output)
+                # D20-04: membership check like every other
+                # tracking path; a duplicate awaiting entry
+                # survived acking every emitted set once and
+                # blocked clean stop/restart.
+                if output not in self.awaiting_handback:
+                    self.awaiting_handback.append(output)
                 actions += self._handback_one(output)
             elif output not in self._off_fallback_sent:
                 self._off_fallback_sent.add(output)
@@ -2040,7 +2290,10 @@ class StrobeGate:
             run_age = now - self._started
         except (OverflowError, TypeError):
             return self.stop(now, "clock invalid: auto hand-back")
-        if not _finite(now) or step_age < 0:
+        if not self._clock_in_domain(now) \
+                or not _finite(step_age) \
+                or not _finite(run_age) or step_age < 0 \
+                or run_age < 0:
             return self.stop(now, "clock invalid: auto hand-back")
         if step_age > self.step_timeout_s:
             return self.stop(now, "step timeout: auto hand-back")
@@ -2060,6 +2313,7 @@ class StrobeGate:
         return not self.held and not self.pending_handback \
             and not self.awaiting_handback \
             and not self.awaiting_timed and not self.awaiting_flm \
+            and not self.awaiting_session \
             and not self.flm_active and not self.timed
 
 

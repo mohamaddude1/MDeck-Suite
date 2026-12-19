@@ -26,7 +26,14 @@ def _short_repr(v):
     repr(10**5000) raises ValueError, int-max-str-digits)."""
     if isinstance(v, int) and not isinstance(v, bool) and abs(v) >= 10**6:
         return "<huge int>"
-    r = repr(v)
+    if isinstance(v, (str, bytes, bytearray)) and len(v) > 80:
+        v = v[:77]
+    try:
+        r = repr(v)
+    except BaseException:
+        # Phase 19/20 D20-01: formatting must never crash the
+        # refusal path naming a forged object.
+        return f"<{type(v).__name__} repr raised>"
     return r if len(r) <= 80 else r[:77] + "..."
 
 LEASE_HOST, LEASE_PORT = "127.0.0.1", 42861
@@ -58,19 +65,41 @@ class GatewayLease:
                                   # retry_at=now+DIAGNOSTIC_YIELD_MS)
         self.last_error = None
 
+    def _sock_live(self):
+        """True only for a socket object that is still open.
+        Phase 19: held/expired/acquire/heartbeat each read
+        fileno() (or not at all) differently -- a socket closed
+        under us still read held=True (collector wedged busy
+        forever, never releasing), and a raising fileno()
+        escaped acquire/heartbeat.  A dead/broken socket is
+        dropped here so every caller agrees the lease is gone;
+        the wire mutex itself is freed by the close, and a
+        re-acquire bind honestly re-tests it."""
+        if self.sock is None:
+            return False
+        try:
+            live = self.sock.fileno() != -1
+        except BaseException as e:
+            # D20-03 class: a forged socket whose fileno()
+            # raises BaseException must not escape held/
+            # acquire/heartbeat; the lease is gone either way.
+            self.last_error = e
+            live = False
+        if not live:
+            self.sock = None
+            self.until = None
+            self.waiter_seen = False
+        return live
+
     def acquire(self):
         """True if acquired; False if busy (holder nudged with 1 byte).
         Re-acquiring a lease this object already holds is idempotent
         (QA 3B: it previously nudged itself and reported busy)."""
-        if self.sock is not None:
-            if self.sock.fileno() != -1:
-                return True
-            # Phase 6: socket closed under us (heartbeat noticed,
-            # acquire did not): claiming the lease while another
-            # holder can bind breaks the mutex. Drop and re-acquire.
-            self.sock = None
-            self.until = None
-            self.waiter_seen = False
+        if self._sock_live():
+            return True
+        # Phase 6/19: socket closed/broken under us: claiming
+        # the lease while another holder can bind breaks the
+        # mutex.  _sock_live dropped it; re-acquire for real.
         if isinstance(self.port, bool) or not isinstance(self.port, int) \
                 or not 1 <= self.port <= 65535:
             # port 0 binds an ephemeral socket per object: two holders
@@ -95,16 +124,30 @@ class GatewayLease:
         self.retry_at = None
         try:
             self.acquired_at = self.clock()
-        except Exception:
-            # QA p5: a raising clock left the socket bound/held with
-            # until=None and heartbeat crashed. Broken clock = no hold.
-            s.close(); self.sock = None
-            raise ValueError("lease clock raised; refusing to hold")
+        except BaseException as e:
+            # QA p5: a raising clock left the socket bound/held
+            # with until=None and heartbeat crashed.  D20-03:
+            # a BaseException clock (KeyboardInterrupt) leaked
+            # the bound mutex the same way -- every later
+            # acquire reported busy until a manual release.
+            # Drop the socket first, then preserve interrupt
+            # semantics (ordinary errors refuse structured).
+            self.sock = None
+            self.acquired_at = None
+            try:
+                s.close()
+            except BaseException:
+                pass
+            if isinstance(e, Exception):
+                raise ValueError(
+                    "lease clock raised; refusing to hold")
+            raise
         if not _clock_ok(self.acquired_at):
             # Phase 5: a NaN clock made until=NaN and heartbeat never
             # yielded. A broken clock must not hold the mutex.
             s.close()
             self.sock = None
+            self.acquired_at = None
             raise ValueError("lease clock returned a non-finite time")
         self.until = self.acquired_at + LEASE_MS / 1000
         return True
@@ -125,11 +168,13 @@ class GatewayLease:
         if not _clock_ok(now) or self.until is None \
                 or not _clock_ok(self.until):
             return True  # broken clock: step aside, never hold (phase 5)
-        if self.sock.fileno() == -1:  # closed under us: lease is gone
-            self.sock = None
+        if not self._sock_live():  # closed/broken: lease is gone
             return True
-        waiting = bool(isinstance(self.inbox, list) and self.inbox
-                       and self.inbox.pop(0))
+        try:
+            waiting = bool(isinstance(self.inbox, list)
+                           and self.inbox and self.inbox.pop(0))
+        except Exception:
+            return True  # broken inbox: step aside, never hold
         try:
             waiting = waiting or len(self.sock.recv(1)) > 0
         except OSError:
@@ -137,6 +182,11 @@ class GatewayLease:
             # (ICMP unreachable on some stacks) both mean: no nudge
             # read this poll; never crash the holder (QA phase 3).
             pass
+        except Exception:
+            # Phase 19: a broken socket object (recv raising
+            # non-OSError) is a lost lease: step aside.
+            self.sock = None
+            return True
         self.waiter_seen = self.waiter_seen or waiting
         if self.waiter_seen and (now >= self.until or
                         self.until - now <= (LEASE_MS - MIN_LEASE_MS) / 1000):
@@ -147,13 +197,25 @@ class GatewayLease:
         return False
 
     def release(self):
-        if self.sock is not None:
-            self.sock.close()
-            self.sock = None
+        # Phase 19: state clears even if close() raises (it
+        # previously left sock/until set, held=True forever and
+        # every retry raised again).  The close failure is
+        # recorded, not raised: release is a safety exit, and
+        # if the socket really is still bound the next acquire
+        # bind reports busy honestly.
+        sock, self.sock = self.sock, None
         self.waiter_seen = False
         self.until = None
         self.acquired_at = None
         self.retry_at = None
+        if sock is not None:
+            try:
+                sock.close()
+            except BaseException as e:
+                # D20-03: state is already cleared; a close
+                # BaseException must not escape this safety
+                # exit (step_aside/collector release paths).
+                self.last_error = e
 
     __enter__ = lambda self: self if self.acquire() else (_ for _ in ()).throw(
         RuntimeError("diagnostics busy: gateway lease held by another app"))
@@ -163,12 +225,14 @@ class GatewayLease:
     # Phase 3 introspection (host model; no wire change).
     @property
     def held(self):
-        return self.sock is not None
+        return self._sock_live()
     def expired(self):
         """Local lease window elapsed. NOTE: expiry alone does not free
         the wire mutex -- only release()/holder-process death (socket
         close) does. A hung holder blocks waiters indefinitely upstream;
         that is stated, not papered over."""
+        if self.sock is not None and not self._sock_live():
+            return True   # socket gone: lease is gone (Phase 19)
         if self.sock is None or self.until is None:
             return False
         try:
@@ -266,10 +330,16 @@ class FairLeaseQueue:
         self._check_name(name)
         if self.holder == name:
             self.holder = None
+        # Phase 19: a waiter releasing (giving up) also cancels
+        # its ticket; it previously stayed at the FIFO head
+        # blocking every later collector until the TTL expired.
+        self.queue = [(n, t) for n, t in self.queue if n != name]
 
     def holder_crashed(self):
         """Holder process died: wire socket closes, turn passes on."""
         self.holder = None
 
     def set_nbt_aad_active(self, active):
-        self.nbt_aad_active = bool(active)
+        # Phase 19: only exact False clears foreign activity;
+        # 0/[]/None is a malformed witness, not an all-clear.
+        self.nbt_aad_active = active is not False

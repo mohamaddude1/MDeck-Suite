@@ -1,17 +1,17 @@
 # MDeck Suite — user guide
 
-Rewritten 2026-12-14 to bundle truth (Phase 16 INTEGRATION; candidate 11/11, car-proven 0/11, MDeck-native QNX 0/15, overall 60-70%).
+Rewritten 2026-12-14 to bundle truth (Phase 19 FINAL INTEGRATION; candidate 11/11, car-proven 0/11, MDeck-native QNX 0/15, overall 60-70%).
 **Nothing here has been installed or tested on the car yet.** MDeck is
 a local build for one exact car: 2019 BMW M5 F90 pre-LCI, iDrive 6
 (`NBTevo_W20204I`, V20153I framework pair), 1440×540 touch screen,
 twin-DME S63 (right `0x12`, left `0x13`), KAFAS `0x5D`, 36 ECUs.
 
-Current bundles (9.3.13-rc1, superseding 9.3.12-rc1/9.3.11-rc1/9.3.10-rc1/9.3.9-rc1/9.3.7-rc1/9.3.6-rc1/9.3.5-rc1/
+Current bundles (9.3.17-rc1, superseding 9.3.16-rc1/9.3.15-rc1/9.3.14-rc1/9.3.13-rc1/9.3.12-rc1/9.3.11-rc1/9.3.10-rc1/9.3.9-rc1/9.3.7-rc1/9.3.6-rc1/9.3.5-rc1/
 9.3.4-rc1/9.3.3-rc1/9.3.2-rc1/9.3.1-rc1/9.3.0-rc1/9.2.1-rc1 —
 do not install the old ones; this installer refuses superseded
 versions, and `dist/SUPERSEDED.txt` marks them evidence-only):
-- **Slim (start here): `mdeck-suite-9.3.13-rc1-slim.zip`** —
-  8,904,574 bytes, 120 entries, sha256 `5e35578615e37dabe51dd8e1376c2a6d5fb491d271e6cb7b2c72fbe766ad5a48`.
+- **Slim (start here): `mdeck-suite-9.3.17-rc1-slim.zip`** —
+  8,913,996 bytes, 120 entries, sha256 `c5b2379d396fee8300916d3af0a130e4a3fcfafca96212a5a2d3d0ce5f1803bb`.
   Conditional default set 260-270 only (not 'clean': seven Cal
   image packs (MService/SaveDiag/MTemps/MLaunch/MTools/MBoost/
   MShift) are source-generated with Liberation Sans substitution
@@ -19,13 +19,13 @@ versions, and `dist/SUPERSEDED.txt` marks them evidence-only):
   regenerated, 6 carved verbatim), slim carved files 26
   (25 ELF + MStrobe pack),
   4 packages-inference files (SportDeck/RoadJet lib/worker) +
-  trademark residuals remain; MDeck art is motif-free and
+  trademark residuals remain; MShift 55950 + SaveDiag 55998 are MDeck motif-free/text art (owner M-logo/upstream header removed, RB16-01 scoped font wording); MDeck art is motif-free and
   SportDeck/RoadJet manifest/DescFile/images are iDriveDeck
   source-sourced/generated, see Licences): no
   MCodes, no tune, no AirPlay, no GPL component, and no surplus
   tune/xDrive licence material.
-- **Full: `mdeck-suite-9.3.13-rc1.zip`** — 18,680,503 bytes,
-  215 entries, sha256 `2fd7935d8101461b06527a43113bdaef9b858823314450f7a3e8d34eaae71df8`.
+- **Full: `mdeck-suite-9.3.17-rc1.zip`** — 18,689,911 bytes,
+  215 entries, sha256 `51050b3099ed6e7da99ac83263758a25886d7285594ccd568b7dfb803ee9225e`.
   Adds the optional groups below and is **personal-only as a
   whole — do not redistribute it** (MCodes/tune/AirPlay, see
   Licences).
@@ -55,7 +55,7 @@ payload yet** (0/15), the set is **0/11 car-proven**, and there is
 GUI/USB installer** in the bundle (the full bundle's optional
 274 is CalgonDD's upstream M Apps launcher, not an MDeck shell). The design screens in `design/` (01–13, 21–25) are
 the native design target with example values (labelled 9.3.x
-slim/full generically; exact bundle truth is 9.3.13-rc1 here and
+slim/full generically; exact bundle truth is 9.3.17-rc1 here and
 in `INSTALL.md`, cross-checked by `design/src/check_ui.py`);
 the installer screens (14–20) are a concept-wizard plan. What you
 will actually see after installing is the upstream menus listed
@@ -131,7 +131,7 @@ stick root for the Tools car-picture install, not into Plugins.
 
 ## Known limits (precise, do not over-read the design screens)
 
-- **Fault scan exactness:** 9.3.13-rc1 HealthOwlFS ships the
+- **Fault scan exactness:** 9.3.17-rc1 HealthOwlFS ships the
   **exact-36 seed**: `apps/HealthOwlFS/units.prefs` (`U3 76 …`,
   36 ones/40 zeros) makes the full scan ask exactly the 36
   registry ECUs (incl. KAFAS `0x5D`, both DMEs; primary scan asks
@@ -190,7 +190,7 @@ authority if this guide and it ever differ.
 ### Before the car (PC)
 
 0. Verify first: compare `sha256sum
-   mdeck-suite-9.3.13-rc1-slim.zip` against the out-of-band hash
+   mdeck-suite-9.3.17-rc1-slim.zip` against the out-of-band hash
    at the top of this guide **before** extracting/running
    anything from the zip. (`sha256sum -c ...zip.sha256` only
    checks the sibling sidecar, which is not out-of-band.)
@@ -199,7 +199,7 @@ authority if this guide and it ever differ.
    install/dry-run; dry-run validates exactly what install
    validates; rollback needs bundle/plugins/backup/hash, no
    gateway):
-   `python3 installer.py --bundle mdeck-suite-9.3.13-rc1-slim.zip --plugins <copy-of-actual-car-Plugins> --backup <fresh-backup-dir> --gateway <gateway-ip> --expected-sha256 <out-of-band hash> --dry-run`
+   `python3 installer.py --bundle mdeck-suite-9.3.17-rc1-slim.zip --plugins <copy-of-actual-car-Plugins> --backup <fresh-backup-dir> --gateway <gateway-ip> --expected-sha256 <out-of-band hash> --dry-run`
    Use a copy of the **actual** car `Plugins/`: only then do the
    foreign-connector/diagbridge scans run against the real
    inventory (NBT-AAD/NBTApps included, detection-only). An empty
@@ -215,7 +215,7 @@ authority if this guide and it ever differ.
    `--only HealthOwlFS`.
 2. Rehearse on a synthetic Plugins copy: same command without
    `--dry-run`; then rollback with
-   `python3 installer.py --bundle mdeck-suite-9.3.13-rc1-slim.zip --plugins <dir> --backup <dir> --expected-sha256 <out-of-band hash> --rollback`
+   `python3 installer.py --bundle mdeck-suite-9.3.17-rc1-slim.zip --plugins <dir> --backup <dir> --expected-sha256 <out-of-band hash> --rollback`
    (`--rollback --dry-run` prints the delete/quarantine/restore
    plan) and confirm byte-identical. Rollback deletes only
    payload-matching files; anything added or changed inside an

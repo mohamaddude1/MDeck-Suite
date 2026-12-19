@@ -1,28 +1,38 @@
 # Signed updates design — MDeck Suite connector 273 (Phase 9)
 
 Design only; no signing key exists and none is invented here.
-Current bundles (host RC 15.0.0-rc1, 36,930 B, sha256
-`035f9a702671bafc1e2710173eb83c21d398561e67ff178c3cf21e242aea4f6a`;
-installable 9.3.13-rc1 slim 8,904,574 B / 120 entries sha256
-`5e35578615e37dabe51dd8e1376c2a6d5fb491d271e6cb7b2c72fbe766ad5a48`
-+ full 18,680,503 B / 215 entries sha256
-`2fd7935d8101461b06527a43113bdaef9b858823314450f7a3e8d34eaae71df8`,
+Current bundles (host RC 19.0.1-rc1, 37,070 B, sha256
+`d587154d5c85d74ae2ade0b46fd316c46d816a1676a64a2ec7dc6426c885b741`;
+installable 9.3.17-rc1 slim 8,913,996 B / 120 entries sha256
+`c5b2379d396fee8300916d3af0a130e4a3fcfafca96212a5a2d3d0ce5f1803bb`
++ full 18,689,911 B / 215 entries sha256
+`51050b3099ed6e7da99ac83263758a25886d7285594ccd568b7dfb803ee9225e`,
 with `.zip.sha256` sidecars; candidate 11/11, car-proven 0/11,
 MDeck-native QNX 0/15, overall 60-70%; record
-`docs/phase15-integration.md`) are **UNSIGNED** sha256 hash-chain:
+`docs/phase19-integration.md`) are **UNSIGNED** sha256 hash-chain:
 tamper-evident against the manifest, **not** authentic. The update
 path must refuse unsigned bundles; manual installer use compares
 the bundle sha256 out-of-band until signing exists. Tier:
 built+mock-tested design + refusal semantics; not car-proven.
-Phase 15 signing readiness: counter_plan validates the maintainer's C02
+Phase 19 signing readiness: counter_plan validates the maintainer's C02
 allocation plan before keygen; ceremony dry-run D01-D13 pins
-canonical 9.3.13 identity and rehearses distinct counters;
-A15-04 zip-differential checks mirrored in the signing tool
-(EOCD disk counts, central-directory offset, volume/
-create_system/internal_attr/DOS low byte) with tests;
-signing suite 40/40, minimum signable version 9.3.13;
+canonical 9.3.17 identity and rehearses distinct counters;
+A15-04 + A19A-02 zip-differential checks mirrored in the
+signing tool (EOCD disk counts, central-directory offset,
+volume/create_system/internal_attr/DOS low byte, local
+version/time/date vs central, central version/method/date
+shipped census for real bundles); counter-claim validation +
+exclusive claim lock; signing suite 53/53, minimum signable
+version 9.3.17;
 sign-verify refuses revoked/non-pinned keys per the installer's
 embedded slots (still empty). Decisions C01-C03 remain the maintainer's.
+Phase 20 Team 3: the installer-side counter claim now mirrors
+the sign-side hardening in source (type-strict claim validation
+before disk, serialised-state read cap, same exclusive lock
+file, type-strict format/key-id reads on both sides; signing
+suite 56/56) -- bundle-affecting, so the canonical 9.3.17-rc1
+bundles above still embed the pre-Phase-20 installer until
+coordinator integration rebuilds/bumps (never reuse 9.3.17).
 Phase 15: the Design section below is reconciled with the
 implemented shape (detached `.sig.json` envelope, format 1);
 the earlier manifest-format-3 / `bundle-manifest.sig` design
@@ -137,3 +147,57 @@ plugin folders itself and never auto-installs while moving.
    rollback after signed install — all synthetic, exact counts.
 4. Update 273 descriptor + this doc with key_id/fingerprint.
 Until then: UNSIGNED, out-of-band sha256, update path refuses.
+
+## Phase 17 pin-slot hardening + integration pins
+
+`MIN_SIGNABLE_VERSION` is 9.3.14 and ceremony pins are the
+canonical 9.3.14 slim/full size/sha256/entries. The pin-slot
+parser also refuses called-body/dynamic/mutable rebind forms
+(RA16A-01: dynamic primitives in every scope, exact immutable
+slot literals; static-parser residual disclosed). Tests:
+`test_phase17_signing.py`; signing suite 45/45. Bundles
+remain UNSIGNED. Record: `docs/phase17-integration.md`.
+
+## Phase 18 readiness re-verification
+
+Dry-run D01-D13 green on then-canonical 9.3.14-rc1 pins,
+signing suite 45/45, pin/revocation slots empty, no key
+material in tree or dist, bundles UNSIGNED. Report `phase`
+field corrected to 18. C01-C03 remain the maintainer's; connector 273
+still absent/reserved. Record:
+`docs/phase18-team3-framework.md`.
+
+## Phase 18 INTEGRATION pins (9.3.15-rc1)
+
+`MIN_SIGNABLE_VERSION` is 9.3.15 and ceremony pins are the
+canonical 9.3.15 slim/full size/sha256/entries (slim
+8,905,600 B/120, full 18,681,506 B/215). Dry-run D01-D13
+re-run green at integration, signing suite 45/45, bundles
+UNSIGNED, pin/revocation slots empty, no real key. C01-C03
+remain the maintainer's. Record: `docs/phase18-integration.md`.
+
+## Phase 19 INTEGRATION pins (9.3.16-rc1)
+
+`MIN_SIGNABLE_VERSION` is 9.3.16 and ceremony pins are the
+canonical 9.3.16 slim/full size/sha256/entries (slim
+8,912,504 B/120, full 18,688,407 B/215). A19A-02 outer-
+container mirror closed in the signing tool at integration
+(local version/time/date = central; real bundles pinned to
+extract=create=20, deflate, 1980-01-01; synthetic bound
+version <=20, stored/deflate). Dry-run D01-D13
+re-run green at integration, signing suite 53/53, bundles
+UNSIGNED, pin/revocation slots empty, no real key. C01-C03
+remain the maintainer's. Record: `docs/phase19-integration.md`.
+
+## Phase 19 FINAL INTEGRATION pins (9.3.17-rc1)
+
+`MIN_SIGNABLE_VERSION` is 9.3.17 and ceremony pins are the
+canonical 9.3.17 slim/full size/sha256/entries (slim
+8,913,996 B/120, full 18,689,911 B/215; superseding the
+9.3.16 pins above). Fix2-cycle R19AB-02/03 installer
+holder/CLOCK$/notice parity ships in the bundled
+installer; signing container mirror unchanged. Dry-run
+D01-D13 re-run green at FINAL integration, signing suite
+53/53, bundles UNSIGNED, pin/revocation slots empty, no
+real key. C01-C03 remain the maintainer's. Record:
+`docs/phase19-integration.md` (FINAL section).

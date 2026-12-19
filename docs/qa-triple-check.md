@@ -1122,3 +1122,111 @@ comment names the header it does not include). Hero
 personal-use out of bundles/export; NBT-AAD foreign
 detection-only; installer-exe untouched; nothing on
 car/pushed/authors. Record: `docs/phase16-integration.md`.
+
+## Phase 17 INTEGRATION QA (2026-12-14, PC only)
+
+| Claim | Check 1 | Check 2 | Check 3 | Verdict |
+|---|---|---|---|---|
+| Canonical 9.3.14-rc1 slim 8,904,002 B/120 `5d165d0998ee…` conditional, full 18,679,909 B/215 `e2e4127c2dea…` personal-only, UNSIGNED | builder verify [] both | sidecars 29/29 `sha256sum -c` OK | rebuild byte-identical across PYTHONHASHSEED (slim 999/full 42), cmp clean | PASS |
+| MShift/SaveDiag flip defensible | entry set/dims identical (191/3), exactly 55950/55998 differ vs 9.3.13 | contact sheet eyeballed: M-logo gone, text legible, no clipping | assets input-pinned, regeneration byte-identical, generator reads no carved/clone/design/hero input; RB16-01 wording exact | PASS, flip ON |
+| Census unchanged, still conditional | census cal-carved 26 slim / 53 full, cal-source-generated 7 | 25 ELF + MStrobe pack (6 carved entries) remain | 4 inference files + trademark residuals remain | PASS, not clean |
+| Marker dropped | manifest has no `phase17_licence` | crafted marker (any value) refuses as unknown key | PHASE17_DEFAULT=True, installer/signing minimums 9.3.14, ceremony pins repinned | PASS |
+| Framework residuals | pin-slot called-body/dynamic/mutable refusals (RA16A-01, signing 45/45) | nested-zip local-field audit (RA16A-02) | free-space preflight + manual-SSH process + holder/folder forms (A17A-01..05) | PASS |
+| Native/logic residuals | gate provenance re-verified, MDeck-added safety labelled | leased selective scan + DSC_G11 status-only identity gate (D17-01/02, simulate 49) | vectors logic 2,843/2,666, workers 1,385/1,048, ASan/UBSan OK | PASS, native still 0/15 |
+| Foreign NBT-AAD untouched | synthetic dry-run/install/rollback rc 0 | NbtAad/NBTApps trees byte-identical incl. symlink/FIFO/hardlink | user file quarantined on rollback, old MTools restored | PASS |
+| Superseded refused | 9.3.13 slim/full install refuse | rollback-load 9.3.13 + 9.3.12 + 9.3.0 OK, 9.2.1 format-1 refuses | SUPERSEDED.txt + dry-run-diff updated | PASS |
+| Counts | ci.sh 904 exit 0 | bundle 224/224, total 1128 | signing 45/45, porter 10/10, UI checker ALL CHECKS PASS | PASS |
+| Percentages | candidate 11/11 | car-proven 0/11, native 0/15 | overall 60-70% unchanged, not raised | PASS |
+
+Integration drift fixes: stale-bundle verify assertions
+reverted to []; phase16 licence notice phrases moved to
+Phase 17 RB16-01 wording; newer-bundle test moved to 9.3.15;
+ci.sh simulate/RC pins 49/17.0.0-rc1; vector-count test
+2,843; ceremony string syntax error caught by signing suite
+and fixed; screen 16 chmod line includes *.so. Hero
+personal-use out of bundles/export; NBT-AAD foreign
+detection-only; installer-exe untouched (embedded 9.3.13
+superseded, RB17-01 handoff open); nothing on
+car/pushed/authors. Record: `docs/phase17-integration.md`.
+
+## Phase 17 RE-AUDIT FIX QA (2026-12-14, PC only)
+
+| Claim | Check 1 | Check 2 | Check 3 | Verdict |
+|---|---|---|---|---|
+| RD17-01 verify-then-restore closed | adapter probe DSC_G11/unknown/none x mode 0/1: verify emits 22 DBE1 only, restore [] before and after read-back | canonical workers same shapes GATE/[]; verified + pending-write restore still emit 2E DBE1 01 | C mirror wrote flag + 26 vectors (workers 1,411/1,052), gcc/clang/ASan parity via ci.sh; simulate 50 checks | PASS |
+| RD17-02 historical notes honest | GALLERY/SCREEN-SPECS/DESIGN/BINDING Phase 14/15/16 = shipped 9.3.11/9.3.12/9.3.13-rc1 historical, relabelled since | generators edited + regenerated, contact sheet byte-identical | checker exemption clause-scoped; mega-line stale-clause self-tests PASS | PASS |
+| RD17-03 scan plan state | background/NBT-AAD/pre-held refusals keep last real plan (or None) | bad engine kwarg (mask/timeout/bogus) raises before lease, plan untouched | exception mid-scan cancels plan to partial, lease released | PASS |
+| RD17-04 font guard forms | parenthesised/keyword/concatenated/variable flagged | split-string + implicit-concat SSH flagged; 16px forms clean | font-floor spaced helper flagged; checker ALL CHECKS PASS on real sources | PASS |
+| RA17AB-01 export exclusion | EXCLUDED_DOCS names phase17-reaudit-AB/CD | export re-prepared + audited, re-audit docs absent | not pushed (the maintainer-gated) | PASS |
+| Bundle unchanged | slim/full sha256 re-measured exact vs 9.3.14 pins | no dist rebuild/relabel (host logic not in shipped bundle) | sidecars unchanged | PASS, no bump |
+| Host RC bumped | manifest bytes changed (RD17-01 handback text) | 17.0.1-rc1 37,080 B sha256 8a4850ec…, chain e4755111…, 65 entries | 17.0.0-rc1 never reused; pins repinned | PASS |
+| Counts | ci.sh 913 exit 0 | bundle 224/224, total 1137 | signing 45/45, porter 10/10, UI checker ALL CHECKS PASS | PASS |
+| Percentages | candidate 11/11 | car-proven 0/11, native 0/15 | overall 60-70% unchanged, not raised | PASS |
+
+Hero personal-use out of bundles/export; NBT-AAD foreign
+detection-only; installer-exe untouched (embedded 9.3.13
+superseded, RB17-01 handoff open, do not hand to anyone);
+nothing on car/pushed/authors. Record:
+`docs/phase17-reaudit-fix.md`.
+
+## Phase 18 INTEGRATION QA (2026-12-14, PC only)
+
+| Claim | Check 1 | Check 2 | Check 3 | Verdict |
+|---|---|---|---|---|
+| Canonical 9.3.15-rc1 slim 8,905,600 B/120 `c9140efb63ac…` conditional, full 18,681,506 B/215 `329a87c89d4e…` personal-only, UNSIGNED | builder verify [] both | sidecars 31/31 `sha256sum -c` OK | rebuild byte-identical across PYTHONHASHSEED (slim 999/full 42), cmp clean | PASS |
+| A18A-05/06/07 + playfair | reaudit probes: connectorId element/attr/inner/whitespace claim 266, negative none | allocation tree 100x1B = 413,696 B; journal escaped peak grows ASCII<é<emoji | playfair field GPL-3.0 both pins; canonical verify [] | PASS |
+| D18-01..06 logic/native | malformed [None,handback] hand-back sent, structured refusal | flap bool + FLM unhashable refuse; xDrive other-NRC read-back 22 DBE1 state 3 | CMake nm-absent FATAL needle, gates 24+18; provenance header pinned | PASS |
+| C18 UI + Team2 footer | no Swipe/Press-explains claims, Tap? demoted | bundle_truth sidecar/entry/hash tamper self-tests | 27 PNG relabel census, 39 byte-identical; checker ALL CHECKS PASS | PASS |
+| Synthetic install/rollback | dry-run rc0 11 apps 66,951,365 B, KEEP foreign | install rc0 verified, rollback rc0 quarantine user file | foreign NbtAad/NBTApps byte-identical incl symlink/FIFO/hardlink inode | PASS |
+| Superseded handling | 9.3.14 slim/full install-load refuse (exact 9.3.15) | rollback-load 9.3.14/9.3.13/9.3.0 OK | 9.2.1 format-1 refuses; SUPERSEDED.txt 31 bundles | PASS |
+| Host RC bumped | manifest phase 18 bytes changed | 18.0.0-rc1 37,072 B sha256 e574034e…, chain 90113718…, 65 entries | 17.0.1-rc1 never reused; pins repinned | PASS |
+| Counts | ci.sh 945 exit 0 | bundle 229/229, total 1174 | signing 45/45, porter 10/10, UI checker ALL CHECKS PASS | PASS |
+| Percentages | candidate 11/11 | car-proven 0/11, native 0/15 | overall 60-70% unchanged, not raised | PASS |
+| Exe separate | untouched, embeds superseded 9.3.14 slim byte-identically | 15,853,056 B sha256 2e6f869d93d5… | rebuild vs 9.3.15 needed; A18A-01/02/03 + RB17-01 gated | GATED |
+
+Hero personal-use out of bundles/export; NBT-AAD foreign
+detection-only; installer-exe untouched (embedded 9.3.14
+superseded, rebuild needed, A18A-01/02/03 gated, do not hand
+to anyone); nothing on car/pushed/authors. Record:
+`docs/phase18-integration.md`.
+
+## Phase 19 INTEGRATION QA (2026-12-14, PC only)
+
+| Claim | Check 1 | Check 2 | Check 3 | Verdict |
+|---|---|---|---|---|
+| Canonical 9.3.16-rc1 slim 8,912,504 B/120 `a56887deeb56…` conditional, full 18,688,407 B/215 `e482d9fcace3…` personal-only, UNSIGNED | builder verify [] both | sidecars 33/33 `sha256sum -c` OK | rebuild byte-identical across PYTHONHASHSEED (slim 999/full 42), cmp clean | PASS |
+| A19A-01/02/03 + signing mirror | holder forms claim 266 beside 136, shipped shape exactly 264 | outer-zip mutations refuse installer + signing identity; real census pinned | nested traversal/symlink/gutted-notice load refusal; RB19-01 prepare fail-closed | PASS |
+| D19 logic/native/signing | strobe caps/backwards clock hand-back; BaseException hand-backs | twin replay Python+C; C balance/overflow ASan/UBSan | frozenset pin shadow, write race, #if 0 audit; D19-10 not taken | PASS |
+| C19 UI + Team2 units | degC/psi everywhere, bare degree banned | living-doc truth checker-guarded; likeness in-frame 21/25 | 27 PNG relabel census, 39 byte-identical; checker ALL CHECKS PASS | PASS |
+| Synthetic install/rollback | dry-run 11 apps 66,951,365 B, KEEP foreign, REPLACE MTools | install verified true signed false, rollback quarantine user file | foreign NbtAad/NBTApps byte-identical incl symlink/FIFO/hardlink inode | PASS |
+| Superseded handling | install-load OK exactly 9.3.16 slim+full, refuse 31 | rollback-load OK 32 (9.3.0-9.3.16) | 9.2.1 format-1 refuses; SUPERSEDED.txt 33 bundles | PASS |
+| Host RC bumped | manifest phase 19 bytes changed | 19.0.0-rc1 37,065 B sha256 084d6e24…, chain ddef8ef1…, 65 entries | 18.0.0-rc1 never reused; pins repinned | PASS |
+| Counts | ci.sh 1020 exit 0 | bundle 236/236, total 1256 | signing 53/53, porter 10/10, UI checker ALL CHECKS PASS | PASS |
+| Percentages | candidate 11/11 | car-proven 0/11, native 0/15 | overall 60-70% unchanged, not raised | PASS |
+| Exe separate | untouched, embeds the superseded 9.3.15-rc1 slim byte-identically | 15,991,296 B sha256 789e4a67… | rebuild vs 9.3.16 needed; A18A-01/02/03 + RB19-03 gated, RB17-01 notice fixed in exe | GATED |
+
+Hero personal-use out of bundles/export; NBT-AAD foreign
+detection-only; installer-exe untouched (embedded 9.3.15
+superseded, rebuild needed, A18A-01/02/03 gated, do not hand
+to anyone); nothing on car/pushed/authors. Record:
+`docs/phase19-integration.md`.
+
+## Phase 19 FINAL INTEGRATION QA (2026-12-14, PC only)
+
+| Claim | Check 1 | Check 2 | Check 3 | Verdict |
+|---|---|---|---|---|
+| Canonical 9.3.17-rc1 slim 8,913,996 B/120 `c5b2379d396f…` conditional, full 18,689,911 B/215 `51050b3099ed…` personal-only, UNSIGNED | builder verify [] both | sidecars 35/35 `sha256sum -c` OK | rebuild byte-identical across PYTHONHASHSEED (slim 999/full 42), cmp clean | PASS |
+| R19AB-01..04 | export re-audit pattern excludes phase19-reaudit-*.md, fix doc included | holder inner-tag+space/data_connector_id/generic id=/unclosed claim 266, shipped shape exactly 264 | CLOCK$ + minimal-notice refuse installer load and builder verify alike; stale labels fixed | PASS |
+| RCD19-01..05 | legacy render.py guard + HTML historical, checker-scanned | tap? qualification in specs/binding/gallery; unit escape/entity forms flagged | release_condition forged steps release nothing, no crash; StrobeGate clock domain at start/step/tick | PASS |
+| Synthetic install/rollback | dry-run 11 apps 66,951,365 B, KEEP foreign, REPLACE MTools | install verified true signed false, rollback quarantine user file | foreign NbtAad/NBTApps byte-identical incl symlink/FIFO/hardlink inode | PASS |
+| Superseded handling | install-load OK exactly 9.3.17 slim+full, refuse 33 | rollback-load OK 34 (9.3.0-9.3.17) | 9.2.1 format-1 refuses; SUPERSEDED.txt 35 bundles | PASS |
+| Host RC patch-bumped | RCD19-04/05 logic semantics changed | 19.0.1-rc1 37,070 B sha256 d587154d…, chain 7e43dbd2…, 65 entries | 19.0.0-rc1 never reused; pins repinned | PASS |
+| Counts | ci.sh 1030 exit 0 | bundle 243/243, total 1273 | signing 53/53, porter 10/10, UI checker ALL CHECKS PASS | PASS |
+| Percentages | candidate 11/11 | car-proven 0/11, native 0/15 | overall 60-70% unchanged, not raised | PASS |
+| Exe separate | untouched, embeds the superseded 9.3.15-rc1 slim byte-identically | 15,991,296 B sha256 789e4a67… | rebuild vs 9.3.17 needed; A18A-01/02/03 + RB19-03 gated, RB17-01 notice fixed in exe | GATED |
+
+Hero personal-use out of bundles/export; NBT-AAD foreign
+detection-only; installer-exe untouched (embedded 9.3.15
+superseded, rebuild needed, A18A-01/02/03 + RB19-03 gated,
+do not hand to anyone); nothing on car/pushed/authors.
+Record: `docs/phase19-integration.md` (FINAL section).

@@ -466,3 +466,71 @@ workers 1,358/1,026) + bundle **196/196** = **1074**; signing
 **40/40**; porter **10/10**; UI checker ALL CHECKS PASS.
 Candidate 11/11, car-proven 0/11, native QNX 0/15, overall
 60-70% unchanged. Record `docs/phase16-integration.md`.
+
+## Phase 17 INTEGRATION (9.3.14-rc1)
+
+Canonical **9.3.14-rc1 slim** (8,904,002 B, 120 entries, sha256
+`5d165d0998ee9b49aa5dae23fa05d6e7eb4d35f607eafb37dbae07c69a9c50e0`,
+conditional, MShift 55950 + SaveDiag 55998 MDeck art, RB16-01
+scoped font wording, carved 26 unchanged, inference 4) + **full**
+(18,679,909 B, 215 entries, sha256
+`e2e4127c2dea28b2692a636ed4cf8c5f5c05190f1b0c29debf08d1073f66ed06`,
+personal-only), UNSIGNED, superseding 9.3.13 (rollback-load
+9.3.0-9.3.13). Host RC **17.0.1-rc1** (37,080 B, UNSIGNED; re-audit RD17-01).
+Tests ci.sh **913 exit 0** (logic 2,843/2,666,
+workers 1,411/1,052) + bundle **224/224** = **1137**; signing
+**45/45**; porter **10/10**; UI checker ALL CHECKS PASS.
+Candidate 11/11, car-proven 0/11, native QNX 0/15, overall
+60-70% unchanged. Record `docs/phase17-integration.md`.
+
+## Phase 18 INTEGRATION (9.3.15-rc1)
+
+Canonical **9.3.15-rc1 slim** (8,905,600 B, 120 entries, sha256
+`c9140efb63ac1706d7db6930b0815c040c271b155df390ac0ea3ab619d90b71d`,
+conditional, not clean) + full (18,681,506 B, 215 entries,
+sha256 `329a87c89d4e1da151a90c6577b2c42f6c938a4ffb55116eb2f020cb16bb15e4`,
+personal-only); supersedes 9.3.14 and older (rollback
+9.3.0-9.3.14). Host RC **18.0.0-rc1** (37,072 B, UNSIGNED;
+manifest phase 18). Tests ci.sh **945 exit 0** (logic
+2,843/2,666, workers 1,411/1,052) + bundle **229/229** =
+**1174**; signing **45/45**; porter **10/10**; UI checker
+**ALL CHECKS PASS**. Candidate 11/11, car-proven 0/11,
+native 0/15, overall 60-70% unchanged. Installer-exe
+separate/untouched, embeds superseded 9.3.14 slim, rebuild
+needed, A18A-01/02/03 gated. Record
+`../docs/phase18-integration.md`.
+
+## Phase 19 INTEGRATION (9.3.16-rc1)
+
+Canonical **9.3.16-rc1 slim** (8,912,504 B, 120 entries, sha256
+`a56887deeb56514f1d4043731324b1f7b21a1edc1b5d2891bc1f9c27a3c7914d`,
+conditional, not clean) + full (18,688,407 B, 215 entries,
+sha256 `e482d9fcace38805fc6c8b04ed19043b85282906614f74d6bb94b04d9e4cef11`,
+personal-only); supersedes 9.3.15 and older (rollback
+9.3.0-9.3.15). Host RC **19.0.0-rc1** (37,065 B, UNSIGNED;
+manifest phase 19). Tests ci.sh **1020 exit 0** (logic
+2,843/2,666, workers 1,411/1,052) + bundle **236/236** =
+**1256**; signing **53/53**; porter **10/10**; UI checker
+**ALL CHECKS PASS**. Candidate 11/11, car-proven 0/11,
+native 0/15, overall 60-70% unchanged. Installer-exe
+separate/untouched, embeds the superseded 9.3.15-rc1 slim,
+rebuild needed, A18A-01/02/03 + RB19-03 gated. Record
+`../docs/phase19-integration.md`.
+
+## Phase 19 FINAL INTEGRATION (9.3.17-rc1)
+
+Canonical **9.3.17-rc1 slim** (8,913,996 B, 120 entries,
+sha256 `c5b2379d396fee8300916d3af0a130e4a3fcfafca96212a5a2d3d0ce5f1803bb`,
+conditional, not clean) + full (18,689,911 B, 215 entries,
+sha256 `51050b3099ed6e7da99ac83263758a25886d7285594ccd568b7dfb803ee9225e`,
+personal-only); supersedes 9.3.16 and older (rollback
+9.3.0-9.3.16). Host RC **19.0.1-rc1** (37,070 B, UNSIGNED;
+manifest phase 19, patch bump RCD19-04/05, 19.0.0-rc1
+never reused). Tests ci.sh **1030 exit 0** (logic
+2,843/2,666, workers 1,411/1,052) + bundle **243/243** =
+**1273**; signing **53/53**; porter **10/10**; UI checker
+**ALL CHECKS PASS**. Candidate 11/11, car-proven 0/11,
+native 0/15, overall 60-70% unchanged. Installer-exe
+separate/untouched, embeds the superseded 9.3.15-rc1 slim,
+rebuild against 9.3.17 needed, A18A-01/02/03 + RB19-03
+gated. Record `../docs/phase19-integration.md` (FINAL).

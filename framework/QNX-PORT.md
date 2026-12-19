@@ -85,13 +85,23 @@ C++ plugins:
 - Post-link gate: no undefined project symbols (iDriveDeck
   `native/build.sh:115` `nm -D -u | grep ' U bd_'` pattern, adapted to
   the MDeck symbol prefix); OwlDrive prints `aeabi=` undefined count
-  and export list per app (`tools/build.sh:90-93`) — adopt both.
+  and export list per app (`tools/build.sh:90-93`). MDeck enforces
+  exactly-one-export `pluginAppInfo` and no undefined `__aeabi_*`
+  (**MDeck-added safety**, stricter than OwlDrive's print; Phase 19).
+  PIC `libgcc.a` **is** linked by the stub (OwlDrive-only basis,
+  `tools/build.sh:32-33,85`; CalgonDD/iDriveDeck main builds link
+  no libgcc) and the stub refuses before compiling if it is absent
+  (`QNX_LIBGCC` env or the OwlDrive default path under `QNX_HOST`).
 - Host-side (installer): Go 1.27.3 (`Custom-ID6-Apps/source/go.mod:3`;
   iDriveDeck `tools/desktop-installer/go.mod:3`). No Go on this box.
 - Filesystem trap: 32-bit QNX host tools cannot read drvfs `/mnt/c`
   (EOVERFLOW on huge inodes); sync sources to a native FS first
   (OwlDrive `tools/build.sh:7-9`). Licence check first:
-  `qcc -V` or exit (`tools/build.sh:132`).
+  `qcc -V` or exit (`tools/build.sh:132`); Phase 19 retries a
+  nonzero `qcc -V` exit up to 3 attempts total, probe only
+  (adapted/narrowed from CalgonDD mtools
+  `source/native/mtools/build_mtools.sh:23` `qccr` — no main
+  upstream build retries, and compile/link are never retried).
 
 ## 3. Framework library requirements (porter-supplied, never bundled)
 
@@ -218,16 +228,29 @@ qcc -V                                                    # licence check
 make -C framework/native test HOST_CC=gcc                 # parity vectors
 make -C framework/native test HOST_CC=clang               # identical output
 
-# 2. QNX scaffold build (worker + plugin shape, nm/export gates)
-make -C framework/native qnx
-#    = qcc -V4.4.2,gcc_ntoarmv7le -Wc,-std=c99 -include stddef.h
-#      -mno-unaligned-access -Wall -Wextra -Werror -DMSTROBE_GATES=1
-#      -O2 -fPIC -fvisibility=hidden  (C worker logic)
-#    + plugin link -shared -Wl,--exclude-libs,ALL
-#      -Wl,--allow-shlib-undefined -Wl,-soname,libMDeck<Name>.so
+# 2. QNX modes (Phase 15 D-M6 / Phase 16 R-M1, re-verified Phase 18):
+#    `make -C framework/native qnx` REFUSES -- there is no real QNX
+#    payload build (no RHMI C++ plugin, DescFiles, worker executable
+#    or HSFZ/lease sources; native 0/15). It runs qnx-check first
+#    (qcc found, `qcc -V` licence exit, bounded-token 4.4.2 parse,
+#    pair present, pair sha256 = pinned W20204I), then refuses.
+#    The bounded-token parse, build-time pair sha256 and the
+#    refusal/stub modes are MDeck-added safety: no upstream build
+#    script parses `qcc -V` output, hashes the pair before linking,
+#    or has a stub/refusal mode.
+make -C framework/native qnx-stub
+#    = stub link shape ONLY (plugin_stub.c, pluginAppInfo returns
+#      NULL, NOT the upstream C++ PluginAppInfo struct ABI, no
+#      DescFiles): qcc -V4.4.2,gcc_ntoarmv7le -Wc,-std=c99
+#      -include stddef.h -mno-unaligned-access -Wall -Wextra
+#      -Werror -DMSTROBE_GATES=1 -O2 -fPIC -fvisibility=hidden
+#      + plugin link -shared -Wl,--exclude-libs,ALL
+#      -Wl,--allow-shlib-undefined -Wl,-soname,libMDeckCodes.so
 #      against $NBTEVO_FRAMEWORKS_DIR/lib{App,Core}Framework.A.so
-#      -lm -lsocket, then nm gate: no undefined mdeck_*, sole
-#      export pluginAppInfo.
+#      -lm -lsocket, then nm gate: no undefined mdeck_*/mw_*, sole
+#      export pluginAppInfo. Banner: NOT a payload, do not stage
+#      or install. CMake parity: -DMDECK_QNX=ON refuses,
+#      -DMDECK_QNX_STUB=ON is the same stub (fresh build dir).
 
 # 3. Per-app plugins/workers (the port itself, s1 table): C++ line
 qcc -V4.4.2,gcc_ntoarmv7le_gpp -lang-c++ -Wc,-std=gnu++98 \
@@ -308,3 +331,143 @@ may be redistributed as the MDeck binary.
 5. the maintainer decisions: AirPlay, RoadJet, tune vendor, signed updates,
    hero artwork.
 Nothing else blocks the port; everything host-side is rehearsed.
+
+## 7. Phase 18 addendum — gate provenance re-verified (2026-12-14)
+
+Canonical installable candidate is **9.3.15-rc1** slim
+(conditional, 8,905,600 B/120, sha256 `c9140efb…b71d`) + full
+(personal-only, 18,681,506 B/215, sha256 `329a87c8…15e4`), both
+UNSIGNED; car-proven 0/11, MDeck-native QNX **0/15**. Every
+Makefile/CMake/porter gate citation was re-checked line-by-line
+against the pinned clones (CalgonDD `e1c34a2`, iDriveDeck
+`9c947a5`, OwlDrive `13c2ecd`); the full 30-row table is
+`docs/phase16-team3-native.md` with Phase 17 deltas in
+`docs/phase17-team3-native.md`, re-verified in
+`docs/phase18-team3-framework.md` and pinned by
+`framework/tests/test_phase18_team3.py`. Headline honesty rules,
+unchanged: bounded-token `qcc -V` 4.4.2 parse, build-time pair
+sha256 (pins from iDriveDeck
+`source/docs/installer-profiles.json:75-82`, W20204I = V20153I)
+and stub/refusal modes are **MDeck-added safety**, never upstream
+behaviour; `qcc -V` licence-exit is OwlDrive-only
+(`tools/build.sh:132`); pair presence/env names are
+CalgonDD/iDriveDeck (`source/native/build.sh:7-11`); C/C++
+variants and plugin link shape are upstream as cited in §2;
+`MSTROBE_GATES=1` compiled in (with `=0` a compile `#error`
+since Phase 17) is the **opposite** of the CalgonDD default 0
+(`source/native/build.sh:97-99`) — shipped 265 still gates OFF.
+Divergences kept explicit: PIC `libgcc.a`/`__aeabi` not
+linked/gated (OwlDrive `tools/build.sh:32-33,85,91-93` prints),
+licence-flake retry not mirrored (CalgonDD
+`source/native/mtools/build_mtools.sh:23`), CMake runtime-soname
+symlink/QNX env defaults not mirrored (note-only), OwlDrive
+variant env-overridable (`tools/build.sh:20`) vs MDeck hardcoded
+like CalgonDD/iDriveDeck, stub is a C function symbol not the
+upstream C++ `PluginAppInfo` struct ABI (CalgonDD
+`source/native/src/mboost.cpp:783`, OwlDrive
+`src/libHealthOwl.cpp:197`), no DescFiles in the stub. Stub
+success compile with real licensed qcc + real pinned pair
+remains unexercised; `make qnx` / `-DMDECK_QNX=ON` refuse.
+
+## 8. Phase 19 addendum — native/signing robustness (2026-12-14)
+
+Canonical unchanged **9.3.15-rc1** slim/full UNSIGNED (hashes in
+§7); car-proven 0/11, MDeck-native QNX **0/15** — nothing here
+raises a tier, and stub success with real licensed qcc + real
+pinned pair remains unexercised. Record:
+`docs/phase19-team3-native-signing.md`. The §7 divergence list
+is historical; Phase 19 closes the host-fixable parts:
+
+- **PIC libgcc/`__aeabi` (OwlDrive-only basis)**: Makefile and
+  CMake stub now resolve `QNX_LIBGCC` (env/`-D`) or the OwlDrive
+  default `$QNX_HOST/usr/lib/gcc/arm-unknown-nto-qnx6.5.0eabi/
+  4.4.2/pic/libgcc.a` (`tools/build.sh:32-33`), refuse before
+  compiling if absent/not a file, link it last (`:85` order),
+  and gate undefined `__aeabi_*` in the nm gate (host + stub +
+  `cmake/nm_gate.cmake`). Gating is **MDeck-added safety**;
+  OwlDrive `:91-93` only prints `aeabi=`/exports. Porter
+  evidence gains a required `pic_libgcc` attestation and
+  `--host` probes the file (evidence is attestation, not proof).
+- **Licence-flake retry (CalgonDD mtools only)**: `qcc -V`
+  probe retries nonzero exits, 3 attempts total, in Makefile
+  qnx-check, CMake configure and porter `--host`; one captured
+  output is version-parsed (Makefile previously probed twice).
+  Exit-0 wrong version is final; compile/link never retry.
+  Adapted/narrowed — upstream `qccr` retries every qcc call in
+  that one script; no main build.sh retries.
+- **CMake soname/env parity**: stub configure now creates the
+  unversioned runtime soname symlinks in the build dir
+  (`cmake/runtime_links.cmake`, absolute targets, `-L` search;
+  CalgonDD/iDriveDeck `build.sh:14-18`), absent = NOTE + stale
+  link removal, present-but-not-a-file = REFUSED. Makefile
+  absolutises a relative `NBTEVO_RUNTIME_DIR` before `ln -sf`
+  (the `./runtime` default previously dangled inside
+  `out-qnx/`). `QNX_HOST/QNX_TARGET/QNX_CONFIGURATION` empty
+  env = unset with upstream defaults (`build.sh:4-6`, OwlDrive
+  `tools/build.sh:16-18`) on Makefile, CMake and porter;
+  CMake freezes them at configure into compiler/linker
+  launchers (linker launcher needs CMake >= 3.21; older CMake
+  must export the env for the link step). Relative porter
+  dirs still resolve vs source dir in CMake vs cwd in
+  Makefile/upstream-after-`cd` — labelled divergence, kept.
+- **Signing counter (C02 still the maintainer's)**: no allocation decided,
+  no real key, bundles UNSIGNED, format/bounds unchanged
+  (0..999999999; `counter_plan.py` start >= 1 is the plan
+  rule). `write_counter_state` now validates pub/counter/
+  bundle before disk, caps the serialised state at the read
+  cap, and claims under an exclusive lock file; installer-side
+  counter-write race (embedded in bundle) remains labelled.
+- Remaining divergences/gates: OwlDrive variant
+  env-overridable vs MDeck hardcoded, stub C function vs
+  upstream C++ `PluginAppInfo` struct ABI, no DescFiles,
+  licensed SDP 6.5 + real pair + RHMI plugin/workers/HSFZ +
+  parked proof (native 0/15), signing C01-C03 the maintainer decisions.
+
+## 9. Phase 19 INTEGRATION (2026-12-14)
+
+Canonical installable candidate is **9.3.16-rc1** slim
+(conditional, 8,912,504 B/120, sha256 `a56887de…914d`) + full
+(personal-only, 18,688,407 B/215, sha256 `e482d9fc…ef11`), both
+UNSIGNED; car-proven 0/11, MDeck-native QNX **0/15**. §8
+host-side closures integrated (PIC libgcc/`__aeabi` gate,
+licence-retry probe, CMake soname/env parity; gate needles
+Makefile 28 / CMake 23). Stub success compile with real
+licensed qcc + real pinned pair remains unexercised;
+`make qnx` / `-DMDECK_QNX=ON` refuse. Record:
+`docs/phase19-integration.md`.
+
+## 10. Phase 19 FINAL INTEGRATION (2026-12-14)
+
+Canonical installable candidate is **9.3.17-rc1** slim
+(conditional, 8,913,996 B/120, sha256 `c5b2379d…03bb`) +
+full (personal-only, 18,689,911 B/215, sha256
+`51050b30…25e`), both UNSIGNED; car-proven 0/11,
+MDeck-native QNX **0/15**. Fix2-cycle RCD19-04/05 logic
+fixes patch-bumped host RC to 19.0.1-rc1; native gate
+needles unchanged (Makefile 28 / CMake 23). Stub success
+compile with real licensed qcc + real pinned pair remains
+unexercised; `make qnx` / `-DMDECK_QNX=ON` refuse.
+Record: `docs/phase19-integration.md` (FINAL section).
+
+## 11. Phase 20 Team 3 (2026-12-14, source only)
+
+Canonical installable candidate remains **9.3.17-rc1** slim
+(conditional, 8,913,996 B/120, sha256 `c5b2379d…03bb`) +
+full (personal-only, 18,689,911 B/215, sha256
+`51050b30…25e`), both UNSIGNED; car-proven 0/11,
+MDeck-native QNX **0/15**; no dist rebuild or version bump
+in this team (coordinator integration owns both). Host-side
+closures: nm gates (Makefile nm-gate + qnx-stub, CMake
+`nm_gate.cmake`) now refuse weak-undefined (`w`) `mdeck_`/
+`mw_`/`__aeabi_*` symbols -- a weak reference previously
+passed every gate (MDeck-added safety; OwlDrive
+`tools/build.sh:91` prints the aeabi count only); porter
+evidence forbidden-source wording matches case-insensitively
+(capitalised "Downloaded copy from the maintainer's HU" previously
+passed) and the host Go version is a bounded token
+(go1.27.3.1 no longer reads as go1.27.3). Gate needles
+unchanged in count (Makefile 28 / CMake 23; the aeabi
+needle now pins the `[Uw]` shape). Stub success compile
+with real licensed qcc + real pinned pair remains
+unexercised; `make qnx` / `-DMDECK_QNX=ON` refuse.
+Record: `docs/phase20-team3-framework.md`.

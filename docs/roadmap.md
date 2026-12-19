@@ -6,9 +6,9 @@ or excluded.
 
 **Two numbering systems, renamed at Build Phase 7 QA to end the clash:**
 *Build Phases 1–8* are the PC build cycles (8/8 done; nothing on
-the car); Phases 9-16 (write-capable build, installable candidate,
+the car); Phases 9-19 (write-capable build, installable candidate,
 audit-fix integrations, hero artwork) are also done PC-only,
-below; current candidate is 9.3.13-rc1 (Phase 16, end of file).
+below; current candidate is 9.3.17-rc1 (Phase 19 FINAL, end of file).
 *Car Phases A–B* are the on-car stages that follow (formerly called
 "Phase 6 parked / Phase 7 drive" in this file — same gates, new names,
 history below unchanged in substance).
@@ -108,7 +108,7 @@ Pre-gates: gateway-reachability probe PASS-SCAN (HU→ZGW→KOMBI/BDC/DMEs,
 3 runs vs external baseline), baseline Pull diagnostics, module mileages
 recorded, nothing unplugged. PASS-CLUSTER separate: nav/service/cluster
 features stay blocked until that passes too.
-Install candidate 9.3.13-rc1 slim default set only (Phase 16; staged without then with HealthOwlFS, write apps parked discipline, MStrobe gates OFF upstream, sidecar sha256 verified first). Verify menus, exact-36 scan vs ProTool 36-ECU list,
+Install candidate 9.3.17-rc1 slim default set only (Phase 19 FINAL; staged without then with HealthOwlFS, write apps parked discipline, MStrobe gates OFF upstream, sidecar sha256 verified first). Verify menus, exact-36 scan vs ProTool 36-ECU list,
 NBT-AAD foreign via NBTApps, detection-only, untouched. Gate: rollback demonstrated before drive test.
 
 ## Car Phase B — Drive test (formerly roadmap "Phase 7")
@@ -290,6 +290,88 @@ candidate **11/11**, car-proven **0/11**, MDeck-native QNX
 **0/15**, overall **60-70%** unchanged. Signing counter
 allocation and export push are the maintainer's decisions, as is
 installer-exe distribution intent. Export re-prepared + audited
-locally, NOT pushed. Windows installer-exe `framework/installer-exe/MDeck-Installer-9.3.13-rc1.exe` (15,839,744 B, sha256 `04c6c925167f74d806481eb9f60b1471e5f8f8714db59546ee6da05972ad3f4f`, UNSIGNED) now exists as a separate scope and embeds the canonical 9.3.13-rc1 slim bundle byte-identically; RB17-01 (its conditional/not-clean notice surface + Go-dependency licence text) is still open in that exe scope -- do not hand the exe to anyone until it is fixed there (`docs/phase17-fix2-licence.md`). NBT-AAD foreign via
+locally, NOT pushed. Windows installer-exe `framework/installer-exe/MDeck-Installer-9.3.13-rc1.exe` (15,839,744 B, sha256 `04c6c925167f74d806481eb9f60b1471e5f8f8714db59546ee6da05972ad3f4f`, UNSIGNED) now exists as a separate scope and embeds the then-canonical 9.3.13-rc1 slim bundle byte-identically (superseded at Phase 17 integration); RB17-01 (its conditional/not-clean notice surface + Go-dependency licence text) is still open in that exe scope -- do not hand the exe to anyone until it is fixed there (`docs/phase17-fix2-licence.md`). NBT-AAD foreign via
 NBTApps, detection-only. Record `docs/phase16-integration.md`.
+Nothing on car/pushed/authors.
+
+## Phase 17 — Teams 1/2/3 + audits A-D + fixes 1/2/3 + INTEGRATION (done 2026-12-14, PC only)
+
+Canonical **9.3.14-rc1 slim** (8,904,002 B, 120 entries, sha256
+`5d165d0998ee9b49aa5dae23fa05d6e7eb4d35f607eafb37dbae07c69a9c50e0`,
+conditional default 260-270, not clean; MShift 55950 + SaveDiag
+55998 MDeck art, RB16-01 scoped font wording, slim carved 26
+unchanged, inference 4 lib/worker files)
++ **full** (18,679,909 B, 215 entries, sha256
+`e2e4127c2dea28b2692a636ed4cf8c5f5c05190f1b0c29debf08d1073f66ed06`,
+personal-only); supersedes 9.3.13 and older (evidence only,
+rollback with own bundle allowed 9.3.0-9.3.13). Host RC
+**17.0.1-rc1** (37,080 B, UNSIGNED; re-audit RD17-01 manifest
+text, 17.0.0-rc1 never reused, 16 skipped).
+Parity logic 2,843/2,666, workers 1,411/1,052. Tests ci.sh
+**913 exit 0** + bundle **224/224** = **1137**; signing
+**45/45**; porter **10/10**; UI checker **ALL CHECKS PASS**
+(9.3.14 relabel + re-render, rounded sizes unchanged).
+Percentages: candidate **11/11**, car-proven **0/11**,
+MDeck-native QNX **0/15**, overall **60-70%** unchanged.
+Signing counter allocation and export push are the maintainer's decisions,
+as is installer-exe distribution intent. Export re-prepared +
+audited locally, NOT pushed. Windows installer-exe `framework/installer-exe/MDeck-Installer-9.3.13-rc1.exe` (15,839,744 B, sha256 `04c6c925167f74d806481eb9f60b1471e5f8f8714db59546ee6da05972ad3f4f`, UNSIGNED) exists as a separate scope and embeds the superseded 9.3.13-rc1 slim bundle byte-identically; RB17-01 (its conditional/not-clean notice surface + Go-dependency licence text) is still open in that exe scope -- do not hand the exe to anyone until it is fixed there (`docs/phase17-fix2-licence.md`). NBT-AAD foreign via
+NBTApps, detection-only. Record `docs/phase17-integration.md` + re-audit fix
+`docs/phase17-reaudit-fix.md` (RD17-01..04, RA17AB-01;
+shipped bundle bytes unchanged, no rebuild).
+Nothing on car/pushed/authors.
+
+## Phase 18 — Teams 1/2/3 + audits A-D + fixes 1/2 + INTEGRATION (done 2026-12-14, PC only)
+
+Canonical **9.3.15-rc1 slim** (8,905,600 B, 120 entries, sha256
+`c9140efb63ac1706d7db6930b0815c040c271b155df390ac0ea3ab619d90b71d`,
+conditional default 260-270, not clean; A18A-05/06/07 installer
+fixes + playfair GPL-3.0 field, slim carved 26 unchanged,
+inference 4 lib/worker files)
++ **full** (18,681,506 B, 215 entries, sha256
+`329a87c89d4e1da151a90c6577b2c42f6c938a4ffb55116eb2f020cb16bb15e4`,
+personal-only, do not redistribute); supersedes 9.3.14 and older
+(evidence only, rollback with own bundle allowed 9.3.0-9.3.14;
+never reuse 9.3.14). Host RC **18.0.0-rc1** (37,072 B,
+UNSIGNED; manifest phase 18, 17.0.1-rc1 never reused).
+Parity logic 2,843/2,666, workers 1,411/1,052. Tests ci.sh
+**945 exit 0** + bundle **229/229** = **1174**; signing
+**45/45**; porter **10/10**; UI checker **ALL CHECKS PASS**
+(9.3.15 relabel + re-render, rounded sizes unchanged).
+Percentages: candidate **11/11**, car-proven **0/11**,
+MDeck-native QNX **0/15**, overall **60-70%** unchanged.
+Signing counter allocation and export push are the maintainer's decisions,
+as is installer-exe rebuild/distribution intent. Export
+re-prepared + audited locally, NOT pushed. Windows
+installer-exe `framework/installer-exe/MDeck-Installer-9.3.14-rc1.exe` (15,853,056 B, sha256 `2e6f869d93d5d5302bbfd3c9e20f808332c27b0c5c7ce0dcd73cd3b0dbc12691`, UNSIGNED) is a separate scope, untouched here, and embeds the superseded 9.3.14-rc1 slim bundle byte-identically; rebuild against 9.3.15-rc1 needed there, A18A-01/02/03 + RB17-01 gated in that exe scope -- do not hand the exe to anyone until it is fixed there (`docs/phase18-fix1.md`). NBT-AAD foreign via
+NBTApps, detection-only. Record `docs/phase18-integration.md`.
+Nothing on car/pushed/authors.
+
+## Phase 19 — Teams 1/2/3 + audits A-D + fixes 1/2/3 + INTEGRATION + re-audits + Fix2-cycle + FINAL INTEGRATION (done 2026-12-14, PC only)
+
+Canonical **9.3.17-rc1 slim** (8,913,996 B, 120 entries, sha256
+`c5b2379d396fee8300916d3af0a130e4a3fcfafca96212a5a2d3d0ce5f1803bb`,
+conditional default 260-270, not clean; A19A-01/02/03 +
+Fix2-cycle R19AB-02/03 installer fixes + signing container
+mirror, slim carved 26 unchanged,
+inference 4 lib/worker files)
++ **full** (18,689,911 B, 215 entries, sha256
+`51050b3099ed6e7da99ac83263758a25886d7285594ccd568b7dfb803ee9225e`,
+personal-only, do not redistribute); supersedes 9.3.16 and older
+(evidence only, rollback with own bundle allowed 9.3.0-9.3.16;
+never reuse 9.3.16). Host RC **19.0.1-rc1** (37,070 B,
+UNSIGNED; manifest phase 19, patch bump for RCD19-04/05,
+19.0.0-rc1/18.0.0-rc1 never reused).
+Parity logic 2,843/2,666, workers 1,411/1,052. Tests ci.sh
+**1030 exit 0** + bundle **243/243** = **1273**; signing
+**53/53**; porter **10/10**; UI checker **ALL CHECKS PASS**
+(9.3.17 relabel + re-render, rounded sizes unchanged;
+Fix2-cycle R19AB/RCD19 residuals closed).
+Percentages: candidate **11/11**, car-proven **0/11**,
+MDeck-native QNX **0/15**, overall **60-70%** unchanged.
+Signing counter allocation and export push are the maintainer's decisions,
+as is installer-exe rebuild/distribution intent. Export
+re-prepared + audited locally, NOT pushed. Windows
+installer-exe `framework/installer-exe/MDeck-Installer-9.3.15-rc1.exe` (15,991,296 B, sha256 `789e4a6756e29a58863a135e181571b50d9e87f546e1fd916c2bdc733caecd5d`, UNSIGNED) is a separate scope, untouched here, and embeds the superseded 9.3.15-rc1 slim bundle byte-identically; rebuild against 9.3.17-rc1 needed there, A18A-01/02/03 + RB19-03 gated in that exe scope (RB17-01 notice substance fixed in that exe) -- do not hand the exe to anyone until it is fixed there. NBT-AAD foreign via
+NBTApps, detection-only. Record `docs/phase19-integration.md`.
 Nothing on car/pushed/authors.

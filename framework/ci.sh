@@ -69,12 +69,12 @@ assert all("placeholder plan only" in f["tier"]
            if f["connector"] in (263, 266, 270))
 assert [f["tier"] for f in writeops.FEATURES
         if f["connector"] == 273][0].startswith("ABSENT")
-assert len(writeops.simulate_all()["checks"]) == 48
+assert len(writeops.simulate_all()["checks"]) == 50
 import sys as _s; _s.path.insert(0, "release")
 from release_core import bundle as _b
-assert _b.RC_VERSION == "15.0.0-rc1", _b.RC_VERSION
+assert _b.RC_VERSION == "19.0.1-rc1", _b.RC_VERSION
 assert _b.STAGING_CLASS[273] == "E" and _b.STAGING_CLASS[274] == "E"
-print("invariants OK: allocation/registry/action-blocks/stdlib/apply-refused/payload-policy/writeops-15.0.0-rc1-273-absent-48-checks")
+print("invariants OK: allocation/registry/action-blocks/stdlib/apply-refused/payload-policy/writeops-19.0.1-rc1-273-absent-50-checks")
 PY
 echo "== native workers (phase 9) =="
 make -C native test

@@ -1,0 +1,5 @@
+085b7f2a9f96734be51621a70a04c24d01525eb5e9852f45c845a7d2f4ae4c67  libAppFramework.A.so
+56705e56c349d9ae57a7782bd39b795cfc01391ba8ff155046f32fbe8ffad2cb  libCoreFramework.A.so
+b501b6162eef4dd8dec46b9f0a9c69b785a0b0df50dd65abbb35f04ccf040fda  runtime/libm.so.2
+c81c1fc86b6497637004a9a3b690ab28398517e53288a6a0096eb56e6f20ec32  runtime/libsocket.so.3
+57a95b3afd5df1d78e7f9fa9c96666501c540bfd04dd156a8dd14ae49d443f3c  runtime/libstdc++.so.6

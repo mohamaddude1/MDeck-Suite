@@ -312,3 +312,79 @@ conditional) + full (18,680,503 B, 215 entries, sha256
 personal-only). Tests ci.sh **878 exit 0** + bundle **196/196**
 = **1074**; signing **40/40**; porter **10/10**; UI checker
 **ALL CHECKS PASS**. Record `docs/phase16-integration.md`.
+
+Phase 17 INTEGRATION: host RC **17.0.0-rc1** (37,036 B,
+sha256 `b16075a0ea928553332e164e25046a467e343d306eafff01a16a362f5cd55cf4`,
+chain_root `14f494e21fd63eed3539e2a9d2fdfc8b45a40c5ec3dbff7c47636717a5a00077`,
+65 entries, UNSIGNED, classes A=0 B=12 C=1 D=0 E=2; Fix3
+writeops logic + feature-manifest phase 17 changed manifest
+bytes, so 15.0.0-rc1 is never reused and 16.0.0 is skipped;
+test pin repinned). Installable candidate is **9.3.14-rc1**
+slim (8,904,002 B, 120 entries, sha256
+`5d165d0998ee9b49aa5dae23fa05d6e7eb4d35f607eafb37dbae07c69a9c50e0`,
+conditional) + full (18,679,909 B, 215 entries, sha256
+`e2e4127c2dea28b2692a636ed4cf8c5f5c05190f1b0c29debf08d1073f66ed06`,
+personal-only). Tests ci.sh **904 exit 0** + bundle **224/224**
+= **1128**; signing **45/45**; porter **10/10**; UI checker
+**ALL CHECKS PASS**. Record `docs/phase17-integration.md`.
+
+Phase 17 RE-AUDIT FIX addendum: host RC **17.0.1-rc1**
+(37,080 B, sha256
+`8a4850ece42e4a81bdef77610d0faf7588f88fcd8a15d80368c449a2283aa5ac`,
+chain_root `e47551116bcac86976f8a75f5719768de2f25656a0665fa5da60b3ff3e9dd339`,
+65 entries, UNSIGNED, classes A=0 B=12 C=1 D=0 E=2;
+RD17-01 verify-pending restore gate changed the xDrive
+handback manifest text, so manifest bytes changed and
+17.0.0-rc1 is never reused; test pin repinned).
+Installable candidate unchanged **9.3.14-rc1** slim
+(8,904,002 B, 120 entries, sha256
+`5d165d0998ee9b49aa5dae23fa05d6e7eb4d35f607eafb37dbae07c69a9c50e0`,
+conditional) + full (18,679,909 B, 215 entries, sha256
+`e2e4127c2dea28b2692a636ed4cf8c5f5c05190f1b0c29debf08d1073f66ed06`,
+personal-only) -- shipped bundle bytes did not change, no
+rebuild. Tests ci.sh **913 exit 0** + bundle **224/224**
+= **1137**; signing **45/45**; porter **10/10**; UI checker
+**ALL CHECKS PASS**. Record `docs/phase17-reaudit-fix.md`.
+
+Phase 18 INTEGRATION addendum: host RC **18.0.0-rc1**
+(37,072 B, sha256 `e574034e2a63f15fa1bc585bc94f0de282edbebe64cac2d695ad122688ce69bf`,
+chain_root `901137185c7467d5c50211a584b1d2ff47ea7ff26435f3ba6b8e74fe4a3e4343`,
+65 entries, UNSIGNED; manifest phase 18, 17.0.1-rc1 never
+reused, test pin repinned). Installable candidate is
+**9.3.15-rc1** slim (8,905,600 B, 120 entries, sha256
+`c9140efb63ac1706d7db6930b0815c040c271b155df390ac0ea3ab619d90b71d`,
+conditional) + full (18,681,506 B, 215 entries, sha256
+`329a87c89d4e1da151a90c6577b2c42f6c938a4ffb55116eb2f020cb16bb15e4`,
+personal-only). Tests ci.sh **945 exit 0** + bundle
+**229/229** = **1174**; signing **45/45**; porter **10/10**;
+UI checker **ALL CHECKS PASS**. Record
+`../docs/phase18-integration.md`.
+
+Phase 19 INTEGRATION addendum: host RC **19.0.0-rc1**
+(37,065 B, sha256 `084d6e242737cc605bf22b1c4e3d7129526f489aa7b3a577a4dbe733a9dfe094`,
+chain_root `ddef8ef14b6e5f3cdbd57268e6b947eab733a34903d57f20068cb98aa7b80bb8`,
+65 entries, UNSIGNED; manifest phase 19, 18.0.0-rc1 never
+reused, test pin repinned). Installable candidate is
+**9.3.16-rc1** slim (8,912,504 B, 120 entries, sha256
+`a56887deeb56514f1d4043731324b1f7b21a1edc1b5d2891bc1f9c27a3c7914d`,
+conditional) + full (18,688,407 B, 215 entries, sha256
+`e482d9fcace38805fc6c8b04ed19043b85282906614f74d6bb94b04d9e4cef11`,
+personal-only). Tests ci.sh **1020 exit 0** + bundle
+**236/236** = **1256**; signing **53/53**; porter **10/10**;
+UI checker **ALL CHECKS PASS**. Record
+`../docs/phase19-integration.md`.
+
+Phase 19 FINAL INTEGRATION addendum: host RC **19.0.1-rc1**
+(37,070 B, sha256 `d587154d5c85d74ae2ade0b46fd316c46d816a1676a64a2ec7dc6426c885b741`,
+chain_root `7e43dbd27437dfa1fa0f4a0b711b0919f9799ffaed28b859c6a90f895383645c`,
+65 entries, UNSIGNED; manifest phase 19, patch bump for
+Fix2-cycle RCD19-04/05 logic fixes, 19.0.0-rc1 never
+reused, test pin repinned). Installable candidate is
+**9.3.17-rc1** slim (8,913,996 B, 120 entries, sha256
+`c5b2379d396fee8300916d3af0a130e4a3fcfafca96212a5a2d3d0ce5f1803bb`,
+conditional) + full (18,689,911 B, 215 entries, sha256
+`51050b3099ed6e7da99ac83263758a25886d7285594ccd568b7dfb803ee9225e`,
+personal-only). Tests ci.sh **1030 exit 0** + bundle
+**243/243** = **1273**; signing **53/53**; porter **10/10**;
+UI checker **ALL CHECKS PASS**. Record
+`../docs/phase19-integration.md` (FINAL section).
