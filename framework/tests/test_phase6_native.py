@@ -108,7 +108,7 @@ class NativePhase6(unittest.TestCase):
         lines = [l for l in (NATIVE / "tests" / "vectors.txt")
                  .read_text().splitlines()
                  if l and not l.startswith("#")]
-        self.assertEqual(len(lines), 2784 + 55)
+        self.assertEqual(len(lines), 2784 + 59)  # +4 Phase 17 Fix3
 
 
 if __name__ == "__main__":

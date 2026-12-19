@@ -46,12 +46,12 @@ class TestNativeAudit(unittest.TestCase):
         self.assertEqual(u["kinds_without_vectors"], [])
         self.assertEqual(u["vector_kinds_without_harness"], [])
         # 1111 + 78 fix3 + 72 fix2 vectors; unique asserted (R8).
-        self.assertEqual(u["vector_total"], 1385)  # +27 P17 fix3
-        self.assertEqual(u["vector_unique"], 1048)
+        self.assertEqual(u["vector_total"], 1417)  # +27 P17 fix3 +26 RD17-01
+        self.assertEqual(u["vector_unique"], 1058)
         self.assertEqual(len(u["vector_kinds"]), 62)
         for kind, n in (("witness", 1), ("da2ecal", 17),
                         ("clear_retry", 8), ("flapprobe", 26),
-                        ("lamp", 20), ("cbs_owner", 13)):
+                        ("lamp", 26), ("cbs_owner", 13)):  # lamp +6 P20
             self.assertEqual(u["vector_kinds"][kind], n, kind)
 
     def test_logic_parity_and_edge_only_classification(self):
@@ -69,11 +69,11 @@ class TestNativeAudit(unittest.TestCase):
     def test_makefile_gates_all_present(self):
         # 15 flag/refusal/nm + 7 Phase 15 M6 needles (R-L3).
         gates = self.audit["makefile_gates"]
-        self.assertEqual(len(gates), 24)  # +2 Phase 17
+        self.assertEqual(len(gates), 28)  # +2 P17, +4 P19
         self.assertTrue(all(g["present"] for g in gates),
                         [g for g in gates if not g["present"]])
         cmake_gates = self.audit["cmake_gates"]
-        self.assertEqual(len(cmake_gates), 17)  # +4 Phase 17
+        self.assertEqual(len(cmake_gates), 23)  # +4 P17, +1 P18, +5 P19
         self.assertTrue(all(g["present"] for g in cmake_gates),
                         [g for g in cmake_gates
                          if not g["present"]])

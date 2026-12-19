@@ -11,7 +11,7 @@ What this is NOT:
 - No real/release key is created, pinned, published or kept.
   The throwaway fingerprint in the report must never be pinned
   or published; it authenticates nothing.
-- The canonical 9.3.13-rc1 slim/full bundles are only read
+- The canonical 9.3.17-rc1 slim/full bundles are only read
   (hash + sidecar + "no signature beside them"). They stay
   UNSIGNED, their version is not bumped and they are not
   rebuilt or signed here. Signing a real bundle, embedding a
@@ -47,20 +47,20 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 PROJECT_ROOT = HERE.parents[1]
-# Phase 16: canonical identity is pinned here, not derived
+# Phase 17: canonical identity is pinned here, not derived
 # from the sidecar beside the zip (whoever replaces the zip
 # can replace the sidecar; D03 must catch a swapped pair).
 CANONICAL = (
     ("slim", "framework/installable-routes/dist/"
-             "mdeck-suite-9.3.13-rc1-slim.zip",
-     8904574,
-     "5e35578615e37dabe51dd8e1376c2a6d5fb491d271e6cb7"
-     "b2c72fbe766ad5a48", 120),
+             "mdeck-suite-9.3.17-rc1-slim.zip",
+     8913996,
+     "c5b2379d396fee8300916d3af0a130e4a3fcfafca96212a5"
+     "a2d3d0ce5f1803bb", 120),
     ("full", "framework/installable-routes/dist/"
-             "mdeck-suite-9.3.13-rc1.zip",
-     18680503,
-     "2fd7935d8101461b06527a43113bdaef9b858823314450f"
-     "7a3e8d34eaae71df8", 215),
+             "mdeck-suite-9.3.17-rc1.zip",
+     18689911,
+     "51050b3099ed6e7da99ac83263758a25886d7285594ccd"
+     "568b7dfb803ee9225e", 215),
 )
 
 
@@ -566,9 +566,9 @@ def run_dry_run(workdir=None, check_canonical=True):
 
     report = {
         "kind": "mdeck-signing-ceremony-dryrun",
-        "phase": 15,
+        "phase": 19,
         "tier": "host rehearsal only; no real key created, "
-                "canonical 9.3.13-rc1 slim/full remain UNSIGNED, "
+                "canonical 9.3.17-rc1 slim/full remain UNSIGNED, "
                 "car-proven 0/11, MDeck-native QNX 0/15",
         "ok": all(c["status"] == "pass" for c in checks),
         "checks": checks,
@@ -638,7 +638,7 @@ def main(argv=None):
         print(f"throwaway key {report['throwaway'].get('key_id')}"
               f" -- {report['throwaway'].get('trust')}")
         print("DRY-RUN " + ("OK" if report["ok"] else "FAILED")
-              + ": no real key created; 9.3.13-rc1 slim/full "
+              + ": no real key created; 9.3.17-rc1 slim/full "
                 "remain UNSIGNED")
     return 0 if report["ok"] else 2
 

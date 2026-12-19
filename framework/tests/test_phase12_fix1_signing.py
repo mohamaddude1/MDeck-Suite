@@ -21,7 +21,7 @@ _spec2 = importlib.util.spec_from_file_location(
 installer = importlib.util.module_from_spec(_spec2)
 _spec2.loader.exec_module(installer)
 TEST_SEED = bytes(range(32))  # test vector only, NOT a key
-SLIM = ROUTES / "dist" / "mdeck-suite-9.3.13-rc1-slim.zip"
+SLIM = ROUTES / "dist" / "mdeck-suite-9.3.17-rc1-slim.zip"
 OLD_SLIM = ROUTES / "dist" / "mdeck-suite-9.3.5-rc1-slim.zip"
 
 

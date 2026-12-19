@@ -25,11 +25,17 @@ SEED = bytes(range(32))
 def bundle(path, name="synthetic-phase15"):
     manifest = json.dumps({"bundle": name},
                           sort_keys=True).encode() + b"\n"
-    with zipfile.ZipFile(path, "w", zipfile.ZIP_STORED) as z:
+    # Phase 19 A19A-02 mirror: a real mdeck-suite name must
+    # carry the shipped census (deflate, 1980-01-01).
+    real = name.startswith("mdeck-suite-")
+    method = zipfile.ZIP_DEFLATED if real else zipfile.ZIP_STORED
+    date = (1980, 1, 1, 0, 0, 0) if real else (2026, 12, 14, 0, 0, 0)
+    with zipfile.ZipFile(path, "w", method) as z:
         for entry, data in (("bundle-manifest.json", manifest),
                             ("payload.txt", b"payload\n")):
-            info = zipfile.ZipInfo(entry, (2026, 12, 14, 0, 0, 0))
+            info = zipfile.ZipInfo(entry, date)
             info.external_attr = 0o100644 << 16
+            info.compress_type = method
             z.writestr(info, data)
     return path
 
@@ -161,8 +167,8 @@ class TestL1L5SignTool(unittest.TestCase):
         # the real name; the envelope bytes are what a
         # ceremony verify would read).
         real = bundle(
-            self.root / "mdeck-suite-9.3.13-rc1-slim.zip",
-            name="mdeck-suite-9.3.13-rc1-slim")
+            self.root / "mdeck-suite-9.3.17-rc1-slim.zip",
+            name="mdeck-suite-9.3.17-rc1-slim")
         name, bsha, msha = sign.bundle_identity(real)
         payload = sign.signed_payload(name, bsha, msha, 1)
         envelope = {

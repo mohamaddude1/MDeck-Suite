@@ -49,6 +49,26 @@ keygen / sign / verify.  HONESTY RULES, enforced in code:
   exactly one plain top-level assignment per slot (AugAssign/
   AnnAssign/conditional reassign refuse); envelope format and
   caller pin inputs are type-strict and named when wrong.
+* Phase 19 counter-state claim hardening: write_counter_state
+  validates pub/counter/bundle type-strictly BEFORE touching
+  disk (the library API could previously write a state its
+  own reader then refused as malformed -- string/bool/
+  out-of-bound counter, empty/non-string/oversized bundle,
+  wrong-length pubkey creating a bogus key entry), refuses a
+  serialised state over the read cap, and claims under an
+  exclusive O_EXCL lock file so two concurrent signers
+  cannot both pass the reuse check with the same counter.
+  Format and counter bounds are unchanged (0..999999999,
+  docs/signed-updates.md; counter_plan start >= 1 is the
+  C02 allocation rule, still the maintainer's decision -- no allocation
+  is decided here, no real key exists, bundles UNSIGNED).
+  The installer-side counter write was embedded in the
+  bundle and out of that scope; Phase 20 Team 3 mirrored
+  this hardening into installer.py source (validation, cap,
+  same lock file), so signer/installer claims on one state
+  file now serialise -- but the canonical 9.3.17-rc1
+  bundles embed the pre-Phase-20 installer until
+  coordinator integration rebuilds/bumps.
 * Phase 14 FIX2 (A14-A6/A2): verify also checks the
   installer's embedded PINNED_PUBKEYS_HEX / REVOKED_KEY_IDS
   slots (parsed as literals, never executed) -- a revoked or
@@ -57,6 +77,16 @@ keygen / sign / verify.  HONESTY RULES, enforced in code:
   installer.py is not beside this tool, verify output labels
   itself pin-consistency only.  Zip local headers are anchored
   at offset 0 and at the central directory, same as installer.
+
+* Phase 20 FIX1 (docs/phase20-fix1.md, audit A A20A-04):
+  real-bundle outer entry mode is pinned to the shipped
+  census 0100644 in bundle_identity, mirroring the
+  installer census (synthetic bundles keep the bounded
+  rule); envelope/pin format fields were already type-
+  strict int here, and the installer side now matches.
+  Nested-pack CONIN$/CONOUT$ refusal lives in the shared
+  installer checker validate_real_bundle delegates to.
+  No real key, bundles UNSIGNED, ceremony the maintainer-gated.
 
 The installer ships a verify-only copy of the curve code
 (installable-routes/installer.py); tests pin both against the
@@ -221,7 +251,7 @@ PROJECT_ROOT = _project_root()
 # Keep in sync with installer.MIN_BUNDLE_VERSION /
 # MAX_RELEASE_COUNTER (tests assert equality): signing a
 # superseded real bundle is refused, not rehearsed.
-MIN_SIGNABLE_VERSION = (9, 3, 13, 1)  # 9.3.13-rc1
+MIN_SIGNABLE_VERSION = (9, 3, 17, 1)  # 9.3.17-rc1
 MAX_RELEASE_COUNTER = 999999999
 _BUNDLE_NAME_RE = re.compile(
     r"mdeck-suite-(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)"
@@ -330,7 +360,8 @@ def fingerprint(pub):
 
 def _check_local_headers(zip_path, infos, cd_offset=None):
     """R-A4 FIX2 (same rule as installer): local headers must
-    agree with central directory; no gap/overlap.  A14-A2:
+    agree with central directory (A19A-02 mirror: incl.
+    version-needed and DOS time/date); no gap/overlap.  A14-A2:
     first entry anchored at offset 0 and last entry's data
     ending exactly at the central directory (fake-first-
     header / hidden-gap polyglots refuse to sign/verify)."""
@@ -365,14 +396,24 @@ def _check_local_headers(zip_path, infos, cd_offset=None):
                     "bundle entry %s local header missing/"
                     "misplaced; refusing to sign"
                     % info.filename)
-            (_sig, _ver, flags, method, _mt, _md, crc, csize,
-             usize, nlen, elen) = _struct.unpack(
+            (_sig, ver, flags, method, mtime, mdate, crc,
+             csize, usize, nlen, elen) = _struct.unpack(
                  "<IHHHHHIIIHH", head)
             name = fh.read(nlen)
             extra = fh.read(elen)
+            # A19A-02 mirror (installer parity): local
+            # version/time/date must equal central.
+            dos_time = (info.date_time[3] << 11) \
+                | (info.date_time[4] << 5) \
+                | (info.date_time[5] // 2)
+            dos_date = ((info.date_time[0] - 1980) << 9) \
+                | (info.date_time[1] << 5) \
+                | info.date_time[2]
             if name != info.filename.encode() \
                     or flags != info.flag_bits \
                     or method != info.compress_type \
+                    or ver != info.extract_version \
+                    or (mtime, mdate) != (dos_time, dos_date) \
                     or crc != info.CRC \
                     or csize != info.compress_size \
                     or usize != info.file_size or extra:
@@ -455,6 +496,21 @@ def bundle_identity(zip_path):
                     % (name, info.volume, info.create_system,
                        info.internal_attr,
                        info.external_attr & 0xFF))
+            # A19A-02 mirror: central version/method bound
+            # for every bundle (exact shipped census for a
+            # real mdeck-suite bundle is checked below once
+            # the manifest name is known).
+            if info.compress_type not in (zipfile.ZIP_STORED,
+                                          zipfile.ZIP_DEFLATED) \
+                    or info.extract_version > 20 \
+                    or info.create_version > 20:
+                raise ValueError(
+                    "bundle entry %s central version/method "
+                    "fields refused (extract=%d create=%d "
+                    "method=%d); refusing to sign"
+                    % (name, info.extract_version,
+                       info.create_version,
+                       info.compress_type))
             if info.comment or info.extra or info.flag_bits \
                     or not perm or perm & 0o7022:
                 raise ValueError(
@@ -481,6 +537,38 @@ def bundle_identity(zip_path):
             and _bundle_version(manifest["bundle"]) is None:
         raise ValueError("non-canonical mdeck-suite bundle "
                          "name %r" % manifest["bundle"])
+    if _bundle_version(manifest["bundle"]) is not None:
+        # A19A-02 + A20A-04 mirror: a real mdeck-suite
+        # bundle is pinned to the shipped census exactly
+        # (installer parity, incl. outer entry mode
+        # 0100644 -- every dist entry, 35 bundles / 5900
+        # entries re-measured Phase 20), so a consistent
+        # local+central retime, a version-45 container or
+        # an executable 0100755 entry refuses to sign/verify.
+        # Synthetic rehearsal bundles keep the bounded-mode
+        # rule in the first pass above.
+        with zipfile.ZipFile(zip_path) as z:
+            for info in z.infolist():
+                if info.extract_version != 20 \
+                        or info.create_version != 20 \
+                        or info.compress_type \
+                        != zipfile.ZIP_DEFLATED \
+                        or info.date_time != (1980, 1, 1, 0, 0, 0) \
+                        or (info.external_attr >> 16) \
+                        != 0o100644:
+                    raise ValueError(
+                        "bundle entry %s central version/"
+                        "method/date/mode != shipped census "
+                        "(extract=create=20, deflate, "
+                        "1980-01-01, mode 0100644; got "
+                        "extract=%d create=%d method=%d "
+                        "date_time=%r mode=%o); refusing "
+                        "to sign"
+                        % (info.filename,
+                           info.extract_version,
+                           info.create_version,
+                           info.compress_type, info.date_time,
+                           info.external_attr >> 16))
     return (manifest["bundle"], h.hexdigest(),
             hashlib.sha256(raw).hexdigest())
 
@@ -505,9 +593,13 @@ MAX_COUNTER_STATE_BYTES = 16384
 
 
 def _valid_counter_entry(key_id, entry):
+    # Phase 20: key_id must be a string (str(int) previously
+    # matched the hex shape; an int-keyed v1 entry could
+    # never match a real key id).  Installer mirror same.
     return isinstance(entry, dict) \
         and set(entry) == {"highest_release_counter", "bundle"} \
-        and re.fullmatch(r"[0-9a-f]{16}", str(key_id)) \
+        and isinstance(key_id, str) \
+        and re.fullmatch(r"[0-9a-f]{16}", key_id) \
         and isinstance(entry.get("highest_release_counter"), int) \
         and not isinstance(entry.get("highest_release_counter"),
                            bool) \
@@ -565,52 +657,168 @@ def read_counter_state(path):
             "bundle": keys[top_id]["bundle"]}
 
 
+def _validate_counter_claim(pub, counter, bundle):
+    """Phase 19: type-strict claim inputs, checked before any
+    disk write so a bad library call cannot brick the state
+    file (write a state read_counter_state then refuses).
+    Bounds mirror the envelope/installer format exactly:
+    counter int (never bool) in [0, MAX_RELEASE_COUNTER];
+    counter_plan's start >= 1 remains the C02 plan rule."""
+    if not isinstance(pub, (bytes, bytearray)) \
+            or len(pub) != 32:
+        raise ValueError(
+            "counter-state pubkey must be 32 bytes, got %s"
+            % (type(pub).__name__
+               if not isinstance(pub, (bytes, bytearray))
+               else "%d bytes" % len(pub)))
+    if not isinstance(counter, int) \
+            or isinstance(counter, bool) \
+            or counter < 0 or counter > MAX_RELEASE_COUNTER:
+        raise ValueError(
+            "release_counter must be an int in [0, %d]"
+            % MAX_RELEASE_COUNTER)
+    if not isinstance(bundle, str) or not bundle \
+            or len(bundle) > 256:
+        raise ValueError(
+            "counter-state bundle must be a non-empty string "
+            "of at most 256 chars")
+
+
+def _fsync_dir(path):
+    """Fsync the directory containing path (Phase 20 D20-07).
+
+    Fsyncing the temp file then os.replace/os.link makes the
+    CONTENTS durable but not the directory entry: a power
+    loss could roll back the counter-state rename while
+    keeping the envelope (or vice versa) -- exactly the
+    counter-reuse window the claim-before-envelope ordering
+    exists to close.  Callers fsync the parent directory
+    after the rename/link, before relying on the claim.
+    Failure raises: durability that cannot be shown must not
+    be claimed (a burned counter / existing envelope is the
+    safe side)."""
+    parent = Path(path).parent
+    flags = os.O_RDONLY
+    if hasattr(os, "O_DIRECTORY"):
+        flags |= os.O_DIRECTORY
+    fd = os.open(parent if str(parent) else ".", flags)
+    try:
+        os.fsync(fd)
+    finally:
+        os.close(fd)
+
+
+class _CounterStateLock:
+    """Exclusive sign-side claim lock (Phase 19): O_EXCL lock
+    file beside the state, held across read-check-replace so
+    two concurrent signers cannot both claim one counter.
+    A pre-existing lock refuses (concurrent signer or stale
+    lock after a crash -- inspect manually, like the stale
+    .tmp refusal; never silently break it).  Release only
+    unlinks the lock inode this process created."""
+
+    def __init__(self, state_path):
+        p = Path(state_path)
+        self.lock = p.with_name(p.name + ".lock")
+        self.fd = None
+        self.inode = None
+
+    def __enter__(self):
+        flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL
+        if hasattr(os, "O_NOFOLLOW"):
+            flags |= os.O_NOFOLLOW
+        try:
+            self.fd = os.open(self.lock, flags, 0o644)
+        except FileExistsError:
+            raise ValueError(
+                "counter-state lock %s exists (concurrent "
+                "signer or stale lock; inspect manually, "
+                "refusing to break it)" % self.lock)
+        except OSError as exc:
+            raise ValueError(
+                "counter-state lock %s unwritable: %s"
+                % (self.lock, exc.__class__.__name__))
+        self.inode = os.fstat(self.fd).st_ino
+        try:
+            os.write(self.fd, b"mdeck counter-state lock\n")
+            os.fsync(self.fd)
+        except BaseException:
+            self.__exit__(None, None, None)
+            raise
+        return self
+
+    def __exit__(self, *exc):
+        if self.fd is not None:
+            os.close(self.fd)
+            self.fd = None
+        try:
+            if os.lstat(self.lock).st_ino == self.inode:
+                self.lock.unlink()
+        except OSError:
+            pass
+        return False
+
+
 def write_counter_state(path, pub, counter, bundle):
     """Claim counter for this key in the per-key map,
     preserving every other key's memory (R-A1).  Refuses
-    reuse/decrease for this key."""
-    existing = read_counter_state(path)
-    keys = dict(existing["keys"]) if existing else {}
-    kid = key_id(pub)
-    if kid in keys and \
-            keys[kid]["highest_release_counter"] >= counter:
-        raise ValueError(
-            "release_counter %d does not advance "
-            "counter-state highest %d for key %s (never "
-            "reuse/decrease)"
-            % (counter,
-               keys[kid]["highest_release_counter"], kid))
-    if kid not in keys and len(keys) >= MAX_COUNTER_KEYS:
-        raise ValueError(
-            "counter-state already tracks %d keys; archive "
-            "it manually (refusing to drop a key's memory)"
-            % MAX_COUNTER_KEYS)
-    keys[kid] = {"highest_release_counter": counter,
-                 "bundle": bundle}
-    state = {"format": 2, "kind": "mdeck-counter-state",
-             "keys": keys}
-    p = Path(path)
-    tmp = p.with_name(p.name + ".tmp")
-    if os.path.lexists(tmp):
-        raise ValueError("stale counter-state temp %s" % tmp)
-    flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL
-    if hasattr(os, "O_NOFOLLOW"):
-        flags |= os.O_NOFOLLOW
-    fd = os.open(tmp, flags, 0o644)
-    try:
-        with os.fdopen(fd, "w") as fh:
-            fh.write(json.dumps(state, indent=1, sort_keys=True)
-                     + "\n")
-            fh.flush()
-            os.fsync(fh.fileno())
-    except BaseException:
+    reuse/decrease for this key.  Phase 19: inputs validated
+    before disk, claim serialised under _CounterStateLock,
+    serialised state capped at the read cap."""
+    _validate_counter_claim(pub, counter, bundle)
+    pub = bytes(pub)
+    with _CounterStateLock(path):
+        existing = read_counter_state(path)
+        keys = dict(existing["keys"]) if existing else {}
+        kid = key_id(pub)
+        if kid in keys and \
+                keys[kid]["highest_release_counter"] >= counter:
+            raise ValueError(
+                "release_counter %d does not advance "
+                "counter-state highest %d for key %s (never "
+                "reuse/decrease)"
+                % (counter,
+                   keys[kid]["highest_release_counter"], kid))
+        if kid not in keys and len(keys) >= MAX_COUNTER_KEYS:
+            raise ValueError(
+                "counter-state already tracks %d keys; archive "
+                "it manually (refusing to drop a key's memory)"
+                % MAX_COUNTER_KEYS)
+        keys[kid] = {"highest_release_counter": counter,
+                     "bundle": bundle}
+        state = {"format": 2, "kind": "mdeck-counter-state",
+                 "keys": keys}
+        encoded = json.dumps(state, indent=1, sort_keys=True) \
+            + "\n"
+        if len(encoded.encode()) > MAX_COUNTER_STATE_BYTES:
+            raise ValueError(
+                "counter-state would exceed %d-byte read cap; "
+                "refusing to write an unreadable state"
+                % MAX_COUNTER_STATE_BYTES)
+        p = Path(path)
+        tmp = p.with_name(p.name + ".tmp")
+        if os.path.lexists(tmp):
+            raise ValueError("stale counter-state temp %s" % tmp)
+        flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL
+        if hasattr(os, "O_NOFOLLOW"):
+            flags |= os.O_NOFOLLOW
+        fd = os.open(tmp, flags, 0o644)
         try:
-            tmp.unlink()
-        except OSError:
-            pass
-        raise
-    os.replace(tmp, p)
-    return state
+            with os.fdopen(fd, "w") as fh:
+                fh.write(encoded)
+                fh.flush()
+                os.fsync(fh.fileno())
+        except BaseException:
+            try:
+                tmp.unlink()
+            except OSError:
+                pass
+            raise
+        os.replace(tmp, p)
+        # D20-07: make the rename itself durable before the
+        # caller writes the envelope, still under the lock.
+        _fsync_dir(p)
+        return state
 
 
 def signed_payload(bundle, bundle_sha256, manifest_sha256,
@@ -733,6 +941,12 @@ def _installer_pin_slots(installer_path=None):
     and attribute/subscript stores naming a slot.  Module-executed scope also
     refuses any getattr/importlib/builtins name and any
     attribute/subscript access on a slot itself.  Slot
+    Phase 19 D19-02: the name `frozenset` is protected like a
+    slot -- any module-level binding of it (def/class/import/
+    assign/walrus/for/with/except/match/type-alias, global
+    declaration, attribute/subscript store) refuses, since a
+    shadowed frozenset desynchronises the parsed revoked set
+    from the runtime one.  Slot
     literals must be exactly immutable: PINNED_PUBKEYS_HEX
     a tuple literal, REVOKED_KEY_IDS frozenset(...) of a
     tuple/set literal -- list/set literals refuse, so an
@@ -767,6 +981,13 @@ def _installer_pin_slots(installer_path=None):
             "against unreadable pin slots"
             % exc.__class__.__name__) from exc
     slot_names = ("PINNED_PUBKEYS_HEX", "REVOKED_KEY_IDS")
+    # Phase 19 D19-02: `frozenset` itself is protected.  A
+    # module-level def/class/import/assign rebinding it made
+    # REVOKED_KEY_IDS = frozenset((...)) parse as revoked here
+    # while the installer runtime evaluated it to set() -- the
+    # exact desynchronisation A14-A6 exists to prevent.  Every
+    # binding form refused for a slot is refused for frozenset.
+    protected_names = slot_names + ("frozenset",)
     found = {}
 
     def refuse(name, what):
@@ -800,7 +1021,7 @@ def _installer_pin_slots(installer_path=None):
     for node in _ast.walk(tree):
         if isinstance(node, _ast.Global):
             for name in node.names:
-                if name in slot_names:
+                if name in protected_names:
                     refuse(name, "is declared global")
         elif isinstance(node, _ast.Name) and isinstance(
                 node.ctx, _ast.Load) \
@@ -817,7 +1038,7 @@ def _installer_pin_slots(installer_path=None):
                        "installer (dynamic rebind cannot "
                        "be audited statically)")
             if isinstance(node.ctx, (_ast.Store, _ast.Del)) \
-                    and node.attr in slot_names:
+                    and node.attr in protected_names:
                 refuse(node.attr,
                        "is stored/deleted as an attribute "
                        "somewhere in the installer, not "
@@ -826,7 +1047,7 @@ def _installer_pin_slots(installer_path=None):
             if isinstance(node.ctx, (_ast.Store, _ast.Del)) \
                     and isinstance(node.slice,
                                    _ast.Constant) \
-                    and node.slice.value in slot_names:
+                    and node.slice.value in protected_names:
                 refuse(node.slice.value,
                        "is stored/deleted by subscript "
                        "somewhere in the installer, not "
@@ -861,7 +1082,7 @@ def _installer_pin_slots(installer_path=None):
                     node.args[1], _ast.Constant) \
                 and node.args[1].value in (
                     _BANNED_NAMES + _BANNED_ATTRS
-                    + slot_names):
+                    + protected_names):
             refuse(str(node.args[1].value),
                    "is fetched via getattr somewhere in "
                    "the installer (dynamic rebind cannot "
@@ -905,7 +1126,7 @@ def _installer_pin_slots(installer_path=None):
             return
         if isinstance(node, _ast.NamedExpr):
             if isinstance(node.target, _ast.Name) and \
-                    node.target.id in slot_names:
+                    node.target.id in protected_names:
                 refuse(node.target.id,
                        "is rebound by a walrus assignment, "
                        "not one plain top-level assignment")
@@ -921,7 +1142,7 @@ def _installer_pin_slots(installer_path=None):
             return
         if isinstance(node, _ast.Attribute):
             if isinstance(node.ctx, (_ast.Store, _ast.Del)) \
-                    and node.attr in slot_names:
+                    and node.attr in protected_names:
                 refuse(node.attr,
                        "is stored/deleted as an attribute, "
                        "not one plain top-level assignment")
@@ -947,7 +1168,7 @@ def _installer_pin_slots(installer_path=None):
         if isinstance(node, _ast.Subscript):
             if isinstance(node.ctx, (_ast.Store, _ast.Del)) \
                     and isinstance(node.slice, _ast.Constant) \
-                    and node.slice.value in slot_names:
+                    and node.slice.value in protected_names:
                 refuse(node.slice.value,
                        "is stored/deleted by subscript, not "
                        "one plain top-level assignment")
@@ -966,7 +1187,7 @@ def _installer_pin_slots(installer_path=None):
                     node.func.id in ("setattr", "delattr"):
                 for arg in node.args:
                     if isinstance(arg, _ast.Constant) and \
-                            arg.value in slot_names:
+                            arg.value in protected_names:
                         refuse(arg.value,
                                "is set/deleted via %s, not one "
                                "plain top-level assignment"
@@ -1022,13 +1243,13 @@ def _installer_pin_slots(installer_path=None):
             bound = getattr(child, "name", None)
             if namespace == "module" and isinstance(
                     child, (_ast.MatchAs, _ast.MatchStar)) \
-                    and bound in slot_names:
+                    and bound in protected_names:
                 refuse(bound,
                        "is bound by a match pattern, not one "
                        "plain top-level assignment")
             if namespace == "module" and isinstance(
                     child, _ast.MatchMapping) and \
-                    child.rest in slot_names:
+                    child.rest in protected_names:
                 refuse(child.rest,
                        "is bound by a match pattern, not one "
                        "plain top-level assignment")
@@ -1041,7 +1262,7 @@ def _installer_pin_slots(installer_path=None):
         module = namespace == "module"
         if isinstance(node, (_ast.FunctionDef,
                              _ast.AsyncFunctionDef)):
-            if module and node.name in slot_names:
+            if module and node.name in protected_names:
                 refuse(node.name,
                        "is rebound by a function definition, "
                        "not one plain top-level assignment")
@@ -1051,7 +1272,7 @@ def _installer_pin_slots(installer_path=None):
             # that a module-level call/decorator runs.
             return
         if isinstance(node, _ast.ClassDef):
-            if module and node.name in slot_names:
+            if module and node.name in protected_names:
                 refuse(node.name,
                        "is rebound by a class definition, "
                        "not one plain top-level assignment")
@@ -1076,6 +1297,11 @@ def _installer_pin_slots(installer_path=None):
             names = []
             for target in node.targets:
                 names += target_names(target)
+            if module and "frozenset" in names:
+                refuse("frozenset",
+                       "is rebound by assignment; the "
+                       "REVOKED_KEY_IDS frozenset(...) literal "
+                       "cannot be trusted statically")
             hits = [n for n in names if n in slot_names]
             walk_expr(node.value)
             for target in node.targets:
@@ -1132,7 +1358,7 @@ def _installer_pin_slots(installer_path=None):
             return
         if isinstance(node, (_ast.AugAssign, _ast.AnnAssign)):
             hits = [n for n in target_names(node.target)
-                    if n in slot_names]
+                    if n in protected_names]
             if module and hits:
                 refuse(hits[0],
                        "uses %s, not one plain top-level "
@@ -1145,7 +1371,7 @@ def _installer_pin_slots(installer_path=None):
         if isinstance(node, _ast.Delete):
             for target in node.targets:
                 hits = [n for n in target_names(target)
-                        if n in slot_names]
+                        if n in protected_names]
                 if module and hits:
                     refuse(hits[0],
                            "is deleted at module level, not "
@@ -1158,7 +1384,7 @@ def _installer_pin_slots(installer_path=None):
                 for alias in node.names:
                     bound = alias.asname or \
                         alias.name.split(".")[0]
-                    if bound in slot_names:
+                    if bound in protected_names:
                         refuse(bound,
                                "is bound by an import, not one "
                                "plain top-level assignment")
@@ -1173,14 +1399,14 @@ def _installer_pin_slots(installer_path=None):
                                "import, not one plain "
                                "top-level assignment")
                     bound = alias.asname or alias.name
-                    if bound in slot_names:
+                    if bound in protected_names:
                         refuse(bound,
                                "is bound by a from-import, not "
                                "one plain top-level assignment")
             return
         if isinstance(node, (_ast.For, _ast.AsyncFor)):
             hits = [n for n in target_names(node.target)
-                    if n in slot_names]
+                    if n in protected_names]
             if module and hits:
                 refuse(hits[0],
                        "is bound by a for target, not one "
@@ -1197,7 +1423,7 @@ def _installer_pin_slots(installer_path=None):
                 if item.optional_vars is not None:
                     hits = [n for n in target_names(
                         item.optional_vars)
-                        if n in slot_names]
+                        if n in protected_names]
                     if module and hits:
                         refuse(hits[0],
                                "is bound by a with target, not "
@@ -1219,7 +1445,7 @@ def _installer_pin_slots(installer_path=None):
         type_alias = getattr(_ast, "TypeAlias", None)
         if type_alias is not None and isinstance(
                 node, type_alias):
-            if module and node.name.id in slot_names:
+            if module and node.name.id in protected_names:
                 refuse(node.name.id,
                        "is bound by a type alias, not one "
                        "plain top-level assignment")
@@ -1233,7 +1459,7 @@ def _installer_pin_slots(installer_path=None):
             elif isinstance(child, _ast.expr):
                 walk_expr(child)
             elif isinstance(child, _ast.ExceptHandler):
-                if module and child.name in slot_names:
+                if module and child.name in protected_names:
                     refuse(child.name,
                            "is bound by an except target, not "
                            "one plain top-level assignment")
@@ -1293,10 +1519,20 @@ def check_signature(sig, zip_path, expected_pub=None,
             or len(expected_pub) != 32):
         return False, ("expected_pub caller input malformed: "
                        "must be 32-byte public key bytes")
-    if expected_fingerprint is not None and not isinstance(
-            expected_fingerprint, str):
-        return False, ("expected_fingerprint caller input "
-                       "malformed: must be a grouped-hex string")
+    if expected_fingerprint is not None:
+        # Phase 19 D19-11: a malformed fingerprint string was
+        # reported as "malformed signature envelope" by the
+        # generic handler below; name the caller input.
+        if not isinstance(expected_fingerprint, str):
+            return False, ("expected_fingerprint caller input "
+                           "malformed: must be a grouped-hex "
+                           "string")
+        try:
+            normalise_fingerprint(expected_fingerprint)
+        except ValueError:
+            return False, ("expected_fingerprint caller input "
+                           "malformed: must be 64 hex chars "
+                           "(grouped sha256 of the public key)")
     try:
         if not isinstance(sig, dict) or set(sig) != {
                 "format", "alg", "key_id", "public_key_b64",
@@ -1496,7 +1732,40 @@ def _write_new_json(path, obj, what):
         except OSError:
             pass
         raise
-    os.replace(tmp, p)
+    # Phase 19 D19-11: os.replace(tmp, p) silently overwrote a
+    # destination created between the existence check above
+    # and the replace, despite the "never silently replace"
+    # refusal.  Hard-link instead: link(2) fails with
+    # FileExistsError if the destination appeared, and the
+    # destination appears atomically with complete contents.
+    # No replace fallback -- a filesystem without hard links
+    # refuses rather than racing.
+    try:
+        os.link(tmp, p)
+    except FileExistsError:
+        try:
+            tmp.unlink()
+        except OSError:
+            pass
+        raise ValueError(
+            "%s %s exists; never silently replace" % (what, p))
+    except OSError as exc:
+        try:
+            tmp.unlink()
+        except OSError:
+            pass
+        raise ValueError(
+            "%s %s could not be created without replacing "
+            "(hard-link refused: %s); refusing"
+            % (what, p, exc.__class__.__name__))
+    try:
+        tmp.unlink()
+    except OSError:
+        pass
+    # D20-07: fsync the parent directory so the link (and
+    # temp unlink) survive a power loss, not just the file
+    # contents fsynced above.
+    _fsync_dir(p)
     return p
 
 
@@ -1518,8 +1787,12 @@ def main(argv=None):
                         "(safe to publish; refuses overwrite)")
     pn = sub.add_parser("pin", help="write a public pin JSON "
                         "for an existing public key")
-    pn.add_argument("--pubkey", required=True,
+    pn.add_argument("--pubkey",
                     help="public key hex/base64/file")
+    pn.add_argument("--key",
+                    help="private seed file to derive the pin "
+                         "from (recovery when keygen --pin-out "
+                         "failed after writing the seed)")
     pn.add_argument("--out", required=True)
     s = sub.add_parser("sign", help="sign a bundle zip")
     s.add_argument("--key", required=True)
@@ -1565,11 +1838,39 @@ def main(argv=None):
                 print("REFUSED: %s exists; never overwrite a key"
                       % out, file=sys.stderr)
                 return 2
-            if args.pin_out and os.path.lexists(args.pin_out):
-                print("REFUSED: pin file %s exists; never "
-                      "overwrite a pin" % args.pin_out,
-                      file=sys.stderr)
-                return 2
+            if args.pin_out:
+                # D20-07: validate the pin destination BEFORE
+                # writing the seed.  Previously a pin failure
+                # (race-created pin, unwritable dir, stale
+                # temp) orphaned a seed with no pin, keygen
+                # refused to re-run over it, and no command
+                # derived a pin from an existing seed.
+                pin_path = Path(args.pin_out)
+                pin_tmp = pin_path.with_name(
+                    pin_path.name + ".tmp")
+                if os.path.lexists(pin_path):
+                    print("REFUSED: pin file %s exists; never "
+                          "overwrite a pin" % args.pin_out,
+                          file=sys.stderr)
+                    return 2
+                if pin_path.resolve() == out:
+                    print("REFUSED: pin file %s is the seed "
+                          "path; pick a different pin path"
+                          % args.pin_out, file=sys.stderr)
+                    return 2
+                if os.path.lexists(pin_tmp):
+                    print("REFUSED: stale pin temp %s exists; "
+                          "inspect it before keygen"
+                          % pin_tmp, file=sys.stderr)
+                    return 2
+                pin_parent = pin_path.parent
+                if not pin_parent.is_dir() or not os.access(
+                        pin_parent, os.W_OK | os.X_OK):
+                    print("REFUSED: pin directory %s is not a "
+                          "writable directory; fix it before "
+                          "keygen so no seed is orphaned"
+                          % pin_parent, file=sys.stderr)
+                    return 2
             seed = secrets.token_bytes(32)
             flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL
             if hasattr(os, "O_NOFOLLOW"):
@@ -1579,6 +1880,7 @@ def main(argv=None):
                 fh.write(seed.hex() + "\n")
                 fh.flush()
                 os.fsync(fh.fileno())
+            _fsync_dir(out)   # D20-07: seed entry durable
             pub = public_key(seed)
             print("private seed: %s (0600, back it up offline; "
                   "losing it = new key + manual re-trust)" % out)
@@ -1587,8 +1889,19 @@ def main(argv=None):
             print("fingerprint (publish out-of-band): %s"
                   % fingerprint(pub))
             if args.pin_out:
-                _write_new_json(args.pin_out, pin_dict(pub),
-                                "pin file")
+                try:
+                    _write_new_json(args.pin_out,
+                                    pin_dict(pub), "pin file")
+                except Exception as exc:
+                    # Race after the pre-check: the seed is
+                    # NOT orphaned -- name the exact recovery.
+                    print("ERROR: pin write failed (%s: %s); "
+                          "the seed at %s is valid -- derive "
+                          "the pin with: pin --key %s --out %s"
+                          % (exc.__class__.__name__, exc, out,
+                             out, args.pin_out),
+                          file=sys.stderr)
+                    return 2
                 print("pin file: %s (public data, publish it "
                       "with the fingerprint)" % args.pin_out)
             print("NOTE: bundles signed with this key are "
@@ -1601,7 +1914,14 @@ def main(argv=None):
                   "Until then bundles stay UNSIGNED.")
             return 0
         if args.cmd == "pin":
-            pub = _read_pub(args.pubkey)
+            if bool(args.pubkey) == bool(args.key):
+                print("REFUSED: pin needs exactly one of "
+                      "--pubkey or --key (seed file)",
+                      file=sys.stderr)
+                return 2
+            # D20-07 seed->pin recovery path.
+            pub = public_key(_read_seed(args.key)) \
+                if args.key else _read_pub(args.pubkey)
             _write_new_json(args.out, pin_dict(pub), "pin file")
             print("pin file: %s (key %s, fingerprint %s)"
                   % (args.out, key_id(pub), fingerprint(pub)))

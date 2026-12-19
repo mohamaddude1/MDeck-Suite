@@ -267,8 +267,8 @@ class TestNativeAuditTextualGates(unittest.TestCase):
 
     def test_m6_and_cmake_gate_needles_all_present(self):
         audit = nr.audit_native()
-        self.assertEqual(len(audit["makefile_gates"]), 24)  # +2 P17
-        self.assertEqual(len(audit["cmake_gates"]), 17)  # +4 P17
+        self.assertEqual(len(audit["makefile_gates"]), 28)  # +2 P17, +4 P19
+        self.assertEqual(len(audit["cmake_gates"]), 23)  # +4 P17, +1 P18, +5 P19
         for gates in (audit["makefile_gates"],
                       audit["cmake_gates"]):
             self.assertTrue(

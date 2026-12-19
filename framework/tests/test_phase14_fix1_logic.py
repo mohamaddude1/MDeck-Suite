@@ -476,9 +476,9 @@ class TestL2L3L4L5(unittest.TestCase):
 
     def test_manifest_phase_and_bundle_prose_current(self):
         m = writeops.feature_manifest()
-        self.assertEqual(m["phase"], 15)  # Phase 15 integration
+        self.assertEqual(m["phase"], 19)  # Phase 19 integration
         src = (FW / "mdeck" / "writeops.py").read_text()
-        self.assertIn("9.3.13-rc1", src)  # Phase 15 integration
+        self.assertIn("9.3.17-rc1", src)  # Phase 18 integration
         self.assertNotIn("9.3.9-rc1", src)
 
 

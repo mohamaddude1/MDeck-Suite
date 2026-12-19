@@ -386,16 +386,30 @@ class TestL2L3Flm(unittest.TestCase):
         gate = VehicleGate(t=huge, park=True, speed_kmh=0,
                            ignition_on=True, engine_on=False)
         sg = StrobeGate()
-        self.assertTrue(sg.start(gate, huge,
+        # RCD19-05: the 1e12 clock-domain bound now
+        # applies at start too, so an absurd finite
+        # clock refuses instead of returning running
+        # (previously start succeeded and only the FLM
+        # _now_ms path handed back).
+        ok, why = sg.start(gate, huge,
+                           confirm="strobe:start")
+        self.assertFalse(ok)
+        self.assertIn("clock invalid", why)
+        self.assertEqual(sg.state, "idle")
+        # A running strobe stepping to a huge clock
+        # hands back (FLM stop in the hand-back set),
+        # never crashes or holds outputs.
+        self.assertTrue(sg.start(GATE, NOW,
                                  confirm="strobe:start")[0])
-        sg.open_session(f90logic.FLM_LEFT, gate, huge)
+        sg.open_session(f90logic.FLM_LEFT, GATE, NOW)
         ok, why, acts = sg.flm_element("left", "high", 100,
                                        gate, huge)
         self.assertFalse(ok)
         self.assertIn("clock", why)
-        self.assertEqual([a.payload for a in acts],
-                         [b"\x31\x02\x30\x00"])
-        self.assertTrue(acts[0].handback)
+        self.assertIn(b"\x31\x02\x30\x00",
+                      [a.payload for a in acts])
+        self.assertTrue(any(a.handback for a in acts))
+        self.assertEqual(sg.state, "handing-back")
         ok, why, acts = sg.flm_timeout("left", huge)
         self.assertFalse(ok)
         self.assertEqual([a.payload for a in acts],
@@ -517,7 +531,7 @@ class TestA3SigningSidecar(unittest.TestCase):
         sign = load_module("mdeck_sign_phase13",
                            FW / "signing" / "mdeck_sign.py")
         slim = (FW / "installable-routes" / "dist"
-                / "mdeck-suite-9.3.13-rc1-slim.zip")
+                / "mdeck-suite-9.3.17-rc1-slim.zip")
         if not slim.is_file():
             self.skipTest("canonical slim bundle absent")
         with tempfile.TemporaryDirectory() as td:
@@ -528,9 +542,9 @@ class TestA3SigningSidecar(unittest.TestCase):
             err = io.StringIO()
             with redirect_stderr(err):
                 manifest = sign.validate_real_bundle(
-                    copy, "mdeck-suite-9.3.13-rc1-slim")
+                    copy, "mdeck-suite-9.3.17-rc1-slim")
             self.assertEqual(manifest["bundle"],
-                             "mdeck-suite-9.3.13-rc1-slim")
+                             "mdeck-suite-9.3.17-rc1-slim")
             self.assertNotIn("sidecar", err.getvalue())
 
     def test_ceremony_wording_not_out_of_band_sidecar(self):

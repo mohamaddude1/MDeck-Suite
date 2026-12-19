@@ -69,12 +69,16 @@ class TestAdapterParity(unittest.TestCase):
                                          now_ms=int(t * 1000),
                                          pacer=w.FlmPacer())
                 self.assertEqual(pairs(acts), wpairs(step))
-        # timed high == workers timed frame; end ticks=1 too
-        ok, _, acts = s.timed_function(0x05, 50, GATE, NOW)
+        # timed high == workers timed frame; end ticks=1 too.
+        # Phase 19 D19-01: the step clock is monotonic -- use
+        # the advanced t, not NOW (backwards hands back).
+        gate = VehicleGate(t=t, park=True, speed_kmh=0,
+                           ignition_on=True, engine_on=False)
+        ok, _, acts = s.timed_function(0x05, 50, gate, t)
         st, step = w.strobe_step(0x80, 100, 50, 1, 0, 0,
                                  confirm=1, session_mask=0x80)
         self.assertEqual(pairs(acts), wpairs(step))
-        ok, _, acts = s.timed_function(0x05, 1, GATE, NOW)
+        ok, _, acts = s.timed_function(0x05, 1, gate, t)
         self.assertEqual(pairs(acts),
                          wpairs([w.strobe_timed_action(0x05, 1)]))
         # sessions == workers sessions for the full mask

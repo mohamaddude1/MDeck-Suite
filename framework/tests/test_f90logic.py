@@ -529,6 +529,11 @@ class Strobe(unittest.TestCase):
             self.s.timed_end_result(fn, True, 2)
         for ecu in list(self.s.awaiting_flm):
             self.s.flm_stop_result(ecu, True, 2)
+        # Phase 19 D19-11: session defaults are tracked too;
+        # not clean until they are confirmed.
+        self.assertFalse(self.s.zero_held)
+        for ecu in list(self.s.awaiting_session):
+            self.s.session_default_result(ecu, True, 2)
         self.assertTrue(self.s.zero_held)
         self.assertEqual(self.s.state, "stopped")
         # Repeated STOP re-emits the full stop-all hand-back

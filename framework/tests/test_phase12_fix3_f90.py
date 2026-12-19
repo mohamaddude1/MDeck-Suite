@@ -266,7 +266,7 @@ class TestMediums(unittest.TestCase):
 
     def test_manifest_273_absent(self):
         m = writeops.feature_manifest()
-        self.assertEqual((m["format"], m["phase"]), (2, 15))  # Phase 15 integration
+        self.assertEqual((m["format"], m["phase"]), (2, 19))  # Phase 19 integration
         f273 = [f for f in m["features"] if f["connector"] == 273][0]
         self.assertIn("ABSENT", f273["tier"])
         self.assertEqual({f["connector"] for f in m["features"]},
