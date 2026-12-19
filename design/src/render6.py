@@ -102,7 +102,7 @@ def i_shell(step, title, sub, chip='NBTevo_W20204I', chip_col=OK):
             -1: ('Stopped safely.', 'Nothing was changed.')}[step]
     txt(d, 80, 692, foot[0], SB(15), MUT)
     txt(d, 80, 716, foot[1], SB(15), MUT)
-    txt(d, 80, 552, 'Bundle 9.3.13-rc1', B(16), TXT)
+    txt(d, 80, 552, 'Bundle 9.3.17-rc1', B(16), TXT)
     txt(d, 80, 578, 'slim 8.9 MB · 120 entries', SB(16), MUT)
     txt(d, 80, 604, 'full 18.7 MB · 215 entries', SB(16), MUT)
     txt(d, 80, 636, 'NBT-AAD foreign', SB(16), MUT)
@@ -241,7 +241,7 @@ def inst_backup():
     txt(d, 416, 532, 'SSH must already be unlocked by your tooling — MDeck does not open SSH; no Enavevo route. Stop if not.', SB(16), WARN)
     for i, s in enumerate(['Parked, charger on. Sidecar verified. ENET in, temporary SSH.',
                            'Stamp gateway-ip.txt EXCEPT HealthOwlFS/ExhaustOwl keep "auto".',
-                           'After copy: chmod 755 *-qnx / fsrender / *.sh, read back sha256.']):
+                           'After copy: chmod 755 *-qnx / fsrender / *.sh / *.so, read back sha256.']):
         d.ellipse([388 * R.S, (572 + i * 32) * R.S, 400 * R.S, (584 + i * 32) * R.S], fill=ACC)
         txt(d, 416, 564 + i * 32, s, SB(16), MUT)
     # C11-02: safe default Back; Start visible-disabled until the
@@ -342,7 +342,7 @@ HBACK = (196, 386, 420, 474)     # 224x88
 def hu_shell(step, title, status='First run'):
     R.W, R.H, R.S = 1440, 540, 3
     im, d = canvas(); header(d, 'MDeck  ›  First run', status)
-    left_rail(d, f'{step}/5', ['first run', 'tap or rotate'])
+    left_rail(d, f'{step}/5', ['first run', 'rotate · tap?'])
     rr(d, (196, 64, 1140, 486), 20, fill=PANEL, outline=LINE)
     txt(d, 228, 86, title, XB(38), TXT)
     for i in range(5):  # progress dots, display only
@@ -380,7 +380,7 @@ def hu_footer(d, right, back='step back'):
 def ob_welcome():
     im, d = hu_shell(1, 'Welcome to MDeck')
     hero_art.hero_side_paste(im, (196, 188, 760, 380), S)
-    txt(d, 228, 150, 'Concept guide · bundle 9.3.13-rc1 · 11 apps 260–270 · '
+    txt(d, 228, 150, 'Concept guide · bundle 9.3.17-rc1 · 11 apps 260–270 · '
         + hero_art.art_short(), SB(16), MUT)
     items = [('Fault codes (264)', 'exact-36 seed shipped · ENET needed'),
              ('Gauges (260)', 'shipped: right bank 0x12 only'),
@@ -392,23 +392,24 @@ def ob_welcome():
         txt(d, 832, y + 30, b, SB(15), MUT)
     hu_btn(d, HBACK, 'Skip guide')
     hu_btn(d, NEXT, 'Start  ›', primary=True, focused=True)
-    hu_footer(d, 'Guide concept · not in bundle · '
-              + hero_art.footer_caption(), back='exits guide')
+    hu_footer(d, 'Not in bundle · ' + hero_art.footer_caption(),
+              back='exits guide')
     save_as(im, '21-onboard-welcome.png', 1440, 540)
 
 def ob_touch():
-    im, d = hu_shell(2, 'Tap, or turn the dial')
+    im, d = hu_shell(2, 'Tap? or turn the dial')
     demo = (196, 150, 640, 330)   # 444x180 tap target
     rr(d, demo, 18, fill=PANEL2, outline=LINE)
-    txt(d, 418, 196, 'Tap me', XB(34), TXT, anchor='ma')
+    txt(d, 418, 196, 'Tap? me', XB(34), TXT, anchor='ma')
     txt(d, 418, 248, 'demo only · design zone x180..1140', SB(15), WARN, anchor='ma')
     txt(d, 418, 274, 'touch UNVERIFIED on W20204I', SB(15), WARN, anchor='ma')
-    txt(d, 676, 160, 'Touch', XB(22), TXT)
-    txt(d, 676, 192, 'Tap an entry to open it.', SB(17), MUT)
+    txt(d, 676, 160, 'Touch — UNVERIFIED', XB(22), TXT)
+    txt(d, 676, 192, 'Tap? an entry to open it (if touch works).', SB(17), MUT)
     txt(d, 676, 224, 'Native concept: ring follows finger.', SB(17), MUT)
     txt(d, 676, 262, 'Controller — proven path', XB(22), TXT)
     txt(d, 676, 294, 'Proven key row x316..1124 only.', SB(17), WARN)
-    txt(d, 676, 326, 'Rotate ring. Press = tap. Back = step.', SB(17), MUT)
+    txt(d, 676, 326, 'Rotate ring. Press = tap?. Back = step.', SB(17), MUT)
+    txt(d, 676, 358, 'Footer Tap? = touch UNVERIFIED.', SB(15), WARN)
     hu_btn(d, HBACK, '‹  Back')
     hu_btn(d, NEXT, 'Next  ›', primary=True, focused=True)
     hu_footer(d, 'Guide concept · controller is the proven path')
@@ -474,7 +475,7 @@ def ob_accent():
 def ob_done():
     im, d = hu_shell(5, 'Guide done (example)', 'Guide concept')
     hero_art.hero_side_paste(im, (196, 188, 760, 380), S)
-    txt(d, 228, 150, 'M5 F90 pre-LCI · twin DME · bundle 9.3.13-rc1 · '
+    txt(d, 228, 150, 'M5 F90 pre-LCI · twin DME · bundle 9.3.17-rc1 · '
         + hero_art.art_short(), SB(17), MUT)
     items = [('Gauges first (260)', 'right bank 0x12 only in shipped bundle'),
              ('Strobe (parked only) (265)', 'gates OFF — park first, every time'),
@@ -486,8 +487,7 @@ def ob_done():
         txt(d, 832, y + 30, b, SB(15), MUT)
     hu_btn(d, HBACK, 'Accent again')
     hu_btn(d, NEXT, 'Open Gauges  ›', primary=True, focused=True)
-    hu_footer(d, 'Guide concept · not in bundle · '
-              + hero_art.footer_caption())
+    hu_footer(d, 'Not in bundle · ' + hero_art.footer_caption())
     save_as(im, '25-onboard-done.png', 1440, 540)
 
 if __name__ == '__main__':

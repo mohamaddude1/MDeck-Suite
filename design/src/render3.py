@@ -45,7 +45,7 @@ def launcher3():
         txt(d,x+24,y+70,name,XB(26),TXT)
         txt(d,x+24,y+104,stat,B(15),ACC if i==0 else MUT)
         if i==0: focus(d,box,18)
-    rail(d,[('Oil (example)','104°',WARN),('Faults (example)','2 present',FAULT),
+    rail(d,[('Oil (example)','104°C',WARN),('Faults (example)','2 present',FAULT),
             ('NBT-AAD foreign (ex.)','Detection only',WARN)])
     footer(d,[('Tap','open'),('Rotate','choose'),('Press','open'),('Back','return')],'Native concept · not shipped menus · example values')
     save(im,'01-launcher.png')
@@ -93,7 +93,7 @@ def launch():
     bigbtn(d,(196,352,556,440),'Arm timer',sub='primary · parked only',primary=True)
     bigbtn(d,(570,352,722,440),'Reset',sub='session')
     bigbtn(d,(880,352,1140,440),'Back',sub='home')
-    rail(d,[('Gear (example)','P',WARN),('Speed (example)','0 km/h',WARN),('Oil (example)','104°',WARN)])
+    rail(d,[('Gear (example)','P',WARN),('Speed (example)','0 km/h',WARN),('Oil (example)','104°C',WARN)])
     footer(d,[('Tap','choose'),('Rotate','choose'),('Press','choose'),('Back','home')],'Example times · parked setup only')
     save(im,'10-launch.png')
 
@@ -136,7 +136,7 @@ def strobe():
     bigbtn(d,(196,352,556,440),'Start',enabled=False,sub='park to enable',primary=True)
     bigbtn(d,(570,352,722,440),'Back',focused=True)
     rail(d,[('Shipped gate','OFF — no interlock',FAULT),('Hand-back','STOP in app',ACC),('Pattern','—',DIM)])
-    footer(d,[('Tap','choose'),('Rotate','choose'),('Press','choose'),('Back','home')],'Example · menu says parked only · shipped gates OFF, no interlock')
+    footer(d,[('Tap','explains'),('Press','home'),('Back','home')],'Example · menu says parked only · shipped gates OFF, no interlock')
     save(im,'11-strobe.png')
 
 def service():
@@ -160,7 +160,7 @@ def updates():
     im,d=shell('Home  ›  Updates','Future · 273 reserved',WARN)
     txt(d,110,110,'273',XB(34),ACC,anchor='ma'); txt(d,110,154,'reserved',SB(15),MUT,anchor='ma')
     txt(d,228,88,'Updates',XB(40),TXT)
-    rows=[('MDeck Suite','9.3.13-rc1 slim/full · no update check in v1',WARN),('NBT-AAD foreign','via NBTApps · detection only · not updated by MDeck',WARN),
+    rows=[('MDeck Suite','9.3.17-rc1 slim/full · no update check in v1',WARN),('NBT-AAD foreign','via NBTApps · detection only · not updated by MDeck',WARN),
           ('Last check','never · no check in v1',MUT)]
     for i,(n,v,c) in enumerate(rows):
         y=156+i*62
@@ -170,7 +170,7 @@ def updates():
     bigbtn(d,(196,352,556,440),'Check now',enabled=False,sub='future · explains, installs nothing',primary=True)
     bigbtn(d,(570,352,722,440),'Back',focused=True)
     rail(d,[('Install','Parked only',WARN),('While driving','Never',ACC),('Rollback (example)','Kept',WARN)])
-    footer(d,[('Tap','choose'),('Rotate','choose'),('Press','explains'),('Back','home')],'Nothing installs while driving')
+    footer(d,[('Tap','explains'),('Press','home'),('Back','home')],'Nothing installs while driving')
     save(im,'13-updates.png')
 
 if __name__=='__main__':

@@ -70,10 +70,27 @@ def footer(d,hints,right=''):
     # no filled/outline chips (chips read as dead tap targets below
     # the 76px floor and outside the design zone). Keys bold, values
     # muted, dot-separated; nothing here is in TARGETS.
+    # Phase 18 touch truth: proven controller keys first; Tap
+    # demoted last and drawn Tap? in warn -- touch beyond the
+    # proven key row x316..1124 is UNVERIFIED (49/92 targets outside
+    # it), so the legend must not present tap as equal to Rotate/
+    # Press. Screen 22 defines the '?' on screen. Fix2 (C18-02):
+    # no Swipe hint is advertised anywhere -- 02/08 paging has no
+    # Prev/Next tap targets, so Rotate pages and Press acts on the
+    # centre card; the transform still demotes a future Swipe hint
+    # if Prev/Next targets ever land (checker bans the hint until then).
+    touch_keys = ('Tap', 'Swipe')
+    hints = ([h for h in hints if h[0] not in touch_keys]
+             + [h for h in hints if h[0] in touch_keys])
     x=38
     txt(d,x,H-38,'DISPLAY ONLY',XB(15),WARN); x+=tw(d,'DISPLAY ONLY',XB(15))+18
     for i,(k,v) in enumerate(hints):
-        txt(d,x,H-38,k,B(15),TXT); x+=tw(d,k,B(15))+8
+        if k in touch_keys:
+            k = k + '?'
+            txt(d,x,H-38,k,B(15),WARN)
+        else:
+            txt(d,x,H-38,k,B(15),TXT)
+        x+=tw(d,k,B(15))+8
         txt(d,x,H-38,v,SB(15),MUT); x+=tw(d,v,SB(15))
         if i<len(hints)-1:
             txt(d,x,H-38,'  ·  ',SB(15),DIM); x+=tw(d,'  ·  ',SB(15))
@@ -227,7 +244,7 @@ def launcher():
     txt(d,196,438,'34 clear',B(17),OK); txt(d,292,438,'·',B(17),DIM)
     txt(d,312,438,'2 faults',B(17),FAULT)
     tiles=[('boost','Boost','18.4 / 18.1 psi'),('scan','Full Scan','2 faults · 36 ECUs'),
-           ('live','Live Data','Oil 104° · ready'),('play','AirPlay','Ready'),
+           ('live','Live Data','Oil 104°C · ready'),('play','AirPlay','Ready'),
            ('tools','Tools','Save / pull'),('gear','Settings','M Dark')]
     for i,(k,name,stat) in enumerate(tiles):
         col,row=i%3,i//3; x=662+col*250; y=64+row*216; box=(x,y,x+236,y+202)
@@ -257,15 +274,15 @@ def boost():
     gauge(d,(870,64,1402,486),'RIGHT BANK','0x12',18.1)
     rr(d,(590,64,850,486),20,fill=PANEL,outline=LINE)
     txt(d,720,104,'BANKS',XB(15),MUT,anchor='ma',spacing=3)
-    txt(d,720,132,'Δ 0.3',XB(56),OK,anchor='ma')
+    txt(d,720,132,'Δ 0.3 psi',XB(56),OK,anchor='ma')
     txt(d,720,202,'Matched · lower 18.1 psi',B(18),MUT,anchor='ma')
     line(d,[(640,258),(800,258)],LINE,2)
     txt(d,720,282,'4,850',XB(44),TXT,anchor='ma')
     txt(d,720,338,'rpm · Gear 4',SB(16),MUT,anchor='ma')
-    txt(d,720,396,'104° / 96°',XB(30),TXT,anchor='ma')
+    txt(d,720,396,'104°C / 96°C',XB(30),TXT,anchor='ma')
     txt(d,720,438,'Oil / coolant',SB(15),MUT,anchor='ma')
     focus(d,(590,64,850,486),20)
-    footer(d,[('Tap','hold peak'),('Swipe','page'),('Rotate','page'),('Back','home')],'Example values · shipped 260 = right bank 0x12 only')
+    footer(d,[('Tap','hold peak'),('Rotate','page'),('Press','hold peak'),('Back','home')],'Example values · shipped 260 = right bank 0x12 only')
     save(im,'02-boost.png')
 
 ECUS=['DME R','DME L','EGS','LMV','GSD','GWS','DSC','EPS','VDP',
@@ -287,7 +304,7 @@ def fullscan():
         if bad: rr(d,(x,y+12,x+5,y+64),2,fill=FAULT)  # fault bar, not a focus ring
         txt(d,x+14,y+9,name,XB(17),FAULT if bad else TXT)
         txt(d,x+14,y+42,faults[name] if bad else 'clear',MO(14) if bad else SB(14),FAULT if bad else OK)
-    footer(d,[('Tap','module'),('Swipe','faults'),('Rotate','module'),('Press','open')],'Read-only · nothing cleared')
+    footer(d,[('Tap','module'),('Rotate','module'),('Press','open'),('Back','home')],'Read-only · nothing cleared')
     save(im,'03-fullscan.png')
 
 def livedata():
@@ -303,7 +320,7 @@ def livedata():
         rr(d,(x+30,y+158,x+410,y+170),6,fill=(35,48,64))
         rr(d,(x+30,y+158,x+30+380*frac,y+170),6,fill=ACC)
         if i==0: focus(d,box,20)
-    footer(d,[('Tap','graph'),('Swipe','page'),('Rotate','value'),('Back','home')],'Warm · ready')
+    footer(d,[('Tap','graph'),('Rotate','value'),('Press','graph'),('Back','home')],'Warm · ready')
     save(im,'04-livedata.png')
 
 def settings():
@@ -348,7 +365,7 @@ def scan_progress():
     txt(d,38,66,'Scanning',XB(44),TXT)
     txt(d,330,82,'23 / 36',XB(24),ACC)
     rr(d,(1130,60,1402,136),16,fill=PANEL,outline=LINE)
-    txt(d,1158,84,'Cancel',XB(22),TXT); txt(d,1376,90,'tap / press ›',SB(15),MUT,anchor='ra')
+    txt(d,1158,84,'Cancel',XB(22),TXT); txt(d,1376,90,'press ›',SB(15),MUT,anchor='ra')
     focus(d,(1130,60,1402,136),16)
     for i,name in enumerate(ECUS):
         col,row=i%9,i//9; x=38+col*152; y=148+row*82; box=(x,y,x+140,y+76)
@@ -379,8 +396,8 @@ def fault_detail():
         if bad: rr(d,(662,y+16,667,y+80),2,fill=FAULT)
         txt(d,694,y+26,n,XB(26),FAULT if bad else TXT)
         txt(d,1370,y+32,c,MO(18) if bad else B(18),FAULT if bad else OK,anchor='ra')
-    txt(d,662,412,'Swipe for full list · 36 ECUs',SB(16),DIM)
-    footer(d,[('Tap','module'),('Swipe','list'),('Rotate','module'),('Back','scan')],'Nothing cleared')
+    txt(d,662,412,'34 others opens full list · 36 ECUs',SB(16),DIM)
+    footer(d,[('Tap','module'),('Rotate','module'),('Press','open'),('Back','scan')],'Nothing cleared')
     save(im,'07-fault-detail.png')
 def boost_warning():
     im,d=canvas(); header(d,'Home  ›  Gauges','Native concept · example',WARN)
@@ -388,15 +405,15 @@ def boost_warning():
     gauge(d,(870,64,1402,486),'RIGHT BANK','0x12',16.2)
     rr(d,(590,64,850,486),20,fill=(46,32,18),outline=LINE,width=1)
     txt(d,720,104,'BANKS',XB(15),MUT,anchor='ma',spacing=3)
-    txt(d,720,132,'Δ 3.6',XB(56),WARN,anchor='ma')
+    txt(d,720,132,'Δ 3.6 psi',XB(56),WARN,anchor='ma')
     txt(d,720,202,'Imbalanced',XB(22),WARN,anchor='ma')
     txt(d,720,240,'Right bank low · lower 16.2 psi',SB(16),MUT,anchor='ma')
     line(d,[(640,282),(800,282)],LINE,2)
     txt(d,720,306,'4,850',XB(44),TXT,anchor='ma')
     txt(d,720,362,'rpm · Gear 4',SB(16),MUT,anchor='ma')
-    txt(d,720,420,'104° / 96° · tap to log',B(17),ACC,anchor='ma')
+    txt(d,720,420,'104°C / 96°C · press to log',B(17),ACC,anchor='ma')
     focus(d,(590,64,850,486),20)
-    footer(d,[('Tap','log event'),('Swipe','page'),('Rotate','page'),('Back','home')],'Example · alert threshold UNVERIFIED · shipped 260 single-bank')
+    footer(d,[('Tap','log event'),('Rotate','page'),('Press','log event'),('Back','home')],'Example · alert threshold UNVERIFIED · shipped 260 single-bank')
     save(im,'08-boost-warning.png')
 def status_busy():
     im,d=canvas(); header(d,'Home  ›  Fault codes','Gateway busy',WARN)

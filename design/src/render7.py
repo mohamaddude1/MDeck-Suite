@@ -51,11 +51,23 @@ def header(d, p, crumb, status, dot=None, clock='20:43 ex.'):
 def footer(d, p, hints, right=''):
     # C13-03: plain DISPLAY ONLY legend text, no button-styled chips
     # (see render2.footer). Nothing here is a tap target.
+    # Phase 18 touch truth (mirror render2.footer): proven controller
+    # keys first; Tap demoted last as Tap? in warn (Fix2 C18-02:
+    # no Swipe hint advertised, no Prev/Next tap targets) --
+    # touch beyond proven key row x316..1124 is UNVERIFIED.
+    touch_keys = ('Tap', 'Swipe')
+    hints = ([h for h in hints if h[0] not in touch_keys]
+             + [h for h in hints if h[0] in touch_keys])
     x = 38
     txt(d, x, 502, 'DISPLAY ONLY', XB(15), p['warn'])
     x += tw(d, 'DISPLAY ONLY', XB(15)) + 18
     for i, (k, v) in enumerate(hints):
-        txt(d, x, 502, k, B(15), p['txt']); x += tw(d, k, B(15)) + 8
+        if k in touch_keys:
+            k = k + '?'
+            txt(d, x, 502, k, B(15), p['warn'])
+        else:
+            txt(d, x, 502, k, B(15), p['txt'])
+        x += tw(d, k, B(15)) + 8
         txt(d, x, 502, v, SB(15), p['mut']); x += tw(d, v, SB(15))
         if i < len(hints) - 1:
             txt(d, x, 502, '  ·  ', SB(15), p['dim'])
@@ -118,10 +130,10 @@ def boost_loading():
     header(d, p, 'Home  ›  Gauges', 'Reading…', p['warn'])
     gauge(d, p, (38, 64, 570, 486), 'LEFT BANK', '0x13', None, 'reading')
     gauge(d, p, (870, 64, 1402, 486), 'RIGHT BANK', '0x12', None, 'reading')
-    boost_centre(d, p, 'Δ --', p['dim'], 'Waiting for both banks',
-                 '--', 'rpm · gear', '-- / --', 'Oil / coolant')
-    footer(d, p, [('Tap', 'hold peak'), ('Swipe', 'page'),
-                  ('Rotate', 'page'), ('Back', 'home')],
+    boost_centre(d, p, 'Δ -- psi', p['dim'], 'Waiting for both banks',
+                 '--', 'rpm · gear', '-- / --', 'Oil / coolant °C')
+    footer(d, p, [('Tap', 'hold peak'), ('Rotate', 'page'),
+                  ('Press', 'hold peak'), ('Back', 'home')],
            'Native concept · shipped 260 right bank only')
     save(im, '02-boost-loading.png')
 
@@ -131,10 +143,10 @@ def boost_stale():
     header(d, p, 'Home  ›  Gauges', 'Left bank stale', p['warn'])
     gauge(d, p, (38, 64, 570, 486), 'LEFT BANK', '0x13', None, 'no answer')
     gauge(d, p, (870, 64, 1402, 486), 'RIGHT BANK', '0x12', 18.1)
-    boost_centre(d, p, 'Δ --', p['warn'], 'Balance unknown',
-                 '4,850', 'rpm · Gear 4', '104° / 96°', 'Oil / coolant')
-    footer(d, p, [('Tap', 'hold peak'), ('Swipe', 'page'),
-                  ('Rotate', 'page'), ('Back', 'home')],
+    boost_centre(d, p, 'Δ -- psi', p['warn'], 'Balance unknown',
+                 '4,850', 'rpm · Gear 4', '104°C / 96°C', 'Oil / coolant')
+    footer(d, p, [('Tap', 'hold peak'), ('Rotate', 'page'),
+                  ('Press', 'hold peak'), ('Back', 'home')],
            'Example · DME left 0x13 no answer')
     save(im, '02-boost-stale.png')
 
@@ -144,10 +156,10 @@ def boost_day():
     header(d, p, 'Home  ›  Gauges', 'Day concept · example', clock='10:43 ex.')
     gauge(d, p, (38, 64, 570, 486), 'LEFT BANK', '0x13', 18.4)
     gauge(d, p, (870, 64, 1402, 486), 'RIGHT BANK', '0x12', 18.1)
-    boost_centre(d, p, 'Δ 0.3', p['ok'], 'Matched · lower 18.1 psi',
-                 '4,850', 'rpm · Gear 4', '104° / 96°', 'Oil / coolant')
-    footer(d, p, [('Tap', 'hold peak'), ('Swipe', 'page'),
-                  ('Rotate', 'page'), ('Back', 'home')],
+    boost_centre(d, p, 'Δ 0.3 psi', p['ok'], 'Matched · lower 18.1 psi',
+                 '4,850', 'rpm · Gear 4', '104°C / 96°C', 'Oil / coolant')
+    footer(d, p, [('Tap', 'hold peak'), ('Rotate', 'page'),
+                  ('Press', 'hold peak'), ('Back', 'home')],
            'Shipped 260 right bank 0x12 only · Day concept · switch trigger TBD')
     save(im, '02-boost-day.png')
 
@@ -223,7 +235,7 @@ def launcher_day():
     rr(d, (1154, 64, 1402, 486), 20, fill=p['panel'], outline=p['line'])
     txt(d, 1180, 88, 'STATUS', XB(15), p['dim'], spacing=3)
     y = 124
-    for label, val, col in [('Oil (example)', '104°', p['warn']),
+    for label, val, col in [('Oil (example)', '104°C', p['warn']),
                             ('Faults (example)', '2 present', p['fault']),
                             ('NBT-AAD foreign (ex.)', 'Detection only', p['warn'])]:
         txt(d, 1180, y, label, SB(15), p['mut'])
@@ -273,7 +285,7 @@ def livedata_stale():
     rr(d, (1154, 64, 1402, 486), 20, fill=p['bg'], outline=(30,38,50))
     txt(d, 1180, 88, 'STATUS', XB(15), p['dim'], spacing=3)
     y = 124
-    for label, val, col in [('Oil (example)', '104°', p['warn']),
+    for label, val, col in [('Oil (example)', '104°C', p['warn']),
                             ('Boost (example)', 'Stale', p['warn']),
                             ('Face', 'Native concept', p['warn'])]:
         txt(d, 1180, y, label, SB(15), p['mut'])
@@ -379,8 +391,8 @@ def launch_gate():
         txt(d, 1180, y+22, val, B(19), col); y += 86
     txt(d, 1180, 440, 'DISPLAY ONLY', XB(15), p['warn'])
     txt(d, 1180, 464, 'not tappable', SB(15), p['mut'])
-    footer(d, p, [('Tap', 'choose'), ('Rotate', 'choose'),
-                  ('Press', 'choose'), ('Back', 'home')], 'Example · parked only')
+    footer(d, p, [('Tap', 'explains'), ('Press', 'home'),
+                  ('Back', 'home')], 'Example · parked only')
     save(im, '10-launch-gate-moving.png')
 
 # ---- 12 busy: saving diagnostics, other rows inert, Back waits ----
@@ -419,8 +431,8 @@ def service_busy():
         txt(d, 1180, y+22, val, B(19), col); y += 86
     txt(d, 1180, 440, 'DISPLAY ONLY', XB(15), p['warn'])
     txt(d, 1180, 464, 'not tappable', SB(15), p['mut'])
-    footer(d, p, [('Tap', 'wait'), ('Rotate', 'row'),
-                  ('Press', 'wait'), ('Back', 'waits, then home')],
+    footer(d, p, [('Tap', 'wait'), ('Press', 'wait'),
+                  ('Back', 'waits, then home')],
            'Example state · one job at a time')
     save(im, '12-service-busy.png')
 

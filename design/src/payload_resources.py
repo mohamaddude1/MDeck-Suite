@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Phase 10: MDeck UI resources that upstream payloads can accept WITHOUT
 a QNX compile, generated into design/payload-resources/ as design
-inputs. Phase 16 truth: bundle 9.3.13-rc1 ships a motif-free
+inputs. Phase 19 truth: bundle 9.3.17-rc1 ships a motif-free
 derivative picture/previews (builder hash-pinned, generated in
 framework/installable-routes/assets/); the files generated here are
 the motif-free design inputs, not the shipped files. Regenerating here
@@ -131,7 +131,7 @@ def preview(folder, name, conn, size, mode):
     return data
 
 if __name__ == '__main__':
-    manifest = {'bundle_target': '9.3.13-rc1 slim/full: shipped '
+    manifest = {'bundle_target': '9.3.17-rc1 slim/full: shipped '
                                   'extras-usb/mtools-picture.png is the '
                                   'motif-free derivative sha256 '
                                   'f12c3ff2851e4d8b77c39f1e0f1c87326c637f430de4a966c38b8225d9bd5530 '

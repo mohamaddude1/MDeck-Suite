@@ -20,7 +20,7 @@ GX, GY, DX, DY, CW, CH = 196, 64, 319, 218, 306, 204
 
 def livedata():
     im, d = canvas(); header(d, 'Home  ›  Live Data', 'Mock · no connector', WARN)
-    left_rail(d, 'Mock', ['6 values', 'tap = graph', 'no connector'])
+    left_rail(d, 'Mock', ['6 values', 'tap? = graph', 'no connector'])
     for i, (name, val, unit, full) in enumerate(ITEMS):
         col, row = i % 3, i // 3
         x, y = GX + col * DX, GY + row * DY
@@ -37,7 +37,7 @@ def livedata():
         txt(d, x + CW - 26, y + 172, f'{full:g} {unit}', SB(15), MUT, anchor='ra')
         if i == 0:
             focus(d, box, 20)
-    rail(d, [('Oil (example)', '104°', WARN), ('Boost (example)', '18.4 psi', TXT),
+    rail(d, [('Oil (example)', '104°C', WARN), ('Boost (example)', '18.4 psi', TXT),
              ('Face', 'Native concept', WARN)])
     footer(d, [('Tap', 'graph'), ('Rotate', 'value'), ('Press', 'graph'),
                ('Back', 'home')], 'Mock values · no connector · scalings unverified')

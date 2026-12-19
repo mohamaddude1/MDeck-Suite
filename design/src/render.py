@@ -1,7 +1,21 @@
 #!/usr/bin/env python3
-"""Render the 1440x540 ID6 mock screens (mirrors the HTML/CSS in this folder).
-Headless Chromium on this box refuses to start, so Pillow renders the same
-layout at 2x and downscales. No copied assets: car is drawn from points."""
+"""HISTORICAL Phase-1 render -- retired, do not run (RCD19-01).
+
+This was the Phase-1 1440x540 mock renderer (mirroring the
+Phase-1 HTML/CSS in this folder).  Its geometry, tile set,
+defaults and units are stale (bare degree, Boost focused);
+running it would overwrite current 01-04 finals.  Current
+finals are render3-render7 (+ render_day/render_states11);
+render2 is a library + historical rounds.  The guard below
+refuses execution/import exactly so this file can never
+silently overwrite a current screen; it is kept only as
+Phase-1 source history.  Checker legacy_mirror_issues
+pins the guard + historical label.
+"""
+raise SystemExit(
+    'render.py: historical Phase-1 geometry, retired '
+    '(RCD19-01); use render3-7 for finals, render2 for '
+    'historical rounds')
 from PIL import Image, ImageDraw, ImageFont, ImageFilter
 import math, os
 
@@ -208,7 +222,7 @@ gauge(38,"LEFT BANK","0x13",18.4,ACC,"31°C")
 gauge(900,"RIGHT BANK","0x12",18.1,ML,"32°C")
 for i,(lab,val,sub,col) in enumerate([("BANK BALANCE","Δ 0.3 psi","Banks matched",OK),
         ("ENGINE SPEED","4,850 rpm","Gear 4 · M xDrive",TEXT),
-        ("OIL / COOLANT","104° / 96°C","Fully warm",TEXT)]):
+        ("OIL / COOLANT","104°C / 96°C","Fully warm",TEXT)]):
     y0=78+i*140; c.card([560,y0,880,y0+128])
     c.t(584,y0+20,lab,13,DIM,"ExtraBold",spacing=2)
     c.t(584,y0+42,val,36,col,"ExtraBold")

@@ -58,7 +58,7 @@ def updates_explains():
     txt(d, 256, 168, 'Check now explains only.', XB(24), WARN)
     txt(d, 256, 206, 'No update channel in v1 (273 reserved). Nothing was checked, nothing installs.',
         SB(16), MUT)
-    rows = [('MDeck Suite', '9.3.13-rc1 slim/full · no update check in v1', WARN),
+    rows = [('MDeck Suite', '9.3.17-rc1 slim/full · no update check in v1', WARN),
             ('Last check', 'never · no check in v1', MUT)]
     for i, (n, v, c) in enumerate(rows):
         y = 272 + i * 42
@@ -69,8 +69,8 @@ def updates_explains():
     bigbtn(d, (570, 352, 722, 440), 'Back', focused=True)
     rail(d, [('Install', 'Parked only', WARN),
              ('While driving', 'Never', ACC), ('Rollback (example)', 'Kept', WARN)])
-    footer(d, [('Tap', 'choose'), ('Rotate', 'choose'),
-               ('Press', 'choose'), ('Back', 'home')],
+    footer(d, [('Tap', 'explains'), ('Press', 'home'),
+               ('Back', 'home')],
            'Example · nothing installs while driving')
     save(im, '13-updates-explains.png')
 
@@ -85,7 +85,7 @@ def onboard_scan_busy():
         d.ellipse([228 * S, (y + 8) * S, 248 * S, (y + 28) * S], fill=c)
         txt(d, 268, y, a, XB(24), TXT)
         txt(d, 268, y + 36, b, SB(16), MUT)
-    txt(d, 452, 352, 'Wait for the link to free up, or tap Later — the guide continues either way.',
+    txt(d, 452, 352, 'Wait for the link to free up, or choose Later — the guide continues either way.',
         SB(15), DIM)
     hu_btn(d, HBACK, 'Later', focused=True)
     # Run disabled: grey, reason on the button, tap explains (never silent)
@@ -95,7 +95,9 @@ def onboard_scan_busy():
     txt(d, 880, 404, 'Run first scan', XB(24), MUT, anchor='ma')
     txt(d, 880, 440, 'gateway busy — try again when free', SB(15), WARN,
         anchor='ma')
-    hu_footer(d, 'Example · guide concept · seed shipped')
+    footer(d, [('Tap', 'explains'), ('Press', 'Later'),
+               ('Back', 'step back')],
+           'Example · guide concept · seed shipped')
     render6.save_as(im, '23-onboard-scan-busy.png', 1440, 540)
 
 def installer_firstopen():

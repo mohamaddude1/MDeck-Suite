@@ -72,9 +72,9 @@ def scan_progress():
     im,d=canvas(); header(d,'Home  ›  Fault codes (264)','Scanning… example',ACC)
     left_rail(d,'23/36',['scanning','gateway held','apps paused'])
     scan_grid(d,'live')
-    bottom_bar(d,'Scanning 23 / 36 (example)','20 clear · 2 faults · 1 no answer · faults appear in place','Cancel','tap / press ›')
+    bottom_bar(d,'Scanning 23 / 36 (example)','20 clear · 2 faults · 1 no answer · faults appear in place','Cancel','press ›')
     rail(d,[('Faults (example)','2 so far',FAULT),('Gateway (example)','Held',WARN),('Scan','Read-only',ACC)])
-    footer(d,[('Tap','cancel'),('Rotate','cancel'),('Press','cancel'),('Back','stop scan')],
+    footer(d,[('Tap','cancel'),('Press','cancel'),('Back','stop scan')],
            'Example · other apps paused · gateway held')
     save(im,'06-scan-progress.png')
 
