@@ -204,6 +204,9 @@ New regression tests (9):
   `os.replace` failure shape + journal state + rollback;
   A17A-02 INSTALL wording slim/full × phase17 on/off +
   canonical verify exactly stale + version pins.
+- `test_phase12_framework.py` — 1 expectation updated
+  (A17A-03: `<connector>260</connector>` is now a holder
+  claim, not a "no parseable id" problem; count unchanged).
 - `framework/signing/test_phase17_signing.py` — **+1
   test** (computed-getattr/attrgetter/`__getattribute__`
   forms refuse; 1 allow-form updated to refuse, above).
@@ -211,8 +214,9 @@ New regression tests (9):
 Suites run on the final tree:
 
 - Bundle/installer (`framework/installable-routes/`,
-  discover): **COUNT_BUNDLE ran, OK** (212 at Team 1 doc
-  time + 8 FIX1).
+  discover): **224 ran, OK** (212 at Team 1 doc
+  time + 8 FIX1 + 4 concurrent Phase 17 FIX2 licence
+  tests present in the tree at run time).
 - Signing (`framework/signing/`, discover): **45 ran,
   OK** (44 + 1 FIX1).
 - `framework/ci.sh` untouched paths (mdeck/tests/native;
@@ -233,7 +237,7 @@ Suites run on the final tree:
    slim+full, revert stale-verify assertions to `[]`
    (the A17A-02 INSTALL phrase gate then applies to the
    rebuilt candidate), update README/CHANGELOG counts
-   (bundle COUNT_BUNDLE, signing 45).
+   (bundle 224, signing 45).
 2. Installer-exe scope is separate and untouched here;
    it embeds the canonical slim bundle and needs its own
    rebuild/notice fix there (RB17-01).
