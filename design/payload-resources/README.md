@@ -1,7 +1,7 @@
 # MDeck payload resources (Phase 10, Team 2 UI)
 
 Motif-free design inputs for shipped payload art — **not** a live
-install route (C14-01 FIX3). Phase 16 truth for bundle **9.3.13-rc1**: the shipped
+install route (C14-01 FIX3). Phase 19 truth for bundle **9.3.17-rc1**: the shipped
 `extras-usb/mtools-picture.png` in slim/full is the **motif-free**
 derivative (sha256 `f12c3ff2…5530`, 41,026 B, hash-pinned in the
 builder, generated under `framework/installable-routes/assets/`);

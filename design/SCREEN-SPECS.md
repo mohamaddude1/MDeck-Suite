@@ -11,13 +11,17 @@ Framework GAP contracts: `BINDING-CONTRACTS.md`; emulator script:
 Focus orders below are generated from `layout.FOCUS`, the same data the
 checker validates — spec and checker cannot drift.
 
-Car: 1440x540 touch + controller, both first-class, one shared focus.
+Car: 1440x540 controller proven, touch designed-for but UNVERIFIED
+beyond proven key row x316..1124 (Tap? everywhere below), one shared focus.
 AirPlay is status-only; NBT-AAD foreign (Android Auto via NBTApps)
 is **detection-only/status-only everywhere, never installed/updated/
 removed/renumbered by MDeck, no second AA path, no HUD/cluster
 sender**, never a toggle, never focusable, never tappable.
-No BMW logos/photos/data;
-hero car is an original stylized drawing (see `hero-judgement/`).
+No BMW logos/photos/data; hero car is sourced PNGWing 2021 LCI
+lineart, reference/personal-use only, out of bundles/export
+(`HERO-LICENCE.md`); the maintainer's car is pre-LCI, likeness unverified
+in-frame on 01/11/21/25. The programmatic drawn car is only the
+fallback when that artwork is absent (see `hero-judgement/`).
 
 ## Global rules (every screen)
 
@@ -38,13 +42,18 @@ hero car is an original stylized drawing (see `hero-judgement/`).
   confirm 60 s (`ClearFlow`). Peak marks dim when not live (OwlDrive
   v2.18). Keep last values only where labelled with age (scan results).
 - **Input model (`framework/mdeck/input.py`):** one focus index, one
-  dispatch. Tap = focus + activate (ring follows finger); rotate moves
+  dispatch. Tap? = focus + activate if touch works (ring follows
+  finger; footer Tap? = touch UNVERIFIED, controller first);
+  rotate moves
   focus, **clamped at both ends, no wrap** (`KeyRow.rotate`); Press =
-  tap equivalent; BACK = one level / cancel, never destructive, never a
-  dead end. Long-press is never the only path. Swipe is unverified
-  through invisible buttons: every swipe action has a tap equivalent
-  (Prev/Next keys or tap the row); swipe classification thresholds
-  `SWIPE_MIN_PX=80`, `SWIPE_AXIS_RATIO=2.0`, dead zones x<180 / x>1140.
+  tap? equivalent (touch UNVERIFIED); BACK = one level / cancel, never
+  destructive, never a
+  dead end. Long-press is never the only path. Swipe is NOT
+  advertised anywhere (Phase 18 Fix2 C18-02): 02/08 paging has no
+  Prev/Next tap targets, so Rotate pages and Press acts on the
+  centre card; no footer/body copy claims swipe. Framework
+  `classify_swipe` thresholds (`SWIPE_MIN_PX=80`,
+  `SWIPE_AXIS_RATIO=2.0`) stay a capability, not a UI claim.
   Design zone x180..1140 (inferred from frame occlusion x<180 and
   dead emulator taps >~x1140; NOT proven touch), targets ≥76x76,
   primaries ≥88 tall (HU); installer ≥64, primary ≥72. Proven key
@@ -78,9 +87,17 @@ hero car is an original stylized drawing (see `hero-judgement/`).
   colours withdrawn from decoration; tri-stripe/M Dark red is the one
   declared signature exception). One boost definition everywhere
   (OwlDrive v2.31): per-bank gauge = abs − ambient, headline = lower bank.
-- **Gates fail closed:** unknown/stale witness = blocked, reason shown,
-  element visible-disabled (never hidden), tap explains. Destructive/
-  clear never default focus, never one tap, confirm names the exact
+- **Units explicit (Phase 19):** every temperature reads degC
+  (never a bare degree sign) and the bank delta reads psi,
+  including rails, the 02/08 centre card and unknown (`--`)
+  states; checker `unit_truth_issues` bans the bare forms in
+  render sources + declared words.
+- **Gates fail closed:** unknown/stale witness = blocked, reason shown
+  on the button, element visible-disabled (never hidden) and
+  explain-only: not focusable, so Press cannot reach it and no
+  footer claims Press-explains (Phase 18 Fix2 C18-01); tap? on it
+  explains, never activates. Destructive/
+  clear never default focus, never one tap?/Press, confirm names the exact
   target/codes. Busy = plain words + try again, **no queueing**
   (gateway lease 127.0.0.1:42861).
 - **Step-aside:** reverse/PDC/call/other screen stops scan (partial
@@ -190,9 +207,12 @@ N/A = truly impossible, reason in per-screen section.
 
 ## Per-screen specs
 
-Element actions: Tap and Press are always the same action (tap also
-moves the ring). Rotate moves focus in the stated order. Swipe, where
-listed in DESIGN.md, is an alias for the tap equivalent, never required.
+Element actions: Tap? (touch UNVERIFIED) and Press are the same
+action on focusable elements if touch works (tap? also moves the
+ring); explain-only disabled elements
+are not focusable and Press cannot reach them (C18-01). Rotate
+moves focus in the stated order (02/08: Rotate pages, single
+centre-card focus). No swipe action is advertised (C18-02).
 
 ### 01-launcher — Launcher (phase-2 shell concept; connector 274 is the optional M Apps alternative, never with 260-263/265; fault counts always carry scan age, oil-ready is not claimed until its threshold is verified)
 
@@ -202,7 +222,7 @@ Bindings:
 - Tile stats: `f90logic.BankBalanceMonitor.evaluate(right,left,now)` -> `BalanceReading.headline_kpa/gauge_right_kpa/gauge_left_kpa` (Gauges tile); `f90logic.ScanPlan.summary()` `counts/asked/selected` (Fault codes tile + hero counts); oil-ready + foreign NBT-AAD detection are display-only status fields (no framework class yet: GAP, feed from collector status)
 - `input.KeyRow` focus model; `collector.SharedCollector.foreground` / `nbt_aad_active` for the status rail
 
-Elements (tap = Press):
+Elements (tap? = Press if touch works; touch UNVERIFIED):
 - **Gauges**: open 02-boost
 - **Fault codes**: open 03-fullscan (or 09 if lease busy)
 - **Live Data**: open 04-livedata
@@ -226,10 +246,10 @@ Render: `02-boost.png (+ states/02-boost-loading|stale|day)` · 1440x540. Focus 
 Bindings:
 - `f90logic.BankSample(address=0x13/0x12,t,boost_abs_kpa,ambient_kpa,coolant_c)` per bank, never merged
 - `f90logic.BankBalanceMonitor(BalanceConfig(stale_s=3.0,alert_enabled=False)).evaluate(right,left,now)` -> `BalanceReading.status/headline_kpa` (lower bank)`/gauge_right_kpa/gauge_left_kpa/delta_abs_kpa/delta_pct/weaker_bank/ambient_source/detail`
-- centre card fixed layout: delta + lower-bank headline, rpm/gear, oil/coolant (08 keeps the same layout, tap-to-log in the low line); rpm/gear/oil/coolant centre fields: GAP (no collector channel class yet; DID scalings unverified, manifest s5.2)
+- centre card fixed layout: delta + lower-bank headline, rpm/gear, oil/coolant (08 keeps the same layout, tap?-to-log in the low line); rpm/gear/oil/coolant centre fields: GAP (no collector channel class yet; DID scalings unverified, manifest s5.2)
 
-Elements (tap = Press):
-- **centre card**: hold peak (tap = Press = long-press, same action)
+Elements (tap? = Press if touch works; touch UNVERIFIED):
+- **centre card**: hold peak (tap? = Press = long-press if touch works, same action)
 
 Refresh/tick: Tick 100 ms, budget 3: left value, right value, delta rotate round-robin; arc + number are one model write each. Peak held locally, reset on page exit.
 
@@ -249,7 +269,7 @@ Bindings:
 - `f90logic.ScanPlan.state/results/progress/summary()` -> `counts{ok,faults,no-answer,refused}/not_asked/partial/incomplete/dme_no_answer/lease_held`; `scan.ScanEngine.scan()`, `scan.ScanReport.by_status()`
 - `collector.SharedCollector.full_scan()` raises `collector.DiagnosticsBusy`
 
-Elements (tap = Press):
+Elements (tap? = Press if touch works; touch UNVERIFIED):
 - **ECU1**: open 07-fault-detail for this ECU
 - **ECU2**: open 07-fault-detail for this ECU
 - **ECU3**: open 07-fault-detail for this ECU
@@ -288,11 +308,11 @@ Elements (tap = Press):
 - **ECU36**: open 07-fault-detail for this ECU
 - **Rescan**: start new ScanPlan (read-only); refused -> 09
 
-Refresh/tick: Static result screen: writes only on tick after scan state change. Cell tap opens 07 for that ECU (faulty cells first-class, clear cells show ident/status only).
+Refresh/tick: Static result screen: writes only on tick after scan state change. Cell tap? opens 07 for that ECU (faulty cells first-class, clear cells show ident/status only).
 
 States:
 - loading: is 06-scan-progress while `ScanPlan.state==running`
-- stale: previous result shown only with scan age; ECU1 is default focus (spatial), Rescan last/tap-direct
+- stale: previous result shown only with scan age; ECU1 is default focus (spatial), Rescan last/tap?-direct
 - error: states/03-fullscan-partial: partial labelled, no-answer amber, not-asked dim, faults red; never presented complete
 - busy: Rescan while lease held -> 09-diagnostics-busy, no queue
 - gate: N/A park gate: read-only; foreground + lease are the only refusals (shown as busy)
@@ -305,7 +325,7 @@ Bindings:
 - `f90logic.BankSample.channels` + `BankSample.channel(name)` per bank; `f90logic.channel_imbalance(right,left,name,now,stale_s=3.0)` for any per-bank value (missing/stale either bank -> `(None,None)`)
 - Value scalings UNVERIFIED on S63 (manifest s5.2): emulator shows mock values; car build shows raw + unverified label or blank until accepted
 
-Elements (tap = Press):
+Elements (tap? = Press if touch works; touch UNVERIFIED):
 - **Oil**: open graph (parked detail)
 - **Coolant**: open graph
 - **Boost**: open graph
@@ -331,7 +351,7 @@ Bindings:
 - AirPlay (271, personal-only GPL, full bundle only, explicit opt-in, never shown Ready) + foreign NBT-AAD (via NBTApps) row is STATUS-ONLY, detection-only, never installed/updated/removed/renumbered by MDeck, no second AA path, no HUD/cluster sender: not in layout targets, not in focus order, never toggles (checker asserts)
 - Cluster map is concept only: value Unknown, source unproven, no chevron into an unsourced setting, opens the concept explanation only and writes nothing; not an AA sender (never G30 by assertion); day/night palette has NO row in current geometry (future manual row, see night/day spec)
 
-Elements (tap = Press):
+Elements (tap? = Press if touch works; touch UNVERIFIED):
 - **Accent**: focus accent panel
 - **M Dark**: preview swatch (white outline = selected, accent ring = focus)
 - **Graphite**: preview swatch
@@ -340,7 +360,7 @@ Elements (tap = Press):
 - **Diagnostics**: open 12-service
 - **Apply**: apply accent everywhere via MTools (parked)
 
-Refresh/tick: Static screen; preview is local only. Apply writes factory files from the tick, never from the tap handler; auto-revert rules in manifest s5.6.
+Refresh/tick: Static screen; preview is local only. Apply writes factory files from the tick, never from the tap? handler; auto-revert rules in manifest s5.6.
 
 States:
 - loading: current accent read first; swatches disabled until read returns
@@ -357,7 +377,7 @@ Bindings:
 - `f90logic.ScanPlan.state==running`, `.progress` (asked,selected), `.results`, `.lease_held`, `.dropped_late/dropped_duplicate/dropped_unknown`; `ScanPlan.cancel()/step_aside()` -> partial
 - `scan.ScanEngine` per-ECU `scan_one()`; late replies dropped via `ScanPlan.accept_reply(expected,reply,generation)`
 
-Elements (tap = Press):
+Elements (tap? = Press if touch works; touch UNVERIFIED):
 - **Cancel**: cancel scan: partial labelled, lease released, back to 03
 
 Refresh/tick: Progress writes on tick only, budget 3: count, current cell, fault cell. Faults appear in place while running (OwlDrive v2.29). BACK = Cancel.
@@ -377,7 +397,7 @@ Bindings:
 - `f90logic.fault_details(address,dtcs)` -> `FaultDetail(address,code,status_byte,description=None)`; `.status_names` via `decode_status()`, `.render()`; descriptions user-import only, never bundled
 - Module list from `ScanPlan.results` faulty-first; ident F187/F18C/F101/F197 on detail (manifest s5.4), VIN masked/local only
 
-Elements (tap = Press):
+Elements (tap? = Press if touch works; touch UNVERIFIED):
 - **BDC**: show BDC faults
 - **Head Unit**: show HU faults
 - **34 others**: show remaining ECUs
@@ -400,8 +420,8 @@ Bindings:
 - Same bindings as 02; warning only when `BalanceReading.status=="warning"`, which requires `BalanceConfig.alert_enabled=True` with a the maintainer-approved threshold from baseline logs (manifest s5.1). Shipped default `alert_enabled=False` -> status `alert-disabled`, delta is information only. This mock is the future enabled state.
 - Hysteresis/debounce: `BalanceConfig.warn_on/off_pct`, `warn_on/off_abs_kpa`, `debounce_on/off`; re-evaluating same samples never advances counters (`BankBalanceMonitor._last_key`)
 
-Elements (tap = Press):
-- **centre card**: log event (tap = Press = long-press)
+Elements (tap? = Press if touch works; touch UNVERIFIED):
+- **centre card**: log event (tap? = Press = long-press if touch works)
 
 Refresh/tick: Same tick/budget as 02. Amber = caution only; red stays fault-only. Warning entry/exit is one tick write, never a flash.
 
@@ -419,7 +439,7 @@ Render: `09-diagnostics-busy.png` · 1440x540. Focus order (rotate, clamped, no 
 Bindings:
 - `collector.DiagnosticsBusy` from `SharedCollector.full_scan()` (lease held / NBT-AAD active / not foreground / nested scan); `lease.GatewayLease.acquire()` False = busy, waiter nudged once; constants `lease.LEASE_MS=500, MIN_LEASE_MS=140, YIELD_MS=165, RETRY_MS=300`, port 42861
 
-Elements (tap = Press):
+Elements (tap? = Press if touch works; touch UNVERIFIED):
 - **Back**: return home
 - **Retry later**: re-check lease on tick; start when free
 
@@ -440,7 +460,7 @@ Bindings:
 - Gate: `f90logic.VehicleGate(t,park,speed_kmh,ignition_on,engine_on).parked_speed0(now,max_age_s)`; unknown/stale witness = fail closed
 - Timer/records logic: GAP (no LaunchTimer class in framework yet; MLaunch/LaunchDeck behaviour is the port source, manifest s3/263)
 
-Elements (tap = Press):
+Elements (tap? = Press if touch works; touch UNVERIFIED):
 - **0-100 km/h**: select mode (km/h sets, manifest s3/263 + user guide)
 - **100-200 km/h**: select mode
 - **Arm timer**: arm (parked only)
@@ -454,7 +474,7 @@ States:
 - stale: witness past max age -> Arm disabled, reason shown
 - error: speed source lost -> timer unavailable, best kept
 - busy: lease busy -> Arm disabled with busy reason, no queue
-- gate: states/10-launch-gate-moving: Arm visible-disabled "park to enable", focus default moves to Back; tap on Arm explains, never arms
+- gate: states/10-launch-gate-moving: Arm visible-disabled "park to enable", focus default moves to Back; tap? on Arm explains, never arms
 
 ### 11-strobe — MStrobe, gate blocked (rendered state; entry is 265 My Vehicle app, not a launcher tile; ready/running layouts Phase 9 emulator w03/w04: pattern chips + Start, big STOP, mock-tested not car-proven)
 
@@ -464,7 +484,7 @@ Bindings:
 - `f90logic.StrobeGate(gate_max_age_s=2.0,step_timeout_s=5.0,max_run_s=120.0).state` idle|running|handing-back|stopped; `.held/timed/flm_active/pending_handback/awaiting_handback/zero_held/log`; `start(gate,now)/stop(now)/tick(now)/step_aside(now)`; STOP always hands back, never gated, never auto-resume
 - FLM01 whole-side only (`flm_whole_side`); per-channel refused until mapping session; BDC virtual outputs 0x0D/0x0E never emitted
 
-Elements (tap = Press):
+Elements (tap? = Press if touch works; touch UNVERIFIED):
 - **Back**: return home (STOP first if running)
 - **Start**: disabled in rendered gate state: explains, never starts
 
@@ -475,7 +495,7 @@ States:
 - stale: witness older than 2 s -> blocked, reason shown
 - error: refusal (NRC) reported honestly, output never shown ON; hand-back pending -> start refused until zero_held
 - busy: session/lease busy -> Start disabled with reason
-- gate: rendered: Gear D -> Start visible-disabled, focus on Back; tap on Start explains "park to enable"
+- gate: rendered: Gear D -> Start visible-disabled, focus on Back; tap? on Start explains "park to enable"
 
 ### 12-service — Service (file 12-service-tools.png)
 
@@ -485,13 +505,13 @@ Bindings:
 - Clear: `f90logic.ClearFlow(allowed_ecus=(0x12,0x13),snapshot_max_age_s=120,confirm_max_age_s=60,gate_max_age_s=5).state` idle|snapshot|awaiting-confirm|awaiting-reread|verified|still-present|reread-unknown|refused; `.audit` log; per-ECU only, single-send, mandatory re-read (`record_snapshot/request_clear/confirm/clear_reply/record_reread`)
 - Save/pull: connector 268; service reset is a real write flow (Phase 9 w09/w10: confirm + Park/speed witness, mock-tested)
 
-Elements (tap = Press):
+Elements (tap? = Press if touch works; touch UNVERIFIED):
 - **Save diagnostics**: save snapshot
 - **Pull logs**: pull diagnostics
 - **Service reset**: confirm prompt + Park witness, then write (w09/w10)
 - **Clear faults**: confirm prompt + Park witness, then clear + rescan (w01/w02), never default
 
-Refresh/tick: One job at a time; progress on tick. Destructive rows never default focus, never one tap: snapshot -> request -> confirm naming codes.
+Refresh/tick: One job at a time; progress on tick. Destructive rows never default focus, never one tap?/Press: snapshot -> request -> confirm naming codes.
 
 States:
 - loading: job/status read on entry; rows inert until known
@@ -508,14 +528,14 @@ Bindings:
 - Connector 273 reserved, ships only with signed design (manifest s2); `installer.ACCEPTED_TRAINS` for train display; foreign NBT-AAD row detection/status-only via NBTApps, never a toggle, never updated by MDeck
 - Update check/install logic: GAP (no unsigned USB update path in v1)
 
-Elements (tap = Press):
+Elements (tap? = Press if touch works; touch UNVERIFIED):
 - **Back**: return home
 - **Check now**: check for update (parked)
 
 Refresh/tick: Static; check progress on tick if ever enabled. Nothing installs while driving, ever.
 
 States:
-- loading: bundle version read on entry (packaging version, current bundle 9.3.13-rc1; never an invented 1.0/Stable)
+- loading: bundle version read on entry (packaging version, current bundle 9.3.17-rc1; never an invented 1.0/Stable)
 - stale: no check in v1: last check renders never; a future check must carry its age, never shown as current when old
 - error: check fail -> rollback kept, current version named
 - busy: check running -> Check now inert, Back allowed
@@ -529,7 +549,7 @@ Bindings:
 - `installer.inventory_from_dir()/inventory_from_json()`, `installer.parse_manifest()/classify()`, `installer.build_plan(inventory,train,selection=DEFAULT_SELECTION)` -> `installer.Plan(train,add,retire,keep,not_touch,warnings,backup_dir,rollback)` or `installer.Refusal`; `installer.APPS/DEFAULT_SELECTION/COLLISIONS/ACCEPTED_TRAINS/FOREIGN_HINTS`
 - SSH precondition on 14/16/nocar (+day): already unlocked by your tooling; MDeck does not open SSH; no Enavevo route; stop if not (C15-01)
 
-Elements (tap = Press):
+Elements (tap? = Press if touch works; touch UNVERIFIED):
 - **Close**: close, nothing changed
 - **Check again**: re-inventory
 - **Review changes**: go to dry run 15
@@ -551,7 +571,7 @@ Bindings:
 - `installer.inventory_from_dir()/inventory_from_json()`, `installer.parse_manifest()/classify()`, `installer.build_plan(inventory,train,selection=DEFAULT_SELECTION)` -> `installer.Plan(train,add,retire,keep,not_touch,warnings,backup_dir,rollback)` or `installer.Refusal`; `installer.APPS/DEFAULT_SELECTION/COLLISIONS/ACCEPTED_TRAINS/FOREIGN_HINTS`
 - Table = `Plan.add` (11 apps 260-270 default) + 271 271 AirPlay personal-only GPL / 272 Tune personal-only pick 1 of 3 / 273 Updates absent / 274 M Apps optional alternative (never with 260-263/265), extras 105 personal-only + 112/118 writes; `Plan.not_touch` = NBT-AAD/foreign (264 HealthOwlFS is in the default set)
 
-Elements (tap = Press):
+Elements (tap? = Press if touch works; touch UNVERIFIED):
 - **Back**: back to 14
 - **Print plan**: concept: CLI prints diff, no printer (Plan.render() text)
 - **Make backup**: go to 16
@@ -574,7 +594,7 @@ Bindings:
 - `installer.snapshot_tree()`, backup outside Plugins/, size measured on copy (never invented)
 - SSH precondition bullet first: already unlocked by your tooling; MDeck does not open SSH; no Enavevo route; stop if not (C15-01)
 
-Elements (tap = Press):
+Elements (tap? = Press if touch works; touch UNVERIFIED):
 - **Back**: back to 15
 - **Change folder**: concept: PC folder you pick manually
 - **Start install**: concept: manual SSH copy, no start button; CLI has no backup check
@@ -596,7 +616,7 @@ Bindings:
 - `installer.inventory_from_dir()/inventory_from_json()`, `installer.parse_manifest()/classify()`, `installer.build_plan(inventory,train,selection=DEFAULT_SELECTION)` -> `installer.Plan(train,add,retire,keep,not_touch,warnings,backup_dir,rollback)` or `installer.Refusal`; `installer.APPS/DEFAULT_SELECTION/COLLISIONS/ACCEPTED_TRAINS/FOREIGN_HINTS`
 - `installer.build_staging_tree()/verify_staging_tree()/publish_staging_local()`, journal `.mdeck-transaction.json`, lock `.mdeck-install.lock`, `recover_transaction()`
 
-Elements (tap = Press):
+Elements (tap? = Press if touch works; touch UNVERIFIED):
 - **Cancel safely**: finish current file, then stop safely
 - **Back (locked)**: disabled while writing: explains, never leaves
 
@@ -617,7 +637,7 @@ Bindings:
 - `installer.inventory_from_dir()/inventory_from_json()`, `installer.parse_manifest()/classify()`, `installer.build_plan(inventory,train,selection=DEFAULT_SELECTION)` -> `installer.Plan(train,add,retire,keep,not_touch,warnings,backup_dir,rollback)` or `installer.Refusal`; `installer.APPS/DEFAULT_SELECTION/COLLISIONS/ACCEPTED_TRAINS/FOREIGN_HINTS`
 - `installer.verify_staging_tree()` + per-app answer check; backup kept for `rollback_published()`
 
-Elements (tap = Press):
+Elements (tap? = Press if touch works; touch UNVERIFIED):
 - **Restore backup**: go to 19 (manual SSH restore)
 - **Copy summary**: concept: no GUI, note hashes yourself
 - **Done**: close installer
@@ -639,7 +659,7 @@ Bindings:
 - `installer.inventory_from_dir()/inventory_from_json()`, `installer.parse_manifest()/classify()`, `installer.build_plan(inventory,train,selection=DEFAULT_SELECTION)` -> `installer.Plan(train,add,retire,keep,not_touch,warnings,backup_dir,rollback)` or `installer.Refusal`; `installer.APPS/DEFAULT_SELECTION/COLLISIONS/ACCEPTED_TRAINS/FOREIGN_HINTS`
 - `installer.rollback_local()/rollback_published()`; foreign/NBT-AAD never in backup, never touched
 
-Elements (tap = Press):
+Elements (tap? = Press if touch works; touch UNVERIFIED):
 - **Keep MDeck**: close, no restore (default focus)
 - **Restore backup**: manual SSH restore, no confirm screen
 
@@ -660,7 +680,7 @@ Bindings:
 - `installer.inventory_from_dir()/inventory_from_json()`, `installer.parse_manifest()/classify()`, `installer.build_plan(inventory,train,selection=DEFAULT_SELECTION)` -> `installer.Plan(train,add,retire,keep,not_touch,warnings,backup_dir,rollback)` or `installer.Refusal`; `installer.APPS/DEFAULT_SELECTION/COLLISIONS/ACCEPTED_TRAINS/FOREIGN_HINTS`
 - `installer.ACCEPTED_TRAINS` = W20204I / V20153I pair; found string in mock is labelled EXAMPLE
 
-Elements (tap = Press):
+Elements (tap? = Press if touch works; touch UNVERIFIED):
 - **Copy details**: concept: no GUI, note it yourself
 - **Close**: close installer
 
@@ -680,7 +700,7 @@ Render: `21-onboard-welcome.png` · 1440x540. Focus order (rotate, clamped, no w
 Bindings:
 - First-run guide state is local UI state (GAP: no framework onboarding class); car facts from installer inventory + `registry.ECUS` (36, KAFAS 0x5D)
 
-Elements (tap = Press):
+Elements (tap? = Press if touch works; touch UNVERIFIED):
 - **Skip guide**: exit guide to Gauges (260)
 - **Start**: go to 22
 
@@ -693,7 +713,7 @@ States:
 - busy: N/A: no job running
 - gate: N/A here; scan step (23) carries the park/lease gate
 
-### 22-onboard-touch — First run: tap or turn
+### 22-onboard-touch — First run: tap? or turn
 
 Render: `22-onboard-touch.png` · 1440x540. Focus order (rotate, clamped, no wrap): Tap demo → Back → Next. Default: **Next**. BACK → 21-onboard-welcome.
 
@@ -701,7 +721,7 @@ Bindings:
 - First-run guide state is local UI state (GAP: no framework onboarding class); car facts from installer inventory + `registry.ECUS` (36, KAFAS 0x5D)
 - `input.KeyRow.tap/rotate/press` one shared focus; `input.classify_swipe` thresholds SWIPE_MIN_PX=80, axis ratio 2.0
 
-Elements (tap = Press):
+Elements (tap? = Press if touch works; touch UNVERIFIED):
 - **Tap demo**: demo: ring follows finger
 - **Back**: back to 21
 - **Next**: go to 23
@@ -723,7 +743,7 @@ Bindings:
 - First-run guide state is local UI state (GAP: no framework onboarding class); car facts from installer inventory + `registry.ECUS` (36, KAFAS 0x5D)
 - `collector.SharedCollector.full_scan()` / `DiagnosticsBusy`; `ScanPlan` full-36 read-only
 
-Elements (tap = Press):
+Elements (tap? = Press if touch works; touch UNVERIFIED):
 - **Later**: skip scan, go to 24
 - **Run first scan**: run scan -> 06 -> 03
 
@@ -744,7 +764,7 @@ Bindings:
 - First-run guide state is local UI state (GAP: no framework onboarding class); car facts from installer inventory + `registry.ECUS` (36, KAFAS 0x5D)
 - MTools 266 sole accent owner (as 05)
 
-Elements (tap = Press):
+Elements (tap? = Press if touch works; touch UNVERIFIED):
 - **M Dark**: preview
 - **Graphite**: preview
 - **Copper**: preview
@@ -767,7 +787,7 @@ Render: `25-onboard-done.png` · 1440x540. Focus order (rotate, clamped, no wrap
 Bindings:
 - First-run guide state is local UI state (GAP: no framework onboarding class); car facts from installer inventory + `registry.ECUS` (36, KAFAS 0x5D)
 
-Elements (tap = Press):
+Elements (tap? = Press if touch works; touch UNVERIFIED):
 - **Accent again**: back to 24
 - **Open Gauges**: open Gauges (260)
 
@@ -904,8 +924,8 @@ Detail: docs/phase12-team2-ui.md. Before copies: rounds/p12-before/.
 
 ## Phase 12 fix2 note (audit C C12-02..06 + lows + NBT-AAD)
 
-Bundle truth 9.3.13-rc1: slim 8,904,574 B (8.9 MB, 120 entries),
-full 18,680,503 B (18.7 MB, 215 entries), default 67.0 MB / 106
+Bundle truth 9.3.17-rc1: slim 8,913,996 B (8.9 MB, 120 entries),
+full 18,689,911 B (18.7 MB, 215 entries), default 67.0 MB / 106
 files. Installer rails + 13 carry the exact version; gallery and
 current design docs carry exact bytes; checker fails on a bump
 until relabelled wherever design states it.
@@ -946,8 +966,8 @@ rounds/p12fix2-before/.
 
 ## Phase 13 note (touch-zone mitigation, perf, hero guard)
 
-Bundle truth 9.3.13-rc1: slim 8,904,574 B (120 entries), full
-18,680,503 B (215 entries), default 67.0 MB / 106 files.
+Bundle truth 9.3.17-rc1: slim 8,913,996 B (120 entries), full
+18,689,911 B (215 entries), default 67.0 MB / 106 files.
 Touch beyond proven key row x316..1124 UNVERIFIED (49/92 HU
 targets outside it; design zone x180..1140 inferred). Floor-size
 targets 45 -> 36: 05 rows 84 tall, 09 buttons 264x88, 12 rows
@@ -968,8 +988,8 @@ path, no HUD/cluster sender. Before copies: rounds/p13-before/.
 
 ## Phase 13 fix note (audit C: stale state renders, Restore fill, footer legend)
 
-Bundle truth 9.3.13-rc1: slim 8,904,574 B (120 entries), full
-18,680,503 B (215 entries), default 67.0 MB / 106 files.
+Bundle truth 9.3.17-rc1: slim 8,913,996 B (120 entries), full
+18,689,911 B (215 entries), default 67.0 MB / 106 files.
 Installer state/day declared words carry the bundle rail line;
 any superseded bundle-version token in declared words, current
 design docs or render/gen sources fails generically against the
@@ -992,8 +1012,8 @@ phase13-fix-ui.md. Before copies: rounds/p13fix-before/.
 
 ## Phase 14 note (day accent, rail caption, onboarding/payload truth)
 
-Bundle truth 9.3.13-rc1: slim 8,904,574 B (120 entries), full
-18,680,503 B (215 entries), default 67.0 MB / 106 files. Day
+Bundle truth 9.3.17-rc1: slim 8,913,996 B (120 entries), full
+18,689,911 B (215 entries), default 67.0 MB / 106 files. Day
 accent deepened #005EB8 -> #0054A8: day contrast 36/36, min
 5.10 -> 5.60:1 (fault on panel-focus; primary sub on accent
 5.92:1, white on accent 7.41:1); geometry/text/focus unchanged,
@@ -1001,7 +1021,7 @@ switch trigger still TBD, glare/arm-length UNVERIFIED. Screen
 11 front/rear rail art now carries its own "2021 LCI art"
 caption adjacent to the rail (audit C nit), in addition to the
 top-view caption. Onboarding bookends 21/25 (night + day) state
-bundle 9.3.13-rc1 in the subtitle; guide remains concept, not
+bundle 9.3.17-rc1 in the subtitle; guide remains concept, not
 in bundle. Payload/hero current-truth docs (payload-resources
 README/manifest/generator, HERO-LICENCE, NOTICES) are now
 checker-scanned for superseded versions + required phrases:
@@ -1031,13 +1051,13 @@ concept only, source unproven, Unknown, no chevron, not an AA
 sender; destination is the concept explanation, writes nothing.
 The /// header/spine + M Dark split are concept motif only,
 shipped art is motif-free; labelled on 05/24, design unchanged.
-Bundle truth 9.3.13-rc1 unchanged; no bundle rebuild. Detail:
-../docs/phase14-fix3-ui.md. Before copies: rounds/p14fix3-before/.
+Bundle truth unchanged at the time; no bundle rebuild.
+Detail: ../docs/phase14-fix3-ui.md. Before copies: rounds/p14fix3-before/.
 
-## Phase 14 INTEGRATION note (historical, relabelled since)
+## Phase 14 INTEGRATION note (historical, shipped 9.3.11-rc1; relabelled since)
 
-Phase 14 INTEGRATION historical, relabelled since: bundle then 9.3.11-rc1, slim 8,871,416 B (120 entries), full 18,646,956 B
-(215 entries); current truth is the Phase 16 note below.
+Phase 14 INTEGRATION historical bundle truth: shipped 9.3.11-rc1, relabelled since to current truth (Phase 18 note): slim 8,871,416 B (120 entries), full
+18,646,956 B (215 entries), default 66.9 MB / 106 files (66,931,427 B).
 Version/size label only (rails 13-20,
 onboarding 21/25, states + day re-rendered). SportDeck/RoadJet
 images source-generated in bundle; slim conditional, full
@@ -1047,10 +1067,10 @@ proven key row x316..1124 UNVERIFIED. NBT-AAD foreign via
 NBTApps, detection-only. Detail: ../docs/phase14-integration.md.
 Before copies: rounds/p14int-before/.
 
-## Phase 15 INTEGRATION note (historical, relabelled since)
+## Phase 15 INTEGRATION note (historical, shipped 9.3.12-rc1; relabelled since)
 
-Phase 15 INTEGRATION historical, relabelled since: bundle then 9.3.12-rc1, slim 8,873,902 B (120 entries), full 18,649,825 B
-(215 entries); current truth is the Phase 16 note below.
+Phase 15 INTEGRATION historical bundle truth: shipped 9.3.12-rc1, relabelled since to current truth (Phase 18 note): slim 8,873,902 B (120 entries), full
+18,649,825 B (215 entries), default 66.9 MB / 106 files (66,930,941 B).
 Version/size label only (rails 13-20,
 onboarding 21/25, installer states + day re-rendered;
 SSH-already-unlocked precondition retained on 14/16/nocar).
@@ -1063,11 +1083,11 @@ via NBTApps, detection-only. Detail:
 ../docs/phase15-integration.md. Before copies:
 rounds/p15int-before/.
 
-## Phase 16 INTEGRATION note (9.3.13-rc1 relabel)
+## Phase 16 INTEGRATION note (historical, shipped 9.3.13-rc1; relabelled since)
 
-Bundle truth 9.3.13-rc1: slim 8,904,574 B (8.9 MB, 120
-entries), full 18,680,503 B (18.7 MB, 215 entries), default
-67.0 MB / 106 files (66,957,065 B). Rails 13-20, onboarding
+Phase 16 INTEGRATION historical bundle truth: shipped 9.3.13-rc1, relabelled since to current truth (Phase 18 note): slim 8,904,574 B (120 entries), full
+18,680,503 B (215 entries), default 67.0 MB / 106 files (66,957,065 B).
+Rails 13-20, onboarding
 21/25, installer states + day relabelled and re-rendered;
 SSH-already-unlocked precondition retained; installer day
 tag at y660 clear of card/focus ring (RC15-03). MBoost/
@@ -1079,3 +1099,156 @@ export; shipped art motif-free. Touch beyond proven key
 row x316..1124 UNVERIFIED. NBT-AAD foreign via NBTApps,
 detection-only. Detail: ../docs/phase16-integration.md.
 Before copies: rounds/p16int-before/.
+
+## Phase 17 INTEGRATION note (historical, shipped 9.3.14-rc1; relabelled since)
+
+Phase 17 INTEGRATION historical bundle truth: shipped 9.3.14-rc1, relabelled since to current truth (Phase 18 note): slim 8,904,002 B (8.9 MB, 120
+entries), full 18,679,909 B (18.7 MB, 215 entries), default
+67.0 MB / 106 files (66,951,365 B). Rails 13-20, onboarding
+21/25, installer states + day relabelled and re-rendered;
+SSH-already-unlocked precondition retained; screen 16 chmod
+line includes *.so (A17A-02). MShift 55950 + SaveDiag 55998
+MDeck art; slim carved 26, conditional, not clean; full
+personal-only; UNSIGNED. Hero PNGWing 2021 LCI personal-use
+only, out of bundles/export; shipped art motif-free. Touch
+beyond proven key row x316..1124 UNVERIFIED. NBT-AAD foreign
+via NBTApps, detection-only. Detail:
+../docs/phase17-integration.md. Before copies:
+rounds/p17int-before/.
+
+## Phase 18 Team 2 UI note (touch-truth footer, no bundle bump)
+
+Phase 18 note historical: canonical bundle unchanged at the time 9.3.14-rc1 (slim 8,904,002 B /
+120 entries, full 18,679,909 B / 215 entries, default
+67.0 MB / 106 files); no rebuild, no relabel. Every
+HU/onboarding/state/day footer legend now reads
+controller-first (Rotate/Press/Back) with touch demoted
+last as warn Tap? -- touch beyond proven key row
+x316..1124 remains UNVERIFIED (49/92 HU targets outside
+it, design zone x180..1140 inferred), and screen 22
+defines the ? on screen. Body copy qualified the same
+way: 04 rail tap? = graph, 06 Cancel sub press only,
+onboarding rail rotate/tap?, 23-busy choose Later.
+Geometry, targets, focus defaults, contrast and bundle
+rails unchanged. Checker footer guard covers both footer
+implementations (render2 + render7) and declared words,
+with self-tests. Hero 2021 LCI lineart (the maintainer car pre-LCI,
+likeness UNVERIFIED) design-only, out of bundles/export.
+NBT-AAD foreign via NBTApps, detection-only. Detail:
+../docs/phase18-team2-ui.md. Before copies:
+rounds/p18-before/.
+
+## Phase 18 Fix2 UI note (C18-01/02/04/05, no bundle bump)
+
+Phase 18 fix historical: canonical bundle unchanged at the time 9.3.14-rc1, no rebuild/relabel.
+C18-01: Press-explains footer claim dropped (13 + 13-explains;
+11/10-gate/23-busy aligned) -- explain-only actions are not
+focusable, reason stays on the button, footer reads Press
+home/Later + Tap? explains. C18-02: Swipe footer claim
+dropped everywhere (02/08 + 02 states) -- no Prev/Next tap
+targets exist, Rotate pages, Press hold-peak/log-event added
+for the centre card. C18-05: single-focus footers name only
+real inputs (06 Press cancel, 12-busy Press wait, no Rotate
+choose/cancel/row where nothing rotates); DESIGN/BINDING
+focus-default prose corrected to layout truth. C18-04:
+bundle_truth verifies .zip.sha256 sidecars, zip entry set =
+manifest files + manifest pair, per-file size/sha256,
+bundle-manifest.sha256, and app file/byte accounting;
+checker self-tests cover tampered sidecar/entry/hash.
+Detail: ../docs/phase18-fix2-ui.md. Before copies:
+rounds/p18fix2-before/.
+
+## Phase 18 INTEGRATION note (historical, shipped 9.3.15-rc1; relabelled since)
+
+Phase 18 INTEGRATION historical bundle truth: shipped 9.3.15-rc1, relabelled since to current truth (Phase 19 note): slim 8,905,600 B (8.9 MB, 120
+entries), full 18,681,506 B (18.7 MB, 215 entries), default
+67.0 MB / 106 files (66,951,365 B). Rails 13-20, onboarding
+21/25, installer states + day relabelled and re-rendered;
+SSH-already-unlocked precondition retained. Slim carved 26,
+conditional, not clean; full personal-only; UNSIGNED. Hero
+PNGWing 2021 LCI personal-use only, out of bundles/export;
+shipped art motif-free. Touch beyond proven key row
+x316..1124 UNVERIFIED. NBT-AAD foreign via NBTApps,
+detection-only. Detail: ../docs/phase18-integration.md.
+Before copies: rounds/p18int-before/.
+
+## Phase 19 Team 2 UI note (unit truth, no bundle bump)
+
+Phase 19 note historical: canonical then 9.3.15-rc1 unchanged, no rebuild/relabel. Rails and
+the 02/08 centre card drew temperatures with a bare degree
+sign and the bank delta with no unit, while 04 cards and the
+binding contracts state degC/psi explicitly -- ambiguous at a
+glance and inconsistent. Now every temperature reads degC and
+every delta (including unknown) reads psi on 01/02/04/08/10,
+02 loading/stale/day and 04 stale/day; geometry, targets,
+focus, contrast and bundle rails unchanged. Checker
+unit_truth_issues + self-tests guard sources and declared
+words. Touch beyond proven key row x316..1124 UNVERIFIED.
+Hero 2021 LCI lineart (the maintainer car pre-LCI, likeness UNVERIFIED)
+personal-use/design-only, out of bundles/export. NBT-AAD
+foreign via NBTApps, detection-only. Detail:
+../docs/phase19-team2-ui.md. Before copies:
+rounds/p19-before/.
+
+## Phase 19 Fix2 UI note (audit C C19-01..04, no bundle bump)
+
+Phase 19 fix historical: canonical then 9.3.15-rc1 unchanged, no rebuild/relabel. Living-doc
+truth corrected at source: hero provenance above (sourced
+PNGWing 2021 LCI lineart, personal-use/design-only, out of
+bundles/export; drawn car is fallback only), DESIGN defaults/
+touch geometry/palette/font/tap-demo pinned to layout.py by
+checker doc-truth guard. Onboarding bookends 21/25 carry
+likeness unverified in-frame (footer caption, night+day;
+checker requires it in declared words for every hero screen/
+state). Screen 22 headline/body and the gallery Input column
+qualify tap as Tap? -- touch beyond proven key row x316..1124
+UNVERIFIED, controller proven. NBT-AAD foreign via NBTApps,
+detection-only. Detail: ../docs/phase19-fix2-ui.md. Before
+copies: rounds/p19fix2-before/.
+
+## Phase 19 Fix2-cycle note (re-audit RCD19-01/02/03, no bundle bump)
+
+Tap equivalence qualified at source: Elements headings and
+centre-card actions read tap? = Press if touch works (touch
+UNVERIFIED beyond proven key row x316..1124, controller
+proven); opening/input-model lines no longer state touch
+first-class or tap equivalence unqualified. Checker
+tap_qualification_issues now scans this doc + BINDING
+equivalence lines and all gallery prose; unit_truth_issues
+normalises escape/entity degree/delta forms and declared
+oil/Delta variants; legacy Phase-1 HTML + render.py are
+labelled historical (render.py guard) and checker-scanned.
+Phase 19 fix historical: canonical then 9.3.16-rc1
+unchanged, no rebuild/relabel in that cycle.
+Detail: ../docs/phase19-fix2-cycle.md.
+
+## Phase 19 INTEGRATION note (historical, shipped 9.3.16-rc1; relabelled since)
+
+Phase 19 INTEGRATION historical bundle truth:
+Phase 19 INTEGRATION historical shipped 9.3.16-rc1 relabelled since, slim 8,912,504 B (8.9 MB, 120 entries), full
+18,688,407 B (18.7 MB, 215 entries), default 67.0 MB / 106
+files (66,951,365 B). Installer rails 13-20, onboarding
+21/25, installer states + day relabelled and re-rendered;
+unit truth (degC/psi) and likeness-unverified footer
+retained. Slim carved 26, conditional, not clean; full
+personal-only; UNSIGNED. Hero PNGWing 2021 LCI
+personal-use only, out of bundles/export. Touch beyond
+proven key row x316..1124 UNVERIFIED. NBT-AAD foreign via
+NBTApps, detection-only. Detail:
+../docs/phase19-integration.md. Before copies:
+rounds/p19int-before/.
+
+## Phase 19 FINAL INTEGRATION note (9.3.17-rc1 relabel)
+
+Bundle truth 9.3.17-rc1: slim 8,913,996 B (8.9 MB, 120
+entries), full 18,689,911 B (18.7 MB, 215 entries), default
+67.0 MB / 106 files (66,951,365 B). Installer rails 13-20,
+onboarding 21/25, installer states + day relabelled and
+re-rendered; unit truth (degC/psi), tap? qualification and
+likeness-unverified footer retained. Slim carved 26,
+conditional, not clean; full personal-only; UNSIGNED.
+Hero PNGWing 2021 LCI personal-use only, out of
+bundles/export. Touch beyond proven key row x316..1124
+UNVERIFIED. NBT-AAD foreign via NBTApps, detection-only.
+Detail: ../docs/phase19-integration.md (FINAL section).
+Before copies: rounds/p19final-before/.

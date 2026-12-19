@@ -12,7 +12,9 @@ Global rules every contract inherits (SCREEN-SPECS, not repeated per
 contract): tick-only screen writes, 100 ms tick, 3 writes/tick whole
 app, settle 1500 ms / quiet 400 ms; stale past its limit shows `--`,
 never a frozen number; gates fail closed with the reason shown and the
-element visible-disabled (tap explains); busy = plain words, no
+element visible-disabled with the reason shown on the element
+(explain-only: not focusable, Press cannot reach it, C18-01);
+busy = plain words, no
 queueing on gateway lease 127.0.0.1:42861; AirPlay (271, personal-only GPL,
 full bundle only, explicit opt-in) / foreign NBT-AAD (via NBTApps) is
 **status-only everywhere** — never toggles, never
@@ -76,10 +78,10 @@ Binding rules:
 - Fault counts keep the last-scan value **only** with `scan_age_s`
   rendered beside them; `scan_partial=True` must render "partial".
 - `android_auto`/`airplay` feed the status rail only. They are not
-  elements: not in `layout.TARGETS`, not in any focus order, no tap
+  elements: not in `layout.TARGETS`, not in any focus order, no tap?
   handler may exist for them.
 - State -> focus (checked): loading/stale/error(link-down)/busy all
-  keep all 6 tiles focusable, default **Boost**; busy only changes
+  keep all 6 tiles focusable, default **Gauges**; busy only changes
   where Full Scan lands (09-diagnostics-busy). Gate: N/A.
 
 Acceptance tests (host, proposed names):
@@ -137,7 +139,8 @@ Binding rules:
   labelled mock; car build shows `--` (or raw + "unverified" label)
   until the scaling is accepted. Mock values must never ship as data.
 - Peak hold is local UI state, reset on page exit, dimmed when not
-  live. Tap = Press = long-press on the centre card, one action.
+  live. Tap? (touch UNVERIFIED) = Press = long-press on the centre
+  card if touch works, one action.
 - State -> focus (checked): loading/stale/error/busy keep the centre
   card as sole focusable, default **centre card**. Gate: N/A
   (read-only; alert enable is a parked settings decision, and
@@ -264,9 +267,10 @@ Binding rules:
 - Records persist locally per mode. Reset clears the session; clearing
   best is a separate confirm naming the exact best being deleted.
   Reset is never default focus while Arm is available.
-- State -> focus (checked): loading/stale/error/busy/gate all disable
-  Arm timer with the reason, default **Reset**; ready state default
-  **Arm timer**.
+- State -> focus (checked, `layout.STATE_FOCUS`): loading/stale/
+  error/busy/gate disable Arm timer, mode chips and Reset with
+  reasons, default **Back**; ready state default is the selected
+  mode chip (never Arm, never Reset).
 
 Acceptance tests: `test_launch_arm_refused_moving`,
 `test_launch_arm_refused_stale_witness`,
@@ -287,7 +291,7 @@ class UpdateStatus:
                    'refused-gate', 'refused-unsigned',
                    'refused-train']
     current_version: str              # packaging/bundle version verbatim
-                                      # (current bundle 9.3.13-rc1);
+                                      # (current bundle 9.3.17-rc1);
                                       # never an invented "1.0"
     available_version: str | None
     channel: Literal['none'] = 'none'  # no channel in v1; renders
@@ -315,9 +319,11 @@ Binding rules:
 - Last check is always shown: `never` while no check exists in v1,
   else its age; an old check is never rendered as current. Foreign NBT-AAD is never updated by MDeck and shown detection-only
   status-only.
-- State -> focus (checked): loading/busy/gate disable Check now,
-  default **Back**; stale/error keep Check now enabled (it is the
-  remedy), default **Check now**.
+- State -> focus (checked, `layout.STATE_FOCUS`): every state
+  keeps Check now explain-only/disabled (273 absent, no channel
+  in v1; it is never the remedy and never default), default
+  **Back**. Reason is on the button; Press cannot reach it
+  (not focusable, C18-01).
 
 Acceptance tests: `test_update_unsigned_refused`,
 `test_update_wrong_train_refused`,
@@ -372,7 +378,10 @@ Binding rules:
   reserved); rollback stays available from the installer.
 - Touch step: if the tap demo is unresponsive the controller path
   still completes the guide (touch failure is a finding, not a dead
-  end) — checked focus: Tap demo disabled, default **Next**.
+  end) — checked focus (base): Tap demo focusable, first in order
+  (ring follows finger is the lesson), default **Next**; only the
+  error variant disables Tap demo ("touch demo unresponsive; use
+  controller", layout STATE_FOCUS / EMULATOR-WALKTHROUGH).
 - State -> focus (checked): 23 loading/stale/busy/gate disable
   Run first scan, default **Later**; 24 loading disables swatches +
   Use accent, stale disables Use accent until re-read lands,
@@ -392,12 +401,16 @@ Acceptance tests: `test_onboarding_resumes_saved_step`,
   Park encoding: unverified (manifest s5.1/s5.2/s5.5). Contracts above
   keep those fields unknown/`None` until proven; no contract here
   invents a source.
-- Hero car asset: original stylized drawing, opaque inside its
-  silhouette on night and day panels (alpha-composited overlays;
-  checker samples the day door band). Likeness is the maintainer's judgement
-  (`HERO-JUDGEMENT.md`, Phase 6; `hero-judgement/` contact sheets
-  predate the Phase 5 day-band fix and Phase 6 cue fixes), not a
-  framework contract.
+- Hero car asset: hero car is sourced PNGWing 2021 LCI lineart,
+  reference/personal-use only, out of bundles/export
+  (`HERO-LICENCE.md`); the maintainer's car is pre-LCI, likeness unverified
+  in-frame on 01/11/21/25 (night+day). The programmatic drawn
+  car is only the fallback when that artwork is absent. Art is
+  opaque inside its silhouette on night and day panels
+  (alpha-composited overlays; checker samples the day door
+  band). Likeness is the maintainer's judgement (`HERO-JUDGEMENT.md`;
+  `hero-judgement/` contact sheets predate the Phase 5 day-band
+  fix and Phase 6 cue fixes), not a framework contract.
 - Key-row geometry (36 px proven vs >=76 px mock targets) remains
   emulator/car-verify; `EMULATOR-WALKTHROUGH.md` tests both.
 
@@ -512,7 +525,7 @@ docs/phase12-team2-ui.md. Before copies: rounds/p12-before/.
 ## Phase 12 fix2 note (audit C C12-02..06 + lows + NBT-AAD foreign)
 
 Supersedes earlier wording wherever it differs. Bundle truth
-9.3.13-rc1: slim 8,904,574 B (120 entries), full 18,680,503 B
+9.3.17-rc1: slim 8,913,996 B (120 entries), full 18,689,911 B
 (215 entries), default 67.0 MB / 106 files; installer rails + 13
 carry the exact version, gallery/current docs exact bytes,
 checker fails on a bump until relabelled.
@@ -544,8 +557,8 @@ rounds/p12fix2-before/.
 
 ## Phase 13 binding note (hit slop + parity + capture)
 
-Bundle truth 9.3.13-rc1: slim 8,904,574 B (120 entries), full
-18,680,503 B (215 entries). A native renderer must implement hit
+Bundle truth 9.3.17-rc1: slim 8,913,996 B (120 entries), full
+18,689,911 B (215 entries). A native renderer must implement hit
 slop exactly as `layout.hit_targets()`: tap accepted up to 5px
 outside the visible rect, clamped x180..1140 / y48..494, hit
 rects never overlapping, status-only rows never acquiring a hit
@@ -565,8 +578,8 @@ path, no HUD/cluster sender (unchanged).
 
 ## Phase 13 fix binding note (audit C)
 
-Bundle truth 9.3.13-rc1: slim 8,904,574 B (120 entries), full
-18,680,503 B (215 entries). A renderer must draw the footer
+Bundle truth 9.3.17-rc1: slim 8,913,996 B (120 entries), full
+18,689,911 B (215 entries). A renderer must draw the footer
 input hints as a plain DISPLAY ONLY legend, never as tappable
 chips; legend elements acquire no hit rect and no focus. Restore
 backup must never be rendered blue-filled/promoted on any screen
@@ -583,8 +596,8 @@ path, no HUD/cluster sender.
 
 ## Phase 14 binding note (day accent + truth scan)
 
-Bundle truth 9.3.13-rc1: slim 8,904,574 B (120 entries), full
-18,680,503 B (215 entries). Day accent is #0054A8 in every day
+Bundle truth 9.3.17-rc1: slim 8,913,996 B (120 entries), full
+18,689,911 B (215 entries). Day accent is #0054A8 in every day
 render path (layout D_ACC, render_day, render7 hand-built
 01/02); a renderer must not mix day accents. Onboarding
 bookends 21/25 state the bundle version they follow. Any
@@ -600,8 +613,8 @@ path, no HUD/cluster sender.
 
 ## Phase 14 FIX3 binding note (audit C)
 
-Bundle truth 9.3.13-rc1 unchanged (slim 8,904,574 B, full
-18,680,503 B); no bundle rebuild. Payload-resources design
+Bundle truth 9.3.17-rc1 unchanged (slim 8,913,996 B, full
+18,689,911 B); no bundle rebuild. Payload-resources design
 files are motif-free inputs only: do not install them directly,
 no live USB/zip-swap route, generator draws a single accent bar
 (three-bar mark removed, checker-banned); shipped picture/
@@ -622,11 +635,10 @@ installed/updated/removed/renumbered by MDeck, no second AA
 path, no HUD/cluster sender. Detail: ../docs/phase14-fix3-ui.md.
 Before copies: rounds/p14fix3-before/.
 
-## Phase 14 INTEGRATION note (9.3.13-rc1 relabel)
+## Phase 14 INTEGRATION note (historical, shipped 9.3.11-rc1; relabelled since)
 
-Bundle truth 9.3.13-rc1: slim 8,904,574 B (8.9 MB, 120
-entries), full 18,680,503 B (18.7 MB, 215 entries), default
-66,931,427 B = 67.0 MB / 106 files. Rounded sizes unchanged
+Phase 14 INTEGRATION historical bundle truth: shipped 9.3.11-rc1, relabelled since to current truth (Phase 19 FINAL note): slim 8,871,416 B (120 entries), full
+18,646,956 B (215 entries), default 66,931,427 B = 66.9 MB / 106 files. Rounded sizes unchanged
 from the previous bundle; only the version label moved (installer
 rails 14-20, 13, onboarding 21/25, installer states + day
 variants re-rendered; gallery/specs regenerated; checker
@@ -643,9 +655,10 @@ rounds/p14int-before/.
 
 ## Phase 15 note (audit C15-01/02/03, CD14-01 design half)
 
-Bundle truth 9.3.13-rc1 unchanged (slim 8,904,574 B, full
-18,680,503 B); no bundle rebuild, rail stays 9.3.13-rc1 until
-coordinator integration relabels. Installer screens 14, 16 and
+Bundle truth unchanged at the time (then-current slim/full,
+Phase 14 INTEGRATION historical note below); no bundle
+rebuild, rail stayed then-current until coordinator
+integration relabelled. Installer screens 14, 16 and
 states/14-installer-nocar (+ 14/16 day) now state the
 SSH-already-unlocked precondition on screen at SB(16) warn:
 SSH must already be unlocked by your tooling, MDeck does not
@@ -658,11 +671,10 @@ lineart, your car pre-LCI; likeness unverified where drawn).
 Status-only labels unchanged; car-proven 0/11, native 0/15.
 Detail: phase15-ui.md. Before copies: rounds/p15-before/.
 
-## Phase 15 INTEGRATION note (9.3.13-rc1 relabel)
+## Phase 15 INTEGRATION note (historical, shipped 9.3.12-rc1; relabelled since)
 
-Bundle truth 9.3.13-rc1: slim 8,904,574 B (8.9 MB, 120
-entries), full 18,680,503 B (18.7 MB, 215 entries), default
-67.0 MB / 106 files (66,957,065 B). Version/size label only (rails 13-20, onboarding 21/25, installer
+Phase 15 INTEGRATION historical bundle truth: shipped 9.3.12-rc1, relabelled since to current truth (Phase 19 FINAL note): slim 8,873,902 B (120 entries), full
+18,649,825 B (215 entries), default 66.9 MB / 106 files (66,930,941 B). Version/size label only (rails 13-20, onboarding 21/25, installer
 states + day re-rendered; SSH-already-unlocked precondition
 from Team 2 retained on 14/16/nocar). Five CalgonDD image
 packs source-generated in bundle (slim carved 33 -> 28);
@@ -675,11 +687,10 @@ detection-only, never installed/updated/removed/renumbered
 by MDeck. Detail: ../docs/phase15-integration.md. Before
 copies: rounds/p15int-before/.
 
-## Phase 16 INTEGRATION note (9.3.13-rc1 relabel)
+## Phase 16 INTEGRATION note (historical, shipped 9.3.13-rc1; relabelled since)
 
-Bundle truth 9.3.13-rc1: slim 8,904,574 B (8.9 MB, 120
-entries), full 18,680,503 B (18.7 MB, 215 entries), default
-67.0 MB / 106 files (66,957,065 B). Rails 13-20, onboarding
+Phase 16 INTEGRATION historical bundle truth: shipped 9.3.13-rc1, relabelled since to current truth (Phase 19 FINAL note): slim 8,904,574 B (120 entries), full
+18,680,503 B (215 entries), default 67.0 MB / 106 files (66,957,065 B). Rails 13-20, onboarding
 21/25, installer states + day relabelled and re-rendered;
 SSH-already-unlocked precondition retained on 14/16/nocar;
 installer day tag y660 (RC15-03). MBoost/MShift image packs
@@ -693,3 +704,126 @@ x316..1124 UNVERIFIED. NBT-AAD foreign via NBTApps,
 detection-only, never installed/updated/removed/renumbered
 by MDeck. Detail: ../docs/phase16-integration.md. Before
 copies: rounds/p16int-before/.
+
+## Phase 17 INTEGRATION note (historical, shipped 9.3.14-rc1; relabelled since)
+
+Phase 17 INTEGRATION historical bundle truth: shipped 9.3.14-rc1, relabelled since to current truth (Phase 19 FINAL note): slim 8,904,002 B (8.9 MB, 120
+entries), full 18,679,909 B (18.7 MB, 215 entries), default
+67.0 MB / 106 files (66,951,365 B). Rails 13-20, onboarding
+21/25, installer states + day relabelled and re-rendered;
+SSH-already-unlocked precondition retained on 14/16/nocar;
+screen 16 chmod line now includes *.so (A17A-02). MShift
+55950 + SaveDiag 55998 MDeck art in bundle (owner M-logo /
+upstream header removed); slim carved 26, conditional, not
+clean; full personal-only; UNSIGNED. Hero PNGWing 2021 LCI
+lineart (your car pre-LCI, likeness unverified)
+personal-use only, out of bundles/export; shipped art
+motif-free. Touch beyond proven key row x316..1124
+UNVERIFIED. NBT-AAD foreign via NBTApps, detection-only,
+never installed/updated/removed/renumbered by MDeck.
+Detail: ../docs/phase17-integration.md. Before copies:
+rounds/p17int-before/.
+
+## Phase 18 Fix2 UI note (C18-01/02/04/05, no bundle bump)
+
+Phase 18 fix historical: canonical then 9.3.14-rc1 unchanged (slim 8,904,002 B/120
+entries, full 18,679,909 B/215 entries). Explain-only
+actions stay not focusable and no footer claims
+Press-explains (C18-01); no Swipe claim anywhere, 02/08
+paging is Rotate + Press on the centre card with no
+Prev/Next tap targets (C18-02); single-focus footers and
+stale focus-default prose corrected to layout truth
+(C18-05). bundle_truth now verifies .zip.sha256 sidecars,
+zip entry set = manifest files + manifest pair, per-file
+size/sha256, bundle-manifest.sha256 and app file/byte
+accounting before UI truth is derived (C18-04). Detail:
+../docs/phase18-fix2-ui.md.
+
+## Phase 18 INTEGRATION note (historical, shipped 9.3.15-rc1; relabelled since)
+
+Phase 18 INTEGRATION historical bundle truth: shipped 9.3.15-rc1, relabelled since to current truth (Phase 19 FINAL note): slim 8,905,600 B (8.9 MB, 120
+entries), full 18,681,506 B (18.7 MB, 215 entries), default
+67.0 MB / 106 files (66,951,365 B). Rails 13-20, onboarding
+21/25, installer states + day relabelled and re-rendered;
+SSH-already-unlocked precondition retained. Slim carved 26,
+conditional, not clean; full personal-only; UNSIGNED. Hero
+PNGWing 2021 LCI lineart (your car pre-LCI, likeness
+unverified) personal-use only, out of bundles/export;
+shipped art motif-free. Touch beyond proven key row
+x316..1124 UNVERIFIED. NBT-AAD foreign via NBTApps,
+detection-only, never installed/updated/removed/renumbered
+by MDeck. Detail: ../docs/phase18-integration.md. Before
+copies: rounds/p18int-before/.
+
+## Phase 19 Team 2 UI note (unit truth, no bundle bump)
+
+Phase 19 note historical: canonical then 9.3.15-rc1 unchanged, no rebuild/relabel. Display
+units now match the ChannelDef units above everywhere:
+temperatures read °C (never a bare degree sign) and the bank
+delta reads psi, including unknown (`--`) states. Checker
+`unit_truth_issues` guards render sources + declared words.
+Touch beyond proven key row x316..1124 UNVERIFIED. Hero
+2021 LCI lineart (your car pre-LCI, likeness unverified)
+personal-use/design-only, out of bundles/export. NBT-AAD
+foreign via NBTApps, detection-only. Detail:
+../docs/phase19-team2-ui.md. Before copies:
+rounds/p19-before/.
+
+## Phase 19 Fix2 UI note (audit C C19-01..04, no bundle bump)
+
+Phase 19 fix historical: canonical then 9.3.15-rc1 unchanged, no rebuild/relabel. Hero
+provenance and touch-step focus above corrected to layout
+truth (sourced PNGWing 2021 LCI lineart, personal-use/
+design-only, out of bundles/export, drawn fallback only;
+Tap demo focusable first, Next default, error variant only
+disables it). Onboarding bookends 21/25 carry likeness
+unverified in-frame (footer, night+day). Gallery Input
+column and screen 22 headline/body qualify tap as Tap?;
+touch beyond proven key row x316..1124 UNVERIFIED,
+controller proven. Checker doc-truth/tap/hero guards with
+self-tests pin these. NBT-AAD foreign via NBTApps,
+detection-only. Detail: ../docs/phase19-fix2-ui.md. Before
+copies: rounds/p19fix2-before/.
+
+## Phase 19 INTEGRATION note (historical, shipped 9.3.16-rc1; relabelled since)
+
+Phase 19 INTEGRATION historical bundle truth: shipped 9.3.16-rc1, relabelled since to current truth (Phase 19 FINAL note): slim 8,912,504 B (8.9 MB, 120
+entries), full 18,688,407 B (18.7 MB, 215 entries), default
+67.0 MB / 106 files (66,951,365 B). Installer rails 13-20,
+onboarding 21/25, installer states + day relabelled and
+re-rendered; unit truth (degC/psi) and likeness-unverified
+footer retained. Slim carved 26, conditional, not clean;
+full personal-only; UNSIGNED. Hero PNGWing 2021 LCI
+personal-use only, out of bundles/export. Touch beyond
+proven key row x316..1124 UNVERIFIED. NBT-AAD foreign via
+NBTApps, detection-only. Detail:
+../docs/phase19-integration.md. Before copies:
+rounds/p19int-before/.
+
+## Phase 19 Fix2-cycle note (re-audit RCD19-02, no bundle bump)
+
+Tap equivalence qualified above: centre-card tap? = Press
+if touch works (touch UNVERIFIED beyond proven key row
+x316..1124, controller proven), and gates-fail-closed no
+longer carries the tap-explains wording (explain-only
+elements are not
+focusable, C18-01). Checker tap_qualification_issues
+scans these equivalence lines.
+Phase 19 fix historical canonical then 9.3.16-rc1 unchanged, no bundle bump;
+relabelled to 9.3.17-rc1 at FINAL integration (below).
+Detail: ../docs/phase19-fix2-cycle.md.
+
+## Phase 19 FINAL INTEGRATION note (9.3.17-rc1 relabel)
+
+Bundle truth 9.3.17-rc1: slim 8,913,996 B (8.9 MB, 120
+entries), full 18,689,911 B (18.7 MB, 215 entries), default
+67.0 MB / 106 files (66,951,365 B). Installer rails 13-20,
+onboarding 21/25, installer states + day relabelled and
+re-rendered; unit truth (degC/psi), tap? qualification and
+likeness-unverified footer retained. Slim carved 26,
+conditional, not clean; full personal-only; UNSIGNED.
+Hero PNGWing 2021 LCI personal-use only, out of
+bundles/export. Touch beyond proven key row x316..1124
+UNVERIFIED. NBT-AAD foreign via NBTApps, detection-only.
+Detail: ../docs/phase19-integration.md (FINAL section).
+Before copies: rounds/p19final-before/.

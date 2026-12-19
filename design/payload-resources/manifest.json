@@ -1,5 +1,5 @@
 {
- "bundle_target": "9.3.13-rc1 slim/full: shipped extras-usb/mtools-picture.png is the motif-free derivative sha256 f12c3ff2851e4d8b77c39f1e0f1c87326c637f430de4a966c38b8225d9bd5530 (41026 B, builder hash-pinned); design/payload-resources/mtools-picture.png is the motif-free design input, not the shipped file; design previews NOT in bundle as-is (shipped previews are motif-free text art)",
+ "bundle_target": "9.3.17-rc1 slim/full: shipped extras-usb/mtools-picture.png is the motif-free derivative sha256 f12c3ff2851e4d8b77c39f1e0f1c87326c637f430de4a966c38b8225d9bd5530 (41026 B, builder hash-pinned); design/payload-resources/mtools-picture.png is the motif-free design input, not the shipped file; design previews NOT in bundle as-is (shipped previews are motif-free text art)",
  "hero_artwork": "PNGWing F90 lineart variants are NOT in payload-resources/: gitignored design/hero-art/mtools-picture-hero.png + MStrobe-59000-hero.png (reference/personal, design/HERO-LICENCE.md, the maintainer decision pending) -- excluded from slim/full bundles and public GitHub export",
  "accent": {
   "mdeck_hex": "3FA9F5",

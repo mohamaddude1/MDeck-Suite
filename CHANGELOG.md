@@ -1,12 +1,221 @@
 # Changelog
 
+## 2026-12-19 — native apps status
+- Gauges 0.8.14 / Shift 0.3.9 / Engine Codes 0.6.4 merged and
+  released as NBTFoundry catalogue beta builds (PR #24).
+- Current source: Gauges 0.8.16, Shift 0.3.12, Engine Codes 0.6.5,
+  MStrobe 0.4.7 (personal, not catalogue); car tests pending for
+  the newer builds, catalogue pins update after car test.
+- Manager diag-tunnel PR #11 approved, car log pending test kit;
+  connection-mode PR #16 open.
+- Added docs/native-apps.md. Sanitized export re-audited
+  (no VIN/logo/catalogue/private libs/keys).
+
+## 2026-12-14 — Phase-UI MBoost/MShift redesign: bundle 9.3.31-rc1, exe 9.3.36-rc1
+
+MBoost gauge + MShift dial redesigns integrated from
+`framework/installable-routes/assets/phase-ui/` (zips+paks,
+input-pinned with both generators; clone MBoost/MShift pak
+pins removed). 55998/59000/55950 builder overlays preserved.
+Provenance: paks no longer clone-sourced, zips no longer
+Phase 16; census cal-source-generated 7 -> 9 (7 zips + 2
+paks), carved unchanged 26 slim / 53 full; header 55997
+upstream art retained (existing trademark residual).
+MApps (274) paks untouched, old art, disclosed in full.
+Slim 9,322,463 B/120 sha256
+`30e6aa8607db0a389a948b208b1a0b477b67439791aee0ff91b4d5018c10daaa`;
+full 19,125,076 B/215 sha256
+`895e1d898da67064d047f173d0439af384adb98a9d0af7eda2798eaf9d8fabb6`;
+builder verify [] both. Exe `MDeck-Installer-9.3.36-rc1.exe`
+16,602,112 B sha256
+`9bd0f032c9603dba2e8d0b7de73cabe35ed55aae7fde759e6b354585987c93ae`
+embeds the 9.3.31 slim; superseded 9.3.35 exe removed.
+Art not car-proven until the maintainer tests gauges/dials on the F90.
+
+## 2026-12-14 — Phase 19 FINAL INTEGRATION: 9.3.17-rc1 (PC only)
+
+Re-audits AB/CD + Fix2-cycle (`docs/phase19-fix2-cycle.md`)
+integrated; final section in `docs/phase19-integration.md`.
+Canonical slim 8,913,996 B/120 sha256 `c5b2379d396fee8300916d3af0a130e4a3fcfafca96212a5a2d3d0ce5f1803bb`
+(conditional default 260-270, not clean; census unchanged
+slim carved 26, inference 4) + full 18,689,911 B/215
+sha256 `51050b3099ed6e7da99ac83263758a25886d7285594ccd568b7dfb803ee9225e` (personal-only, do
+not redistribute), both UNSIGNED; supersedes 9.3.16-rc1 and
+older (evidence only, rollback with own bundle
+9.3.0-9.3.16; never reuse 9.3.16). Fix2-cycle
+bundle-affecting: R19AB-02 holder forms (inner-tag+space,
+data_connector_id, generic id=, unclosed holders),
+R19AB-03 CLOCK$ nested-pack + invariant folder-notice
+parity; R19AB-01 export re-audit pattern exclusion,
+R19AB-04 stale labels. Logic: RCD19-04 release_condition
+forged-step crash, RCD19-05 StrobeGate clock domain.
+Design: RCD19-01 legacy render/HTML retired+guarded,
+RCD19-02 tap? qualification, RCD19-03 checker
+escape/entity unit forms. Host RC 19.0.1-rc1 (37,070 B,
+sha256 `d587154d5c85d74ae2ade0b46fd316c46d816a1676a64a2ec7dc6426c885b741`,
+UNSIGNED; manifest phase 19, patch bump for RCD19-04/05,
+19.0.0-rc1 never reused). Tests ci.sh 1030 +
+bundle/installer 243 = 1273; signing 53/53; porter 10/10;
+UI checker ALL CHECKS PASS; sidecars 35/35; rebuild
+byte-identical across PYTHONHASHSEED; synthetic
+install/rollback foreign NbtAad/NBTApps byte-identical;
+superseded matrix install-load OK exactly 9.3.17 slim+full,
+rollback-load OK 34, 9.2.1 format-1 refuses. Candidate
+11/11, car-proven 0/11, MDeck-native QNX 0/15, overall
+60-70% unchanged. Export re-prepared + audited locally,
+NOT pushed. `framework/installer-exe/` untouched (separate
+scope): `MDeck-Installer-9.3.15-rc1.exe` (15,991,296 B,
+sha256 `789e4a6756e29a58863a135e181571b50d9e87f546e1fd916c2bdc733caecd5d`)
+embeds the superseded 9.3.15-rc1 slim; rebuild against
+9.3.17-rc1 needed there, A18A-01/02/03 + RB19-03 gated
+(RB17-01 notice substance fixed in that exe), do not hand
+exe to anyone. Nothing on car/pushed/authors; NBT-AAD
+foreign detection-only; hero personal-use out of
+bundles/export.
+
+## 2026-12-14 — Phase 19 INTEGRATION: 9.3.16-rc1 (PC only)
+
+Teams 1/2/3 + audits A-D + fixes 1/2/3 integrated + independent
+reaudit probes (`docs/phase19-integration.md`). Canonical slim
+8,912,504 B/120 sha256 `a56887deeb56514f1d4043731324b1f7b21a1edc1b5d2891bc1f9c27a3c7914d`
+(conditional default 260-270, not clean; census unchanged slim
+carved 26, inference 4) + full 18,688,407 B/215 sha256
+`e482d9fcace38805fc6c8b04ed19043b85282906614f74d6bb94b04d9e4cef11` (personal-only, do not
+redistribute), both UNSIGNED; supersedes 9.3.15-rc1 and older
+(evidence only, rollback with own bundle 9.3.0-9.3.15; never
+reuse 9.3.15). Fix1 bundle-affecting: A19A-01 holder/inventory
+forms, A19A-02 outer-zip version/mtime parity (signing-tool
+container mirror closed at integration), A19A-03 nested-pack +
+folder-notice load parity; RB19-01 export prepare fail-closed,
+RB19-02 stale labels restated. Team 1/Fix3 logic: gate-witness,
+action-container, sendable wire-shape, collector/lease/scan
+type-strictness, D19-01..09/11 (strobe caps, frozenset pin
+shadow, BaseException hand-back, twin debounce replay, C
+balance/overflow, release binding, #if 0 audit, STOP tracking,
+signing write race); D19-10 abandon exit not taken (the maintainer design
+call). Team 2/Fix2 UI: degC/psi unit truth, living-doc
+provenance/geometry truth, likeness-unverified in-frame 21/25,
+Tap? qualification. Team 3: PIC libgcc/__aeabi gate,
+licence-retry probe, CMake soname/env parity, signing
+counter-claim validation/lock. Host RC 19.0.0-rc1
+(37,065 B, UNSIGNED; manifest phase 19, 18.0.0-rc1 never
+reused). Tests ci.sh 1020 + bundle/installer 236 = 1256;
+signing 53/53; porter 10/10; UI checker ALL CHECKS PASS;
+sidecars 33/33; rebuild byte-identical; synthetic
+install/rollback foreign NbtAad/NBTApps byte-identical.
+Candidate 11/11, car-proven 0/11, MDeck-native QNX 0/15,
+overall 60-70% unchanged. Export re-prepared + audited
+locally, NOT pushed. `framework/installer-exe/` untouched
+(separate scope): `MDeck-Installer-9.3.15-rc1.exe`
+(15,991,296 B, sha256 `789e4a6756e29a58863a135e181571b50d9e87f546e1fd916c2bdc733caecd5d`)
+embeds the superseded 9.3.15-rc1 slim; rebuild against
+9.3.16-rc1 needed there, A18A-01/02/03 + RB19-03 gated
+(RB17-01 notice substance fixed in that exe), do
+not hand exe to anyone. Nothing on car/pushed/authors;
+NBT-AAD foreign detection-only; hero personal-use out of
+bundles/export.
+
+## 2026-12-14 — Phase 18 INTEGRATION: 9.3.15-rc1 (PC only)
+
+Teams 1/2/3 + audits A-D + fixes 1/2 integrated + independent
+reaudit probes (`docs/phase18-integration.md`). Canonical slim
+8,905,600 B/120 sha256 `c9140efb63ac1706d7db6930b0815c040c271b155df390ac0ea3ab619d90b71d`
+(conditional default 260-270, not clean; census unchanged slim
+carved 26, inference 4) + full 18,681,506 B/215 sha256
+`329a87c89d4e1da151a90c6577b2c42f6c938a4ffb55116eb2f020cb16bb15e4` (personal-only, do not
+redistribute), both UNSIGNED; supersedes 9.3.14-rc1 and older
+(evidence only, rollback with own bundle 9.3.0-9.3.14; never
+reuse 9.3.14). Fix1 bundle-affecting: A18A-05 connectorId
+holder forms, A18A-06 allocation-aware free-space estimates,
+A18A-07 journal JSON-escaped peak, playfair licence field
+GPL-3.0 (era label rollback-accepted). Team 1 logic: NBT-AAD
+mid-scan cancel, raising lease checks structured, D18-01
+malformed-action hand-back, CBS/history abandon, D18-02/03/06.
+D18-04 CMake nm refusal parity, D18-05 provenance header.
+Team 2/Fix2 UI: controller-first Tap? footer, no Swipe /
+Press-explains claims, bundle_truth sidecar/entry/hash
+verification. Team 3: native gate provenance pinned, slim
+floor proven exact, signing D01-D13. Host RC 18.0.0-rc1
+(37,072 B, UNSIGNED; manifest phase 18, 17.0.1-rc1 never
+reused). Tests ci.sh 945 + bundle/installer 229 = 1174;
+signing 45/45; porter 10/10; UI checker ALL CHECKS PASS;
+sidecars 31/31; rebuild byte-identical; synthetic
+install/rollback foreign NbtAad/NBTApps byte-identical.
+Candidate 11/11, car-proven 0/11, MDeck-native QNX 0/15,
+overall 60-70% unchanged. Export re-prepared + audited
+locally, NOT pushed. `framework/installer-exe/` untouched
+(separate scope): `MDeck-Installer-9.3.14-rc1.exe`
+(15,853,056 B, sha256 `2e6f869d93d5d5302bbfd3c9e20f808332c27b0c5c7ce0dcd73cd3b0dbc12691`)
+embeds the superseded 9.3.14-rc1 slim; rebuild against
+9.3.15-rc1 needed there, A18A-01/02/03 + RB17-01 gated, do
+not hand exe to anyone. Nothing on car/pushed/authors;
+NBT-AAD foreign detection-only; hero personal-use out of
+bundles/export.
+
+## 2026-12-14 — Phase 17 re-audit fix (PC only, no bundle rebuild)
+
+RD17-01..04 + RA17AB-01 fixed (`docs/phase17-reaudit-fix.md`;
+re-audits `docs/phase17-reaudit-CD.md` / `-AB.md`): xDrive
+verify-only pending state no longer turns restore into an
+ungated hand-back write -- write-sent tracked separately in
+canonical workers, writeops adapter and C mirror, status-only
+DSC_G11/unknown/no identity never emits 2E DBE1 (simulate
+50 checks); historical Phase 14/15/16 gallery/screen-spec/
+design notes restored to shipped 9.3.11/9.3.12/9.3.13-rc1
+with checker exemption clause-scoped; selective-scan plan
+state honest on refusal/bad engine kwarg (engine validated
+before lease, last_scan_plan assigned only under lease,
+cancelled on exception); decision-font guard AST-hardened
+(parenthesised/keyword/concatenated/variable/split-string
+forms); Phase 17 re-audit docs export-excluded. Shipped
+bundle bytes unchanged: canonical slim 8,904,002 B/120
+sha256 `5d165d0998ee9b49aa5dae23fa05d6e7eb4d35f607eafb37dbae07c69a9c50e0`
+(conditional, not clean) + full 18,679,909 B/215 sha256
+`e2e4127c2dea28b2692a636ed4cf8c5f5c05190f1b0c29debf08d1073f66ed06`
+(personal-only), both UNSIGNED, hashes re-verified, no
+rebuild/relabel. Host RC 17.0.1-rc1 (37,080 B, UNSIGNED;
+RD17-01 manifest text changed, 17.0.0-rc1 never reused).
+Tests ci.sh 913 + bundle/installer 224 = 1137; signing 45/45;
+porter 10/10; UI checker ALL CHECKS PASS; workers vectors
+1,411/1,052. Candidate 11/11, car-proven 0/11, MDeck-native
+QNX 0/15, overall 60-70% unchanged. Export re-prepared +
+audited locally, NOT pushed. `framework/installer-exe/`
+untouched; RB17-01 still open there, do not hand exe to
+anyone. Nothing on car/pushed/authors; NBT-AAD foreign
+detection-only; hero personal-use out of bundles/export.
+
+## 2026-12-14 — Phase 17 INTEGRATION: 9.3.14-rc1 (PC only)
+
+Teams 1/2/3 + audits A-D + fixes 1/2/3 integrated
+(`docs/phase17-integration.md`). Canonical slim 8,904,002 B/120
+sha256 `5d165d0998ee9b49aa5dae23fa05d6e7eb4d35f607eafb37dbae07c69a9c50e0` (conditional default
+260-270, not clean; MShift 55950 + SaveDiag 55998 MDeck art,
+RB16-01 scoped font wording, census unchanged slim carved 26)
++ full 18,679,909 B/215 sha256 `e2e4127c2dea28b2692a636ed4cf8c5f5c05190f1b0c29debf08d1073f66ed06`
+(personal-only, do not redistribute); supersedes 9.3.13-rc1 and
+older (evidence only, rollback with own bundle 9.3.0-9.3.13).
+PHASE17_DEFAULT=True, `phase17_licence` marker dropped,
+installer/signing minimums 9.3.14, ceremony pins repinned,
+pin-slot called-body refusals, nested-zip local-field audit,
+installer free-space preflight + manual-SSH process + holder/
+folder-collision forms, native gate provenance, leased
+selective scan, DSC_G11 status-only identity gate (simulate
+49 checks). Host RC 17.0.0-rc1 (37,036 B, UNSIGNED; 16 skipped).
+Tests ci.sh 904 + bundle/installer 224 = 1128; signing 45/45;
+porter 10/10; UI checker ALL CHECKS PASS. Candidate 11/11,
+car-proven 0/11, MDeck-native QNX 0/15, overall 60-70% unchanged.
+Bundles UNSIGNED; hero personal-use out of bundles/export;
+NBT-AAD foreign detection-only. Nothing on car/pushed/authors;
+installer-exe untouched in Phase 17 integration (separate
+scope). Windows installer-exe `framework/installer-exe/MDeck-Installer-9.3.13-rc1.exe` (15,839,744 B, sha256 `04c6c925167f74d806481eb9f60b1471e5f8f8714db59546ee6da05972ad3f4f`, UNSIGNED) exists as a separate scope and embeds the superseded 9.3.13-rc1 slim bundle byte-identically; RB17-01 (its conditional/not-clean notice surface + Go-dependency licence text) is still open in that exe scope -- do not hand the exe to anyone until it is fixed there (`docs/phase17-fix2-licence.md`).
+
 ## 2026-12-14 — Phase 17 Fix2 licence/docs/export (PC only, no bump)
 
 RB17-02/03/04 fixed, RB16-01 verified prepared
 (`docs/phase17-fix2-licence.md`); canonical bundles unchanged
 9.3.13-rc1 slim conditional / full personal-only, UNSIGNED, no
 dist rebuild, `framework/installer-exe/` not touched here.
-Windows installer-exe `framework/installer-exe/MDeck-Installer-9.3.13-rc1.exe` (15,839,744 B, sha256 `04c6c925167f74d806481eb9f60b1471e5f8f8714db59546ee6da05972ad3f4f`, UNSIGNED) now exists as a separate scope and embeds the canonical 9.3.13-rc1 slim bundle byte-identically; RB17-01 (its conditional/not-clean notice surface + Go-dependency licence text) is still open in that exe scope -- do not hand the exe to anyone until it is fixed there (`docs/phase17-fix2-licence.md`).
+Windows installer-exe `framework/installer-exe/MDeck-Installer-9.3.13-rc1.exe` (15,839,744 B, sha256 `04c6c925167f74d806481eb9f60b1471e5f8f8714db59546ee6da05972ad3f4f`, UNSIGNED) now exists as a separate scope and embeds the then-canonical 9.3.13-rc1 slim bundle byte-identically (superseded at Phase 17 integration); RB17-01 (its conditional/not-clean notice surface + Go-dependency licence text) is still open in that exe scope -- do not hand the exe to anyone until it is fixed there (`docs/phase17-fix2-licence.md`).
 Hero-doc "shareable" wording corrected to conditional/not clean;
 export `EXCLUDED_DOCS` now excludes the Phase 17 team2/audit
 A/B/C/D docs. Candidate 11/11, car-proven 0/11, MDeck-native

@@ -1,62 +1,84 @@
 # MDeck Suite — simple modern UI (Phase 2, Team 2)
 
-Mock screens for the maintainer's pre-LCI F90 M5, iDrive 6, **1440 × 540**, **touch and
-iDrive controller both first-class**. Dark M theme, one accent, tri-stripe
+> Living doc, phase history below: the top table, design system
+> and touch sections are corrected to current `src/layout.py`
+> truth (Phase 19 Fix2, audit C C19-01); dated phase sections
+> further down are historical where they differ, and the latest
+> phase note at the end plus `layout.py`/`check_ui.py` win.
+
+Mock screens for the maintainer's pre-LCI F90 M5, iDrive 6, **1440 × 540**, **iDrive
+controller proven; touch designed-for but UNVERIFIED** beyond the
+proven key row x316..1124 (Tap? in footers/gallery/screen 22). Dark M theme, one accent, tri-stripe
 signature only, no BMW logos/photos. Hero car was originally a
 programmatic drawing (`src/render2.py`, Pillow, 3× supersampled);
 current hero is sourced 2021 LCI lineart, reference-only, labelled
 on screen vs the maintainer's pre-LCI car (Phase 12 note at end, HERO-LICENCE.md).
 Phase-1 mocks kept in `phase1/`; iteration renders in `rounds/r1|r2|r3/`.
 
-| File | Screen | Focused / tap default |
+| File | Screen | Focused default (tap? = touch UNVERIFIED) |
 |---|---|---|
-| `01-launcher.png` | Hero car + 6 big tiles (icon, name, one stat) | Boost |
-| `02-boost.png` | Twin-bank boost L 0x13 / R 0x12 + Δ centre | whole-card tap = hold peak |
-| `03-fullscan.png` | All 36 ECUs on one screen, faults red | Rescan |
+| `01-launcher.png` | Hero car + 6 big tiles (icon, name, one stat) | Gauges |
+| `02-boost.png` | Twin-bank boost L 0x13 / R 0x12 + Δ centre | centre card (tap?/Press = hold peak) |
+| `03-fullscan.png` | All 36 ECUs on one screen, faults red | ECU1 (Rescan last) |
 | `04-livedata.png` | 6 values, big number + bar | Oil |
 | `05-settings.png` | Accent/tools; AirPlay + NBT-AAD foreign status-only | Accent |
 
-Re-render: `python3 src/render2.py final` (rounds: `r1|r2|r3`).
-`src/mdeck.html` + `src/mdeck.css` mirror layout/palette for browser review;
-Pillow is authoritative (headless Chromium refuses on this box, Phase-1 note).
+Re-render current finals with the render3–render7 modules (base
+screens), `src/render_day.py --only <nn>` for day variants,
+`src/gen_gallery.py` / `src/gen_screen_specs.py` /
+`src/gen_walkthrough.py` for the generated docs/sheets, then
+`python3 src/check_ui.py`. `src/render2.py` is a library +
+historical rounds only: its final-round main raises SystemExit
+(Phase-2 geometry guard, rounds `r1|r2|r3` preserved).
+`src/mdeck.html` + `src/mdeck.css` and the `src/0*.html`
+Phase-1 mocks are historical Phase-1 only (RCD19-01):
+stale tile set/defaults, not a layout/palette mirror and
+not current truth; `src/render.py` is likewise retired
+behind a SystemExit guard. Pillow (render3-7 + layout.py)
+is authoritative. Checker `legacy_mirror_issues` scans
+the HTML + render.py for bare units / unqualified Tap
+and pins the historical labels + guard.
 
 ## Design system
 
 - **Palette:** bg `#070A0F`, panel `#111721`, panel-focus `#17202D`,
   line `#263242`, text `#F4F7FB`, muted `#A7B4C6`, **accent `#3FA9F5` (only
-  interactive colour)**, ok `#35D99A`, fault `#FF5468`. Tri-stripe
+  interactive colour)**, ok `#35D99A`, fault `#FF7887`. Tri-stripe
   (`#51A7D5/#2456C8/#E22739`) is signature only: header mark, focus spine,
   car skirt, selected swatch. Semantic colour rule (OwlDrive v2.34 lesson:
   colours that carry meaning are withdrawn from decoration): green = clear/
   connected, red = fault, blue = accent/focus. Nothing else is red/green.
 - **Type:** Noto Sans Display stand-in. Gauge value 84 XB, hero 54, headline
-  44, tile title 29, row title 24, body/stat 15–18, eyebrow 13–15 spaced caps.
-  Minimum on-screen text 12 (swatch labels only); anything read moving ≥15.
+  44, tile title 29, row title 24, body/stat 15–18, eyebrow 14–15 spaced caps.
+  Minimum on-screen text 14 (eyebrow/sublabels only, checker font
+  floor); decision points and anything read moving ≥15.
   Captions shortened to fit (iDriveDeck v0.7.5-rc8 lesson).
 - **Spacing:** 38px side margins, 12–16px gutters, 20px card radius,
   header 52px, footer key row fixed position/width on every screen
   (OwlDrive v2.23: keys keep place/width across pages).
 - **Focus (controller):** exactly one focused element, visible in a still:
   3px accent ring + halo + lighter fill + tri-stripe spine. Rotate = reading
-  order; Press = tap equivalent; Back = one level; Option = save report.
+  order; Press = tap? equivalent (touch UNVERIFIED); Back = one level; Option = save report.
   Destructive/clear actions are never the default; scan is read-only.
 
 ## Touch (the maintainer, 21:02 — first-class, not optional)
 
 - **Minimum touch target: 76 × 76 px** (≈13.5 mm at this panel's ~140 px/in),
-  **primary actions ≥ 88 px tall**, gaps ≥ 10 px. Actuals: launcher/live
-  tiles 236×202 / 440×202, settings rows 842×74→ treated as 76 with gutter
-  (row pitch 86), full-scan cells 140×76, Rescan 272×58 with 76px hit area,
-  swatches 136×84, Apply 436×56 with expanded hit area. Non-interactive
+  **primary actions ≥ 88 px tall**, gaps ≥ 10 px. Actuals (layout.py):
+  launcher tiles 232×132, live-data cards 306×204, settings action
+  rows 496×84, full-scan cells 96×76, Rescan 300×88, swatches
+  124×84, Apply 392×88. Non-interactive
   status rows (AirPlay, foreign NBT-AAD) are **not** toggles and not tappable.
-- Every action reachable by tap; no hover-only or controller-only flow.
-  Tap moves the same visible focus ring the controller uses (focus sync:
-  tap = focus + activate for tiles/rows; tap on a value card focuses it,
-  second tap / Press opens graph). Swipe: page on Boost/Live Data,
-  swipe-up on Full Scan opens the fault-detail list (scrollable, rows ≥76px,
-  scrollbar + "swipe" hint); the 36-cell grid itself needs no scrolling.
-- Footer on every screen names both inputs: `Tap … · Swipe … · Rotate …
-  · Press/Back …`.
+- Every action reachable by controller (proven) and by tap? if
+  touch works; no hover-only flow. Tap? moves the same visible
+  focus ring the controller uses (focus sync:
+  tap? = focus + activate for tiles/rows if touch works; tap? on a value
+  card focuses it, second tap? / Press opens graph). Swipe is not advertised
+  (Phase 18 Fix2 C18-02): Boost paging has no Prev/Next tap
+  targets, so Rotate pages and Press acts on the centre card;
+  the 36-cell grid needs no scrolling.
+- Footer on every screen names both inputs controller-first:
+  `Rotate/Press/Back … · Tap? …` (Tap? = touch UNVERIFIED).
 
 ## Hero car (3 rounds, `rounds/`) — historical fallback drawing
 
@@ -89,7 +111,7 @@ a photo-exact render; the maintainer to judge against his car.
 - **Full Scan:** Phase-1 scrolling list (31 hidden) → all 36 ECUs visible
   (Health Owl grid pattern), faults first-class red with codes
   (BDC `804415`, HU `B7F8E5`, known remaining faults). No scroll to answer
-  "how is the car?"; swipe only for fault detail.
+  "how is the car?"; fault detail via the 34-others row (no swipe claim, C18-02).
 - **Live Data (new):** 6 values only vs MBoost's 9 gauges/31 signals and
   BoostDeck's 9 dials; bar + number (Sport Owl bar pattern), no dial needles
   to parse at a glance.
@@ -157,7 +179,7 @@ values (mock), hero-car likeness to the maintainer's judgement.
   held / other apps paused (lease honesty). Faults listed while scan runs
   (OwlDrive v2.29).
 - `07-fault-detail.png` — BDC detail, present-now, read-only, Save report
-  focused; swipeable module list rows 96px. Clearing never here.
+  focused; module list rows 96px (34-others row opens full list). Clearing never here.
 - `08-boost-warning.png` — Δ3.6 amber centre ("Imbalanced / Right bank
   low"), asymmetric arcs; amber reserved for caution, red stays fault-only.
 - `09-diagnostics-busy.png` — gateway/NBT-AAD busy: plain words, Wait/Back
@@ -260,35 +282,37 @@ Wide rows/cards partially outside (settings rows, fault rows) have centre
 
 ### Touch interaction spec (every screen)
 
-Shared rules: **tap = focus + activate** (same visible ring the controller
-uses; rotate then moves from the tapped item — one shared focus, never
-two). **Long-press is never the only path** to anything; where offered
-(hold peak on Boost) tap/Press does the same. **Swipe is unverified**
-through invisible buttons (manifest §1): every swipe action has a tap
-equivalent (Prev/Next page keys in the fixed key row, or tap the row).
+Shared rules: **tap? = focus + activate if touch works** (touch
+UNVERIFIED beyond proven key row x316..1124; same visible ring the
+controller uses; rotate then moves from the tap?-selected item — one
+shared focus, never two). **Long-press is never the only path** to
+anything; where offered (hold peak on Boost) tap?/Press does the same. **Swipe is not
+advertised** (C18-02): no Prev/Next tap targets exist on the
+paging screens, so no footer/body copy claims it; Rotate pages
+02/08 and Press acts on the centre card.
 **BACK** always one level / cancels; never destructive, never exits to a
 dead end; on launcher BACK returns to BMW home. **Driving vs parked:**
-gauges/scan/live are read-only while moving (tap = page/hold only, no
+gauges/scan/live are read-only while moving (tap? = page/hold only, no
 write, no arm); Launch arm, Strobe start, service reset, clear faults,
 update check/install are parked-only — while moving those buttons render
 disabled with the reason ("park to enable"), not hidden. Destructive/
-clear is never default focus and never one tap.
+clear is never default focus and never one tap?.
 
-| Screen | Tap | Swipe (tap equiv.) | Long-press | Focus default | BACK |
+| Screen | Tap? | Paging | Long-press | Focus default | BACK |
 |---|---|---|---|---|---|
-| 01 Launcher | tile opens | — | none | Boost | BMW home |
-| 02 Boost | centre = hold peak | page (Prev/Next keys) | hold peak (= tap) | centre card | home |
-| 03 Full Scan | ECU cell opens detail; Rescan | fault list (tap fault cell / Next key) | none | Rescan | home |
-| 04 Live Data | card = graph | page (Prev/Next keys) | none | Oil | home |
-| 05 Tools | row/swatch/Apply | — | none | Accent | home |
-| 06 Scan progress | Cancel | — | none | Cancel | stop scan |
-| 07 Fault detail | module row; Save report | list (Next key) | none | Save report | scan |
-| 08 Boost warning | centre = log event | page (Prev/Next) | log (= tap) | centre card | home |
-| 09 Diagnostics busy | Wait / Back | — | none | Wait | home |
-| 10 Launch | mode chip; Arm (parked); Reset | — | none | Arm timer | home |
-| 11 Strobe | Start (disabled until parked); Back | — | none | Back (gate blocked) | home |
-| 12 Service/tools | row opens | — | none | Save diagnostics | home |
-| 13 Updates | Check now (parked); Back | — | none | Check now | home |
+| 01 Launcher | tile opens | — | none | Gauges | BMW home |
+| 02 Boost | centre = hold peak | Rotate pages (no Prev/Next tap targets, no swipe claim) | hold peak (= tap?/Press) | centre card | home |
+| 03 Full Scan | ECU cell opens detail; Rescan | — (36 cells visible) | none | ECU1 (Rescan last) | home |
+| 04 Live Data | card = graph | — | none | Oil | home |
+| 05 Tools | row/swatch/Apply | — | none | Accent (Apply primary, not default) | home |
+| 06 Scan progress | Cancel | — | none | Cancel (only focusable) | stop scan |
+| 07 Fault detail | module row; Save snapshot | 34 others row opens full list | none | BDC | scan |
+| 08 Boost warning | centre = log event | Rotate pages (no Prev/Next tap targets, no swipe claim) | log (= tap?/Press) | centre card | home |
+| 09 Diagnostics busy | Back / Retry later | — | none | Back | home |
+| 10 Launch | mode chip; Arm (parked); Reset | — | none | selected mode chip (never Arm) | home |
+| 11 Strobe | Start explain-only until parked; Back | — | none | Back (gate blocked) | home |
+| 12 Service | row opens | — | none | Save diagnostics | home |
+| 13 Updates | Check now explain-only; Back | — | none | Back (Check now never default) | home |
 
 ### New screens 10–13 (same system, targets in design zone x180..1140)
 
@@ -468,14 +492,15 @@ invented ("size measured on copy").
 ### HU first-run onboarding 21–25 (1440×540)
 
 Every target inside design zone x180..1140 (proven key row x316..1124 only), ≥76×76, primary 360×88, gaps
-≥10, one focus ring, footer names Tap/Rotate/Press/Back on every
+≥10, one focus ring, footer names Tap?/Rotate/Press/Back on every
 screen, rails display-only. Progress dots + step rail (n/5).
 
 - `21-onboard-welcome.png` — hero car, 11 apps in My Vehicle 260–270
   (concept guide; 274 is the M Apps alternative, never with 260-263/265), 36 ECUs, Android
   Auto untouched, Skip guide / Start (focused).
-- `22-onboard-touch.png` — tap demo tile 444×180 focused, touch +
-  controller both explained ("ring follows your finger", Press = tap).
+- `22-onboard-touch.png` — tap demo tile 444×180, unfocused
+  (first in focus order; Next is the default focus), touch +
+  controller both explained ("ring follows your finger", Press = tap?).
 - `23-onboard-scan.png` — first scan (example), gateway not checked yet,
   read-only, known faults may show; Later (default focus) / Run first scan
   (primary, unfocused, parked; no scan-duration claim).
@@ -616,7 +641,7 @@ Nothing on car, no push, no logos/photos; AirPlay/NBT-AAD status-only.
   changelogs in SCREEN-SPECS.md.
 
 ## Phase 6 note (2026-12-13/14)
-Current checker: contrast 36/36 night, 32/32 day, focus 25/25, state focus 99/99. Earlier 32/32 lines above are historical. See QA-PHASE6-UI.md, HERO-JUDGEMENT.md (likeness UNVERIFIED).
+Checker then: contrast 36/36 night, 32/32 day, focus 25/25, state focus 99/99 (historical; day contrast is 36/36 now). Earlier 32/32 lines above are historical. See QA-PHASE6-UI.md, HERO-JUDGEMENT.md (likeness UNVERIFIED).
 
 ## Phase 7 note (final polish)
 Delivery gallery: `gallery-contact-sheet.png` + `GALLERY.md`
@@ -785,7 +810,7 @@ docs/phase12-team2-ui.md. Before copies: rounds/p12-before/.
 ## Phase 12 fix2 note (audit C C12-02..06 + lows + NBT-AAD foreign)
 
 Supersedes earlier wording wherever it differs. Bundle truth
-9.3.13-rc1: slim 8,904,574 B (120 entries), full 18,680,503 B
+9.3.17-rc1: slim 8,913,996 B (120 entries), full 18,689,911 B
 (215 entries), default 67.0 MB / 106 files; installer rails + 13
 carry the exact version, gallery/current docs exact bytes,
 checker fails on a bump until relabelled.
@@ -836,7 +861,7 @@ zone glows) + front/rear (display-only rail) = 11 strobe (+ready,
 hero variants live in gitignored hero-art/ (mtools-picture-hero.png
 side + MStrobe-59000-hero.png top); payload-resources/ carries
 original programmatic art only, builder hash-pinned, so hero art
-is out of 9.3.13-rc1 slim/full and the public export; full/personal
+is out of 9.3.17-rc1 slim/full and the public export; full/personal
 inclusion not added, the maintainer decision pending (Phase 12 integration).
 Without the fetched artwork every render falls back to the original
 programmatic car (src/hero.py), so a public checkout still renders.
@@ -871,7 +896,7 @@ Detail: docs/phase12-fix2-ui.md (re-audit section).
 ## Phase 13 note (touch-zone mitigation, perf, hero guard)
 
 Supersedes geometry wording wherever it differs. Bundle truth
-9.3.13-rc1: slim 8,904,574 B (120 entries), full 18,680,503 B
+9.3.17-rc1: slim 8,913,996 B (120 entries), full 18,689,911 B
 (215 entries), default 67.0 MB / 106 files. Touch beyond the
 proven key row x316..1124 stays UNVERIFIED (49/92 HU targets
 extend outside it; design zone x180..1140 inferred). Mitigation:
@@ -895,8 +920,8 @@ phase13-ui.md. Before copies: rounds/p13-before/.
 
 ## Phase 13 fix note (audit C)
 
-Bundle truth 9.3.13-rc1: slim 8,904,574 B (120 entries), full
-18,680,503 B (215 entries). Installer state renders re-rendered
+Bundle truth 9.3.17-rc1: slim 8,913,996 B (120 entries), full
+18,689,911 B (215 entries). Installer state renders re-rendered
 from current source; superseded bundle versions are now banned
 generically against runtime truth in declared words, current
 docs and render/gen sources, and installer bundle rails are
@@ -912,12 +937,12 @@ phase13-fix-ui.md. Before copies: rounds/p13fix-before/.
 
 ## Phase 14 note (day accent, rail caption, onboarding/payload truth)
 
-Bundle truth 9.3.13-rc1: slim 8,904,574 B (120 entries), full
-18,680,503 B (215 entries), default 67.0 MB / 106 files. Day
+Bundle truth 9.3.17-rc1: slim 8,913,996 B (120 entries), full
+18,689,911 B (215 entries), default 67.0 MB / 106 files. Day
 accent deepened to #0054A8 (day contrast 36/36, min 5.60:1;
 switch trigger TBD, glare UNVERIFIED). Screen 11 front/rear
 rail art carries its own "2021 LCI art" caption. Onboarding
-21/25 state bundle 9.3.13-rc1 (guide concept, not in bundle).
+21/25 state bundle 9.3.17-rc1 (guide concept, not in bundle).
 Payload/hero docs are checker-scanned: shipped picture/previews
 are motif-free derivatives, design originals are inputs not the
 shipped files; PNGWing 2021 LCI lineart (pre-LCI car, likeness
@@ -931,8 +956,8 @@ phase14-ui.md. Before copies: rounds/p14-before/.
 
 ## Phase 14 FIX3 note (audit C14-01/03/04)
 
-Bundle truth 9.3.13-rc1 unchanged (slim 8,904,574 B, full
-18,680,503 B); no bundle rebuild. Payload-resources design
+Bundle truth 9.3.17-rc1 unchanged (slim 8,913,996 B, full
+18,689,911 B); no bundle rebuild. Payload-resources design
 files are motif-free inputs only: do not install them directly,
 no live USB/zip-swap route, generator draws a single accent bar
 (three-bar mark removed, checker-banned); shipped picture/
@@ -953,11 +978,10 @@ installed/updated/removed/renumbered by MDeck, no second AA
 path, no HUD/cluster sender. Detail: ../docs/phase14-fix3-ui.md.
 Before copies: rounds/p14fix3-before/.
 
-## Phase 14 INTEGRATION note (9.3.13-rc1 relabel)
+## Phase 14 INTEGRATION note (historical, shipped 9.3.11-rc1; relabelled since)
 
-Bundle truth 9.3.13-rc1: slim 8,904,574 B (8.9 MB, 120
-entries), full 18,680,503 B (18.7 MB, 215 entries), default
-66,931,427 B = 67.0 MB / 106 files. Rounded sizes unchanged
+Phase 14 INTEGRATION historical bundle truth: shipped 9.3.11-rc1, relabelled since to current truth (Phase 19 FINAL note): slim 8,871,416 B (120 entries), full
+18,646,956 B (215 entries), default 66,931,427 B = 66.9 MB / 106 files. Rounded sizes unchanged
 from the previous bundle; only the version label moved (installer
 rails 14-20, 13, onboarding 21/25, installer states + day
 variants re-rendered; gallery/specs regenerated; checker
@@ -974,9 +998,10 @@ rounds/p14int-before/.
 
 ## Phase 15 note (audit C15-01/02/03, CD14-01 design half)
 
-Bundle truth 9.3.13-rc1 unchanged (slim 8,904,574 B, full
-18,680,503 B); no bundle rebuild, rail stays 9.3.13-rc1 until
-coordinator integration relabels. Installer screens 14, 16 and
+Bundle truth unchanged at the time (then-current slim/full,
+Phase 14 INTEGRATION historical note below); no bundle
+rebuild, rail stayed then-current until coordinator
+integration relabelled. Installer screens 14, 16 and
 states/14-installer-nocar (+ 14/16 day) now state the
 SSH-already-unlocked precondition on screen at SB(16) warn:
 SSH must already be unlocked by your tooling, MDeck does not
@@ -989,11 +1014,10 @@ lineart, your car pre-LCI; likeness unverified where drawn).
 Status-only labels unchanged; car-proven 0/11, native 0/15.
 Detail: phase15-ui.md. Before copies: rounds/p15-before/.
 
-## Phase 15 INTEGRATION note (9.3.13-rc1 relabel)
+## Phase 15 INTEGRATION note (historical, shipped 9.3.12-rc1; relabelled since)
 
-Bundle truth 9.3.13-rc1: slim 8,904,574 B (8.9 MB, 120
-entries), full 18,680,503 B (18.7 MB, 215 entries), default
-67.0 MB / 106 files (66,957,065 B). Version/size label only (rails 13-20, onboarding 21/25, installer
+Phase 15 INTEGRATION historical bundle truth: shipped 9.3.12-rc1, relabelled since to current truth (Phase 19 FINAL note): slim 8,873,902 B (120 entries), full
+18,649,825 B (215 entries), default 66.9 MB / 106 files (66,930,941 B). Version/size label only (rails 13-20, onboarding 21/25, installer
 states + day re-rendered; SSH-already-unlocked precondition
 from Team 2 retained on 14/16/nocar). Five CalgonDD image
 packs source-generated in bundle (slim carved 33 -> 28);
@@ -1006,11 +1030,10 @@ detection-only, never installed/updated/removed/renumbered
 by MDeck. Detail: ../docs/phase15-integration.md. Before
 copies: rounds/p15int-before/.
 
-## Phase 16 INTEGRATION note (9.3.13-rc1 relabel)
+## Phase 16 INTEGRATION note (historical, shipped 9.3.13-rc1; relabelled since)
 
-Bundle truth 9.3.13-rc1: slim 8,904,574 B (8.9 MB, 120
-entries), full 18,680,503 B (18.7 MB, 215 entries), default
-67.0 MB / 106 files (66,957,065 B). Rails 13-20, onboarding
+Phase 16 INTEGRATION historical bundle truth: shipped 9.3.13-rc1, relabelled since to current truth (Phase 19 FINAL note): slim 8,904,574 B (120 entries), full
+18,680,503 B (215 entries), default 67.0 MB / 106 files (66,957,065 B). Rails 13-20, onboarding
 21/25, installer states + day relabelled and re-rendered;
 SSH-already-unlocked precondition retained on 14/16/nocar;
 installer day tag y660 (RC15-03). MBoost/MShift image packs
@@ -1024,3 +1047,159 @@ x316..1124 UNVERIFIED. NBT-AAD foreign via NBTApps,
 detection-only, never installed/updated/removed/renumbered
 by MDeck. Detail: ../docs/phase16-integration.md. Before
 copies: rounds/p16int-before/.
+
+## Phase 17 INTEGRATION note (historical, shipped 9.3.14-rc1; relabelled since)
+
+Phase 17 INTEGRATION historical bundle truth: shipped 9.3.14-rc1, relabelled since to current truth (Phase 19 FINAL note): slim 8,904,002 B (8.9 MB, 120
+entries), full 18,679,909 B (18.7 MB, 215 entries), default
+67.0 MB / 106 files (66,951,365 B). Rails 13-20, onboarding
+21/25, installer states + day relabelled and re-rendered;
+SSH-already-unlocked precondition retained on 14/16/nocar;
+screen 16 chmod line now includes *.so (A17A-02). MShift
+55950 + SaveDiag 55998 MDeck art in bundle (owner M-logo /
+upstream header removed); slim carved 26, conditional, not
+clean; full personal-only; UNSIGNED. Hero PNGWing 2021 LCI
+lineart (your car pre-LCI, likeness unverified)
+personal-use only, out of bundles/export; shipped art
+motif-free. Touch beyond proven key row x316..1124
+UNVERIFIED. NBT-AAD foreign via NBTApps, detection-only,
+never installed/updated/removed/renumbered by MDeck.
+Detail: ../docs/phase17-integration.md. Before copies:
+rounds/p17int-before/.
+
+## Phase 18 Fix2 UI note (C18-01/02/04/05, no bundle bump)
+
+Phase 18 fix historical: canonical then 9.3.14-rc1 unchanged. Press-explains claim dropped
+(explain-only actions not focusable, reason on button);
+Swipe claim dropped (no Prev/Next tap targets on 02/08,
+Rotate pages, Press acts on centre card); single-focus
+footers name only real inputs; touch table above corrected
+to layout focus defaults; bundle_truth verifies sidecars,
+entry sets and per-file hashes (C18-04). Detail:
+../docs/phase18-fix2-ui.md. Before copies:
+rounds/p18fix2-before/.
+
+## Phase 18 INTEGRATION note (historical, shipped 9.3.15-rc1; relabelled since)
+
+Phase 18 INTEGRATION historical bundle truth: shipped 9.3.15-rc1, relabelled since to current truth (Phase 19 FINAL note): slim 8,905,600 B (8.9 MB, 120
+entries), full 18,681,506 B (18.7 MB, 215 entries), default
+67.0 MB / 106 files (66,951,365 B). Rails 13-20, onboarding
+21/25, installer states + day relabelled and re-rendered;
+SSH-already-unlocked precondition retained. Slim carved 26,
+conditional, not clean; full personal-only; UNSIGNED. Hero
+PNGWing 2021 LCI lineart (your car pre-LCI, likeness
+unverified) personal-use only, out of bundles/export;
+shipped art motif-free. Touch beyond proven key row
+x316..1124 UNVERIFIED. NBT-AAD foreign via NBTApps,
+detection-only, never installed/updated/removed/renumbered
+by MDeck. Detail: ../docs/phase18-integration.md. Before
+copies: rounds/p18int-before/.
+
+## Phase 19 Team 2 UI note (unit truth, no bundle bump)
+
+Phase 19 note historical: canonical then 9.3.15-rc1 unchanged, no rebuild/relabel. Every
+temperature now reads °C and the bank delta reads psi —
+rails, 02/08 centre card and unknown (`--`) states included;
+no bare degree sign anywhere in the current renders.
+Checker `unit_truth_issues` guards render sources + declared
+words with self-tests. Geometry, targets, focus defaults,
+contrast and bundle rails unchanged. Touch beyond proven
+key row x316..1124 UNVERIFIED. Hero 2021 LCI lineart (your
+car pre-LCI, likeness unverified) personal-use/design-only,
+out of bundles/export. NBT-AAD foreign via NBTApps,
+detection-only. Detail: ../docs/phase19-team2-ui.md.
+Before copies: rounds/p19-before/.
+
+## Phase 19 Fix2 UI note (audit C C19-01..04, no bundle bump)
+
+Phase 19 fix historical: canonical then 9.3.15-rc1 unchanged, no rebuild/relabel. Top table,
+design system and touch sections above corrected to layout
+truth: 01 default Gauges, 03 default ECU1 (Rescan last),
+current target geometry, fault `#FF7887`, 14px font floor
+(decision points ≥15), current re-render route (render3–7 +
+generators; render2 historical guard), 22 tap demo unfocused
+with Next default. Hero provenance in SCREEN-SPECS/BINDING
+corrected: sourced PNGWing 2021 LCI lineart, personal-use/
+design-only, out of bundles/export, drawn car fallback only.
+Onboarding bookends 21/25 carry likeness unverified in-frame
+(footer, night+day). Gallery Input column and screen 22
+headline/body qualify tap as Tap?; touch beyond proven key
+row x316..1124 UNVERIFIED, controller proven. Checker guards:
+forbidden stale doc terms, doc-truth required strings,
+gallery tap qualification, hero likeness in declared words,
+with self-tests. NBT-AAD foreign via NBTApps, detection-only.
+Detail: ../docs/phase19-fix2-ui.md. Before copies:
+rounds/p19fix2-before/.
+
+## Phase 19 INTEGRATION note (historical, shipped 9.3.16-rc1; relabelled since)
+
+Phase 19 INTEGRATION historical bundle truth: shipped 9.3.16-rc1, relabelled since to current truth (Phase 19 FINAL note): slim 8,912,504 B (8.9 MB, 120
+entries), full 18,688,407 B (18.7 MB, 215 entries), default
+67.0 MB / 106 files (66,951,365 B). Installer rails 13-20,
+onboarding 21/25, installer states + day relabelled and
+re-rendered; unit truth (degC/psi) and likeness-unverified
+footer retained. Slim carved 26, conditional, not clean;
+full personal-only; UNSIGNED. Hero PNGWing 2021 LCI
+personal-use only, out of bundles/export. Touch beyond
+proven key row x316..1124 UNVERIFIED. NBT-AAD foreign via
+NBTApps, detection-only. Detail:
+../docs/phase19-integration.md. Before copies:
+rounds/p19int-before/.
+
+## Phase 19 FINAL INTEGRATION note (9.3.17-rc1 relabel)
+
+Bundle truth 9.3.17-rc1: slim 8,913,996 B (8.9 MB, 120
+entries), full 18,689,911 B (18.7 MB, 215 entries), default
+67.0 MB / 106 files (66,951,365 B). Installer rails 13-20,
+onboarding 21/25, installer states + day relabelled and
+re-rendered; unit truth (degC/psi), tap? qualification and
+likeness-unverified footer retained. Slim carved 26,
+conditional, not clean; full personal-only; UNSIGNED.
+Hero PNGWing 2021 LCI personal-use only, out of
+bundles/export. Touch beyond proven key row x316..1124
+UNVERIFIED. NBT-AAD foreign via NBTApps, detection-only.
+Detail: ../docs/phase19-integration.md (FINAL section).
+Before copies: rounds/p19final-before/.
+
+## Phase 20 note (Team 2 UI, bundle 9.3.17-rc1 unchanged)
+
+Personal hero variants captioned in-image: the MTools picture
+and MStrobe preview hero variants (hero-art/, personal-use
+only, out of bundles/export) were the only hero derivatives
+with no LCI label and no in-tree generator; src/hero_art.py
+variants() now regenerates both with the caption burned in
+(2021 LCI lineart, your car pre-LCI, likeness unverified;
+muted on bg, 9.43:1, existing checker pair) and a single
+accent bar (motif-free, matching shipped art), refusing when
+the lineart is absent. Checker pins: hero variant caption/
+generator, rounds/**/ hero-variant gitignore patterns (a
+before-copy there previously leaked a derivative), contrast
+margin body >=5.5:1 night+day (shipped minima 5.79 night /
+5.60 day; WCAG floor stays 4.5), touch exposure exactly
+49/92 HU targets outside proven key row x316..1124 (touch
+beyond it UNVERIFIED; drift must be re-argued). No screen
+geometry, palette, focus or bundle-rail change; bundle
+9.3.17-rc1 unchanged, no rebuild/relabel (coordinator owns
+any bump). Detail: ../docs/phase20-team2-ui.md.
+
+## Phase 20 Fix2 note (audit C C20-01..04, bundle 9.3.17-rc1 unchanged)
+
+C20-01: screen 22 body now draws "Press = tap?." (night + day
+re-rendered, contact sheets regenerated); touch interaction
+spec + onboarding section qualified throughout (tap? = focus +
+activate if touch works, tap?/Press, never one tap?.); checker
+bans unqualified tap equivalence in both directions in render
+sources, declared words, SCREEN-SPECS, BINDING-CONTRACTS and
+DESIGN living sections (top/touch spec/onboarding; dated
+history excluded). C20-02: hero-variant caption pin is now an
+AST check of the VARIANT_CAPTION assignment value + draw sites
+(a comment mention no longer satisfies it). C20-03:
+hero_art.variants() requires both side+top lineart up front
+(_all_art) before writing either variant. C20-04: unused
+PROVEN alias deleted from layout.py, STATE_NEVER_DEFAULT
+de-duplicated, touch-exposure pin comment aligned to its
+exact-pin behaviour (improvement also fails, re-argue).
+11 new self-tests. No geometry/palette/focus/bundle-rail
+change; touch beyond proven key row x316..1124 UNVERIFIED;
+hero 2021 LCI lineart, likeness unverified, personal-use.
+Detail: ../docs/phase20-fix2-ui.md.

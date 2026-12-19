@@ -101,9 +101,10 @@ class MockCar:
 
 # ------------------------------------------------------------ focus model
 class FocusModel:
-    """One shared focus: tap = focus + activate, rotate clamped (no wrap,
-    input.KeyRow), Press = tap equivalent, Back declared. Disabled tap
-    explains and does not move focus or activate."""
+    """One shared focus: tap? = focus + activate if touch works (touch
+    UNVERIFIED beyond proven key row x316..1124), rotate clamped (no
+    wrap, input.KeyRow), Press = tap? equivalent, Back declared.
+    Disabled tap? explains and does not move focus or activate."""
     def __init__(self, targets, order, default, back, disabled=None):
         self.targets = dict((n, b) for n, b, _ in targets)
         self.order, self.back = list(order), back

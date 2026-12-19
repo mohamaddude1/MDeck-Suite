@@ -19,11 +19,11 @@ SHEET_H = TITLE_H + 5 * CELL_H
 SCREENS = [
  ('01-launcher.png', 'Launcher (native shell concept, not in bundle)',
   '2021 LCI lineart illustration (your car pre-LCI, likeness unverified) + 6 tiles, example values; Live Data/Home have no connector',
-  'Tap tile / rotate+Press; BACK to BMW home',
+  'Tap? tile / rotate+Press; BACK to BMW home',
   'Native design only; bundle 274 is M Apps alternative; status rows only'),
  ('02-boost.png', 'Gauges twin-bank native concept (260 face)',
   'Left 0x13 / right 0x12 boost, delta, lower-bank headline',
-  'Tap centre = hold peak; swipe/keys page; BACK home',
+  'Rotate pages; Press/tap? centre = hold peak; BACK home',
   'Example values; shipped 260 right bank 0x12 only; delta UNVERIFIED'),
  ('03-fullscan.png', 'Fault codes result (264), example',
   '36-ECU native grid, example codes; exact-36 seed shipped',
@@ -31,7 +31,7 @@ SCREENS = [
   'HealthOwlFS exact-36 seed shipped; clearing is extra 105 personal-only'),
  ('04-livedata.png', 'Live Data, 6 values',
   'Oil/coolant/boost/oil pressure/intake/gearbox, scaled bars',
-  'Tap card = graph; rotate value; BACK home',
+  'Tap? card = graph; rotate value; BACK home',
   'Read-only; mock values, scalings UNVERIFIED'),
  ('05-settings.png', 'Tools / accent (266 MTools face; native Settings face)',
   'Accent swatches; AirPlay personal-only/full-only + NBT-AAD foreign status row; KOMBI/HU/AMP names reconciled on 03',
@@ -39,7 +39,7 @@ SCREENS = [
   'Tools-owned apps only; day switch concept; status rows not tappable'),
  ('06-scan-progress.png', 'Scan in progress',
   'Live 36-cell grid fills in; faults appear in place',
-  'Cancel only (tap/Press/BACK stops, partial labelled)',
+  'Cancel only (tap?/Press/BACK stops, partial labelled)',
   'Gateway lease held, other apps paused, stated on screen'),
  ('07-fault-detail.png', 'Fault detail (BDC example)',
   'One ECU, present-now code, snapshot age, module list',
@@ -47,27 +47,27 @@ SCREENS = [
   'Clear via extra 105, confirm parked; example codes'),
  ('08-boost-warning.png', 'Gauges imbalance warning, example',
   'Imbalanced banks, amber centre, same layout as 02',
-  'Tap centre = log event; BACK home',
+  'Rotate pages; Press/tap? centre = log event; BACK home',
   'Example; threshold UNVERIFIED; shipped 260 single-bank'),
  ('09-diagnostics-busy.png', 'Diagnostics busy',
   'Foreign NBT-AAD (via NBTApps) busy in plain words, detection-only, no queue-jumping',
-  'Back default / Retry later, tap or rotate+Press',
+  'Back default / Retry later, tap? or rotate+Press',
   'No queue; nothing auto-starts; lease holder never fought'),
  ('10-launch.png', 'Launch timer setup (263)',
   '0-100 / 100-200 km/h modes, best/last, arm parked',
-  'Default focus: selected mode chip (never Arm); tap chip / Arm / Reset; BACK home',
+  'Default focus: selected mode chip (never Arm); tap? chip / Arm / Reset; BACK home',
   'Example times; moving locks Arm/chips/Reset, Back default'),
  ('11-strobe.png', 'Strobe (parked only) native gate concept (265)',
   'Concept gate shown; shipped 265 gates OFF, no interlock; front/rear/top art is 2021 LCI lineart, your car pre-LCI',
-  'Back is focus; tap Start explains, never starts',
+  'Back default; Start explain-only (reason on button), never starts',
   'Parked discipline is the maintainer\'s until SDP rebuild; example state'),
  ('12-service-tools.png', 'Service (267/268 face; file name keeps -tools)',
   'Save 268 / logs / Service 267 write / clear extra 105',
-  'Tap row; rotate+Press; BACK home',
+  'Tap? row; rotate+Press; BACK home',
   'Writes confirm-first parked, never default; example state'),
  ('13-updates.png', 'Updates (273 absent in bundle, future mock)',
-  'Bundle 9.3.13-rc1, no channel, last check never, rollback kept (example); NBT-AAD foreign detection-only',
-  'Back default; Check now explains only, installs nothing',
+  'Bundle 9.3.17-rc1, no channel, last check never, rollback kept (example); NBT-AAD foreign detection-only',
+  'Back default; Check now explain-only (reason on button), installs nothing',
   'Not installed in v1; no unsigned update path'),
  ('14-installer-inventory.png', 'Installer plan: check car (concept wizard)',
   'Sidecar verify first, slim/full choice, train/hashes, ENET/SSH inventory; SSH precondition stated (already unlocked by your tooling, MDeck does not open SSH, no Enavevo route, stop if not)',
@@ -98,10 +98,10 @@ SCREENS = [
   'Desktop click: Copy details (no GUI, note it yourself) / Close',
   'Nothing changed; note hashes/clash, never delete foreign, never force'),
  ('21-onboard-welcome.png', 'First run 1/5: welcome',
-  'Bundle 9.3.13-rc1 subtitle; 11 apps 260-270; exact-36 seed shipped; 260 single-bank; 265 gates OFF',
+  'Bundle 9.3.17-rc1 subtitle; 11 apps 260-270; exact-36 seed shipped; 260 single-bank; 265 gates OFF',
   'Spatial Skip guide then Start (default focus); BACK exits guide',
   'Guide concept not in bundle; 2021 LCI lineart, your car pre-LCI, likeness unverified'),
- ('22-onboard-touch.png', 'First run 2/5: tap or turn the dial',
+ ('22-onboard-touch.png', 'First run 2/5: tap? or turn the dial',
   'Native concept; touch UNVERIFIED on W20204I, controller proven',
   'Spatial Tap demo, Back, Next (default focus)',
   'Guide concept only; no first-run guide in bundle'),
@@ -111,10 +111,10 @@ SCREENS = [
   'Clearing is extra 105 personal-only; busy/gate disable Run, Later default'),
  ('24-onboard-accent.png', 'First run 4/5: pick your accent',
   'White inner outline + tag = selected, blue ring = focus, blue spine = primary (no HU fill); M Dark selected + default focus, Use accent not default',
-  'Tap swatch / Back / Use accent',
+  'Tap? swatch / Back / Use accent',
   'Tools-owned apps only; exact hex via SSH; restarts iDrive'),
  ('25-onboard-done.png', 'First run 5/5: guide done (example)',
-  'Bundle 9.3.13-rc1 subtitle; Gauges 260 single-bank, Strobe (parked only) gates OFF, manual SSH rollback',
+  'Bundle 9.3.17-rc1 subtitle; Gauges 260 single-bank, Strobe (parked only) gates OFF, manual SSH rollback',
   'Spatial Accent again then Open Gauges (default focus)',
   'Guide concept not in bundle; 2021 LCI lineart, your car pre-LCI, likeness unverified'),
 ]
@@ -201,7 +201,8 @@ def gallery_md():
         'phase13-fix-ui.md. Phase 14: deeper day accent '
         '(#0054A8; day contrast min 5.10 -> 5.60:1), 11 front/rear '
         'rail carries its own 2021 LCI art caption, onboarding '
-        'bookends 21/25 state bundle 9.3.13-rc1, payload/hero '
+        'bookends 21/25 state the then-current bundle, '
+        'payload/hero '
         'docs scanned for bundle/art truth (shipped picture is '
         'motif-free derivative, design original is input not '
         'shipped; PNGWing lineart personal-use only, out of '
@@ -215,26 +216,90 @@ def gallery_md():
         '/// header/spine + M Dark split are concept motif only, '
         'shipped art is motif-free -- a native build must not '
         'carry the motif into shipped payload art. '
-        'Phase 14 INTEGRATION: bundles 9.3.13-rc1 (slim '
-        '8,904,574 B, full 18,680,503 B); '
+        'Phase 14 INTEGRATION historical: shipped 9.3.11-rc1, '
+        'relabelled since to current truth (Phase 18 note); '
+        '(slim 8,871,416 B, full 18,646,956 B) '
         'rails/onboarding/states/day relabelled '
         'and re-rendered, detail ../docs/phase14-integration.md.',
-        'Phase 15 INTEGRATION: bundles 9.3.13-rc1 (slim '
-        '8,904,574 B, full 18,680,503 B); '
+        'Phase 15 INTEGRATION historical: shipped 9.3.12-rc1, '
+        'relabelled since to current truth (Phase 18 note); '
+        '(slim 8,873,902 B, full 18,649,825 B) '
         'rails/onboarding/states/day relabelled '
         'and re-rendered, SSH precondition retained, five '
         'CalgonDD image packs source-generated (slim carved '
         '28, conditional), detail ../docs/phase15-integration.md.',
-        'Phase 16 INTEGRATION: bundles 9.3.13-rc1 (slim '
-        '8,904,574 B 8.9 MB, full 18,680,503 B 18.7 MB, '
-        'default 67.0 MB); rails/onboarding/states/day '
+        'Phase 16 INTEGRATION historical: shipped 9.3.13-rc1, '
+        'relabelled since to current truth (Phase 18 note); '
+        '(slim 8,904,574 B 8.9 MB, full 18,680,503 B '
+        '18.7 MB, default 67.0 MB) '
+        'rails/onboarding/states/day '
         'relabelled and re-rendered, SSH precondition '
         'retained, MBoost/MShift source-generated + '
         'MStrobe partial 20/26 (slim carved 26, '
         'conditional), installer day tag y660, detail '
         '../docs/phase16-integration.md.',
+        'Phase 17 INTEGRATION historical: shipped 9.3.14-rc1, '
+        'relabelled since to current truth (Phase 18 note); '
+        '(slim 8,904,002 B 8.9 MB, full 18,679,909 B 18.7 MB, '
+        'default 67.0 MB); rails/onboarding/states/day '
+        'relabelled and re-rendered, SSH precondition '
+        'retained, MShift 55950 + SaveDiag 55998 MDeck art '
+        '(slim carved 26, conditional), screen 16 chmod '
+        'includes *.so, detail '
+        '../docs/phase17-integration.md. '
+        'Phase 18 note historical (Team 2 UI, canonical then 9.3.14-rc1 unchanged, no bundle bump): footer legend is controller-'
+        'first and touch keys are demoted last as warn '
+        'Tap? on every HU/onboarding/state/day render '
+        '-- touch beyond proven key row x316..1124 stays '
+        'UNVERIFIED, screen 22 defines the ?; body tap claims '
+        'qualified likewise (04 tap?, 06 press, onboarding '
+        'rotate/tap?, 23-busy choose Later). Checker guards '
+        'both footer implementations + declared words. '
+        'Detail ../docs/phase18-team2-ui.md; before copies '
+        'rounds/p18-before/. Phase 18 Fix2 UI (C18-01/02/04/05, '
+        'no bundle bump): no Swipe footer claim (02/08 paging has '
+        'no Prev/Next tap targets; Rotate pages, Press acts on '
+        'centre card), no Press-explains claim (explain-only '
+        'actions not focusable, reason on button), single-focus '
+        'footers name only real inputs, bundle_truth verifies '
+        'sidecars/entry sets/per-file hashes. Detail '
+        '../docs/phase18-fix2-ui.md. Phase 18 INTEGRATION historical: bundles 9.3.15-rc1 (slim 8,905,600 B 8.9 MB, full '
+        '18,681,506 B 18.7 MB, default 67.0 MB); rails/'
+        'onboarding/states/day relabelled and re-rendered, '
+        'SSH precondition retained, slim carved 26 '
+        'conditional, detail ../docs/phase18-integration.md; '
+        'before copies rounds/p18int-before/. Phase 19 note historical (unit truth, canonical then 9.3.15-rc1 '
+        'unchanged, no bundle '
+        'bump): every temperature reads degC and the bank delta '
+        'reads psi (rails, 02/08 centre, unknown states; no bare '
+        'degree sign), checker unit_truth_issues guards sources '
+        '+ declared words. Detail ../docs/phase19-team2-ui.md; '
+        'before copies rounds/p19-before/. Phase 19 fix historical (audit C C19-01..04, canonical then 9.3.15-rc1 unchanged, '
+        'no bundle bump): living-doc hero provenance/defaults/'
+        'touch geometry/palette/font/tap-demo corrected to '
+        'layout truth and checker-guarded; onboarding bookends '
+        '21/25 now carry likeness unverified in-frame (footer, '
+        'night+day); Input column and screen 22 headline/body '
+        'qualify touch as Tap? (touch UNVERIFIED, controller '
+        'proven). Detail ../docs/phase19-fix2-ui.md; before '
+        'copies rounds/p19fix2-before/. '
+        'Phase 19 INTEGRATION historical shipped 9.3.16-rc1 relabelled since: '
+        'installer/onboarding/states/day relabelled and '
+        're-rendered, unit truth + likeness footer retained, '
+        'detail ../docs/phase19-integration.md; before copies '
+        'rounds/p19int-before/. Phase 19 Fix2-cycle historical '
+        '(Phase 19 fix historical canonical then 9.3.16-rc1 '
+        'unchanged, no bundle bump): '
+        'tap? qualification, checker escape/legacy guards, '
+        'detail ../docs/phase19-fix2-cycle.md. Phase 19 FINAL '
+        'INTEGRATION: bundles 9.3.17-rc1 (slim 8,913,996 B '
+        '8.9 MB, full 18,689,911 B 18.7 MB, default 67.0 MB); '
+        'installer/onboarding/states/day relabelled and '
+        're-rendered, slim carved 26 conditional, detail '
+        '../docs/phase19-integration.md (FINAL section); '
+        'before copies rounds/p19final-before/.',
         '',
-        'Bundle truth 9.3.13-rc1 (exact version/bytes/entry counts '
+        'Bundle truth 9.3.17-rc1 (exact version/bytes/entry counts '
         'cross-checked against the dist zips by check_ui.py at '
         'runtime; contact sheet proves layout/colour only -- open '
         'screens full-size to read installer text; contrast 36/36 '
@@ -242,8 +307,8 @@ def gallery_md():
         'floor 14px, decision points >=15px, glare/arm-length '
         'UNVERIFIED):',
         '',
-        '- slim 8,904,574 B (8.9 MB) default-only, 120 entries; '
-        'full 18,680,503 B (18.7 MB) with personal-only optionals, '
+        '- slim 8,913,996 B (8.9 MB) default-only, 120 entries; '
+        'full 18,689,911 B (18.7 MB) with personal-only optionals, '
         '215 entries',
         '- default 11 apps 260-270 = 67.0 MB uncompressed (106 files); '
         '264 Fault codes is HealthOwlFS, exact-36 seed shipped via '

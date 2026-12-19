@@ -496,7 +496,19 @@ FORBIDDEN_DOC_TERMS = ('0.5.0-phase5', '271 AirPlay notice-only',
                        'replaced folders back, confirm-first',
                        'restore is confirm-first via 19',
                        'Confirm-first: this screen changes nothing',
-                       'explicit confirm naming what returns')
+                       'explicit confirm naming what returns',
+                       # Phase 19 Fix2 (C19-01/03): stale living-doc
+                       # hero provenance / palette / font / re-render
+                       # / tap-demo / unqualified-tap claims. Specific
+                       # phrases only, so dated phase history that
+                       # does not repeat the claim stays clean.
+                       'original stylized drawing', '#FF5468',
+                       'Minimum on-screen text 12',
+                       'render2.py final',
+                       'tap demo tile 444\u00d7180 focused',
+                       'Tap demo disabled, default',
+                       'tap or turn the dial',
+                       'Tap an entry to open it')
 
 
 # C13-01: superseded bundle versions are banned GENERICALLY against
@@ -518,23 +530,93 @@ _PHASE_HISTORY_LINE = re.compile(
     re.I)
 
 def superseded_version_issues(truth, texts):
-    """C13-01 ban, with RC16-01 exemption: a dated phase-
-    history line that says so (relabel/historical/at the
-    time) may name the bundle that phase actually shipped;
-    rewriting history to current truth misleads.  Current-
+    """C13-01 ban, with RC16-01 exemption narrowed RD17-02:
+    a dated phase-history CLAUSE that says so (relabel/
+    historical/at the time) may name the bundle that phase
+    actually shipped; rewriting history to current truth
+    misleads.  The exemption is clause-scoped (split on
+    ';' and '. '), never whole-line: a stale token anywhere
+    else on a mega-line still flags, and integration
+    relabels must skip phase-history clauses.  Current-
     truth lines and screens still ban every other token."""
     if truth is None:
         return ['bundle version guard: no bundle truth']
     issues = []
     for where, text in texts.items():
-        kept = '\n'.join(
-            ln for ln in (text or '').splitlines()
-            if not _PHASE_HISTORY_LINE.search(ln))
-        for tok in sorted(set(_VERSION_TOKEN.findall(kept))):
-            if tok != truth['version']:
-                issues.append(
-                    f'{where}: superseded bundle version {tok!r} '
-                    f"(runtime truth {truth['version']!r}, C13-01)")
+        bad = set()
+        for ln in (text or '').splitlines():
+            for clause in re.split(r';|\.\s+', ln):
+                if _PHASE_HISTORY_LINE.search(clause):
+                    continue
+                bad.update(tok for tok in
+                           _VERSION_TOKEN.findall(clause)
+                           if tok != truth['version'])
+        for tok in sorted(bad):
+            issues.append(
+                f'{where}: superseded bundle version {tok!r} '
+                f"(runtime truth {truth['version']!r}, C13-01)")
+    return issues
+
+# Phase 19: unit truth. Temperatures on this design are degC and
+# the bank delta is psi (04 cards / BINDING ChannelDef units), but
+# rails and the 02/08 centre card drew a bare degree sign and a
+# unit-less delta -- ambiguous at a glance (degF? kPa?) and
+# inconsistent with the explicit units elsewhere. Ban the bare
+# forms in render sources + declared words; a temperature label
+# with a bare number in declared words is likewise incomplete.
+def _normalize_unit_text(text):
+    """RCD19-03: escape/entity spellings of degree/delta
+    draw the same glyph as the literal character, so
+    normalise them before the bare-form bans -- a render
+    source carrying the six-character escape for degree,
+    an HTML degree entity, or a chr() call used to pass
+    while drawing a bare degree.  Explicit degC / delta
+    psi in any spelling stays clean."""
+    text = text or ''
+    text = re.sub(r'\\u00b0|\\xb0|&deg;|&#0*176;|&#x0*b0;'
+                  r'|chr\(\s*176\s*\)', '\u00b0', text,
+                  flags=re.I)
+    text = re.sub(r'\\u0394|&Delta;|&#0*916;|&#x0*394;'
+                  r'|chr\(\s*916\s*\)', '\u0394', text,
+                  flags=re.I)
+    return text
+
+def unit_truth_issues(source_text=None, words=None,
+                      state_words=None):
+    words = WORDS if words is None else words
+    state_words = STATE_WORDS if state_words is None else state_words
+    issues = []
+    texts = [('render sources',
+              _normalize_unit_text(source_text))]
+    texts += [(where, _normalize_unit_text(text))
+              for where, text in
+              list(words.items()) + list(state_words.items())]
+    for where, text in texts:
+        for m in re.finditer(r'\u00b0(?!C)', text):
+            issues.append(f'{where}: bare degree sign at '
+                          f'{text[max(0, m.start()-12):m.start()+8]!r} '
+                          f'(temperatures must read degC)')
+        for m in re.finditer(
+                r'\u0394\s*(?:\d+(?:\.\d+)?|--)(?![\d.])(?!\s*psi)', text):
+            issues.append(f'{where}: bank delta without psi: '
+                          f'{m.group(0)!r}')
+    for where, text in [(where, _normalize_unit_text(text))
+                        for where, text in
+                        list(words.items())
+                        + list(state_words.items())]:
+        # RCD19-03 declared variants: Delta/delta with an
+        # optional colon, lower-case oil, Oil: 104.
+        for m in re.finditer(
+                r'\b[Dd]elta\s*:?\s*(?:\d+(?:\.\d+)?|--)'
+                r'(?![\d.])(?!\s*psi)', text):
+            issues.append(f'{where}: declared delta without psi: '
+                          f'{m.group(0)!r}')
+        for m in re.finditer(
+                r'\b(?:[Oo]il|[Cc]oolant|[Gg]earbox|'
+                r'[Ii]ntake air)\s*:?\s*'
+                r'\d+(?:\.\d+)?(?![\d.])(?!\s*\u00b0C)', text):
+            issues.append(f'{where}: temperature without degC: '
+                          f'{m.group(0)!r}')
     return issues
 
 # C13-03: footer input legend must be plain DISPLAY ONLY text in
@@ -551,6 +633,24 @@ def footer_legend_issues(source_text=None, words=None,
                 'footer legend' not in text.lower():
             issues.append(f'{screen}: footer legend not declared '
                           'DISPLAY ONLY (C13-03)')
+        # Phase 18: legend demotes Tap to Tap? last, controller
+        # first -- touch beyond x316..1124 UNVERIFIED.
+        if 'touch unverified' not in text.lower() or \
+                'controller first' not in text.lower():
+            issues.append(f'{screen}: footer touch qualifier not '
+                          'declared (Phase 18 Tap?)')
+        # Fix2 C18-01/02: no Swipe claim (02/08 paging has no
+        # Prev/Next tap targets; Rotate pages) and no Press-
+        # explains claim (explain-only actions are not focusable,
+        # so Press cannot reach them; reason is on the button).
+        if 'swipe' in text.lower():
+            issues.append(f'{screen}: Swipe claimed in declared '
+                          'words but no Prev/Next tap targets '
+                          'exist (C18-02)')
+        if 'press explains' in text.lower():
+            issues.append(f'{screen}: Press-explains claimed but '
+                          'explain-only actions are not focusable '
+                          '(C18-01)')
     for screen, text in state_words.items():
         if screen[7:9] in ('14', '15', '16', '17', '18', '19', '20'):
             continue  # installer desktop: no HU footer legend
@@ -558,7 +658,31 @@ def footer_legend_issues(source_text=None, words=None,
                 'footer legend' not in text.lower():
             issues.append(f'{screen}: footer legend not declared '
                           'DISPLAY ONLY (C13-03)')
+        if 'touch unverified' not in text.lower() or \
+                'controller first' not in text.lower():
+            issues.append(f'{screen}: footer touch qualifier not '
+                          'declared (Phase 18 Tap?)')
+        if 'swipe' in text.lower():
+            issues.append(f'{screen}: Swipe claimed in declared '
+                          'words but no Prev/Next tap targets '
+                          'exist (C18-02)')
+        if 'press explains' in text.lower():
+            issues.append(f'{screen}: Press-explains claimed but '
+                          'explain-only actions are not focusable '
+                          '(C18-01)')
     if source_text is not None:
+        # Fix2 C18-01/02 source half: footer hint tuples must not
+        # advertise Swipe (no Prev/Next tap targets) or Press-
+        # explains (explain-only actions not focusable).
+        if re.search(r"\(\s*['\"]Swipe['\"]\s*,", source_text):
+            issues.append('render sources: Swipe footer hint '
+                          'advertised but no Prev/Next tap targets '
+                          'exist (C18-02)')
+        if re.search(r"\(\s*['\"]Press['\"]\s*,\s*"
+                     r"['\"]explains['\"]", source_text):
+            issues.append('render sources: Press-explains footer '
+                          'hint but explain-only actions are not '
+                          'focusable (C18-01)')
         bodies = []
         for m in re.finditer(r'(?m)^def footer\(', source_text):
             end = source_text.find('\ndef ', m.start() + 1)
@@ -572,6 +696,17 @@ def footer_legend_issues(source_text=None, words=None,
             if 'DISPLAY ONLY' not in body:
                 issues.append(f'footer definition {i + 1}: missing '
                               'DISPLAY ONLY legend label (C13-03)')
+            # Phase 18: both footer bodies must qualify + demote
+            # touch keys (Tap? last, controller first); an
+            # unqualified Tap presented equal to Rotate/Press, or a
+            # qualifier in only one implementation, fails.
+            if "touch_keys = ('Tap', 'Swipe')" not in body or \
+                    "k + '?'" not in body or \
+                    'not in touch_keys' not in body or \
+                    'UNVERIFIED' not in body:
+                issues.append(f'footer definition {i + 1}: touch '
+                              'keys not qualified/demoted '
+                              '(Phase 18 Tap?)')
             if 'rr(' in body or 'PANEL2' in body or 'panel2' in body:
                 issues.append(f'footer definition {i + 1}: chip '
                               'styling (rr/fill) in footer legend; '
@@ -866,7 +1001,111 @@ def decision_font_issues(source_text):
             issues.append(
                 f'decision-point font unverifiable (variable): '
                 f'{what} (C12-05/RC16-02)')
+    # RD17-04 AST pass: formatting must not bypass -- a
+    # parenthesised font (AST strips parens), keyword font=,
+    # concatenated font expression (SB(1)+SB(4)), variable
+    # font, or a split-string decision line (implicit or
+    # explicit concatenation, folded here) beside a decision
+    # marker all judge the same as the plain form.  Fragments
+    # that do not parse keep the regex verdict above only.
+    issues += _decision_font_ast_issues(source_text)
     return issues
+
+
+_DECISION_MARKERS = ('DISPLAY ONLY', 'not tappable',
+                     'STATUS ONLY', 'no Enavevo route',
+                     'Bundle 9.')
+_FONT_HELPERS = ('XB', 'B', 'SB', 'MD', 'MO')
+
+
+def _fold_str(node):
+    if isinstance(node, ast.Constant) \
+            and isinstance(node.value, str):
+        return node.value
+    if isinstance(node, ast.BinOp) \
+            and isinstance(node.op, ast.Add):
+        left, right = _fold_str(node.left), _fold_str(node.right)
+        if left is not None and right is not None:
+            return left + right
+    return None
+
+
+def _font_expr_verdict(node):
+    """'small' | 'unverifiable' | None (provably >=15)."""
+    if isinstance(node, ast.Call) \
+            and isinstance(node.func, ast.Name) \
+            and node.func.id in _FONT_HELPERS:
+        if len(node.args) == 1 and not node.keywords \
+                and isinstance(node.args[0], ast.Constant) \
+                and isinstance(node.args[0].value, int) \
+                and not isinstance(node.args[0].value, bool):
+            return 'small' if node.args[0].value < 15 else None
+        return 'unverifiable'
+    if isinstance(node, ast.BinOp):
+        # Concatenated/arithmetic font: never a provable size.
+        if any(isinstance(n, ast.Call)
+               and isinstance(n.func, ast.Name)
+               and n.func.id in _FONT_HELPERS
+               for n in ast.walk(node)):
+            return 'unverifiable'
+    return None
+
+
+def _decision_font_ast_issues(source_text):
+    try:
+        tree = ast.parse(source_text or '')
+    except SyntaxError:
+        return []
+    issues = []
+    for node in ast.walk(tree):
+        if not isinstance(node, ast.Call):
+            continue
+        marker = None
+        marker_at = None
+        for i, arg in enumerate(node.args):
+            text = _fold_str(arg)
+            if text:
+                marker = next((m for m in _DECISION_MARKERS
+                               if m in text), None)
+                if marker:
+                    marker_at = i
+                    break
+        if not marker:
+            continue
+        # Font follows the text in render txt() calls; only
+        # arguments after the decision string (plus font=
+        # keywords) can be its font -- coordinates before it
+        # (x/H) and spacing=/anchor= are not fonts.
+        candidates = list(node.args[marker_at + 1:]) + \
+            [kw.value for kw in node.keywords
+             if kw.arg in ('font', 'font_size', 'size')]
+        for cand in candidates:
+            verdict = _font_expr_verdict(cand)
+            if verdict == 'small':
+                issues.append(
+                    f'decision-point font <15px: {marker} '
+                    f'(C12-05/RD17-04 AST)')
+            elif verdict == 'unverifiable':
+                issues.append(
+                    f'decision-point font unverifiable: '
+                    f'{marker} (C12-05/RD17-04 AST)')
+            elif isinstance(cand, (ast.Name, ast.Attribute)) \
+                    and _fold_str(cand) is None:
+                # Bare variable/attribute where a font belongs
+                # beside decision text: unverifiable.  Colour
+                # names (WARN/MUT/TXT) are the known non-font
+                # neighbours in render sources.
+                name = getattr(cand, 'id', None) or \
+                    getattr(cand, 'attr', '')
+                if name.isupper() and len(name) <= 5:
+                    continue
+                if name in ('d', 'p'):
+                    continue
+                issues.append(
+                    f'decision-point font unverifiable '
+                    f'(variable): {marker} (C12-05/RD17-04 AST)')
+    # Dedupe, keep order (regex pass may already name it).
+    return list(dict.fromkeys(issues))
 
 
 # R-C12-1: sourced hero set depicts a 2021 LCI car; the maintainer's is a
@@ -953,14 +1192,19 @@ def hero_lci_issues(words=None, state_words=None, source_text=None,
     issues = []
     for screen in HERO_LCI_SCREENS:
         text = words.get(screen, '')
-        for req in ('2021 LCI lineart', 'your car', 'pre-LCI'):
+        # C19-02: likeness clause must be declared (and drawn --
+        # footer_caption/caption) on every hero screen, incl.
+        # onboarding bookends 21/25, not only 01/11.
+        for req in ('2021 LCI lineart', 'your car', 'pre-LCI',
+                    'likeness unverified'):
             if req not in text:
                 issues.append(f'{screen}: hero caption missing {req!r} '
                               '(art is 2021 LCI, the maintainer car pre-LCI, '
                               'R-C12-1)')
     for screen in HERO_LCI_STATES:
         text = state_words.get(screen, '')
-        for req in ('2021 LCI lineart', 'pre-LCI'):
+        for req in ('2021 LCI lineart', 'pre-LCI',
+                    'likeness unverified'):
             if req not in text:
                 issues.append(f'{screen}: hero caption missing '
                               f'{req!r} (R-C12-1/C15-03)')
@@ -1045,6 +1289,11 @@ DERIVATIVE_GITIGNORE = (
     'rounds/**/25-onboard-done*.png', 'rounds/**/hero-car*.png',
     'rounds/**/gallery-contact-sheet.png',
     'rounds/**/day-contact-sheet.png',
+    # Phase 20: before-copies of the personal hero variants under
+    # rounds/ were NOT covered (only screen names were), so a
+    # before-copy would have leaked a derivative render.
+    'rounds/**/mtools-picture-hero.png',
+    'rounds/**/MStrobe-59000-hero.png',
     'emulator-phase9/**/01-launcher*.png',
     'emulator-phase9/**/11-strobe*.png',
     'emulator-phase9/**/21-onboard-welcome*.png',
@@ -1072,7 +1321,8 @@ def derivative_issues(gitignore_text):
                 stem in ln for stem in
                 ('01-launcher', '11-strobe', '21-onboard',
                  '25-onboard', 'hero-car', 'contact-sheet',
-                 'hero-src', 'hero-art')):
+                 'hero-src', 'hero-art', 'picture-hero',
+                 '59000-hero')):
             issues.append(f'design/.gitignore: negation {ln!r} '
                           'un-ignores a derivative render (R-C12-2)')
     return issues
@@ -1149,6 +1399,109 @@ def hero_bundle_issues(truth):
             '(reference-only LCI lineart is design-only, '
             'never in bundles/public export)'
             for name in truth.get('hero_entries', [])]
+
+# Phase 20: personal hero variants (mtools-picture-hero /
+# MStrobe-59000-hero) were the only hero derivatives with no
+# in-image LCI label and no in-tree generator. Pin the generator:
+# hero_art.variants() must exist, write both files, burn the full
+# caption in, and refuse when the lineart is absent (a fallback
+# car under an LCI caption would be a false label). Phase 20
+# Fix2 (C20-02): the caption pin is an AST check of the
+# VARIANT_CAPTION assignment value + its draw sites, not a text
+# search -- the explanatory comment contains the full caption,
+# so a gutted assignment used to pass. C20-03: variants() must
+# gate on _all_art(('side', 'top')) before writing either file
+# (no half-regeneration).
+HERO_VARIANT_CAPTION = ('2021 LCI lineart \u00b7 your car pre-LCI '
+                        '\u00b7 likeness unverified')
+
+def hero_variant_issues(hero_art_text):
+    if hero_art_text is None:
+        return ['hero variants: hero_art.py not scanned '
+                '(caption pin, Phase 20)']
+    issues = []
+    for req in ('def variants():', 'mtools-picture-hero.png',
+                'MStrobe-59000-hero.png', 'lineart absent',
+                "_all_art(('side', 'top'))"):
+        if req not in hero_art_text:
+            issues.append(f'hero variants: hero_art.py missing '
+                          f'{req!r} (captioned personal variants, '
+                          'Phase 20)')
+    # C20-02: AST-check the assignment value (comments cannot
+    # satisfy it) and count real draw sites (Name loads), not
+    # textual mentions. Implicit/explicit string concatenation
+    # of literals is constant-folded.
+    def _const_str(node):
+        if isinstance(node, ast.Constant) and \
+                isinstance(node.value, str):
+            return node.value
+        if isinstance(node, ast.BinOp) and \
+                isinstance(node.op, ast.Add):
+            left, right = _const_str(node.left), _const_str(node.right)
+            if left is not None and right is not None:
+                return left + right
+        return None
+    try:
+        tree = ast.parse(hero_art_text)
+    except SyntaxError:
+        return issues + ['hero variants: hero_art.py unparseable '
+                         '(caption pin, C20-02)']
+    caption_value = None
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Assign) and any(
+                isinstance(tg, ast.Name) and
+                tg.id == 'VARIANT_CAPTION' for tg in node.targets):
+            caption_value = _const_str(node.value)
+    if caption_value != HERO_VARIANT_CAPTION:
+        issues.append('hero variants: VARIANT_CAPTION assignment '
+                      f'value {caption_value!r} != full caption '
+                      '(2021 LCI / pre-LCI / likeness unverified '
+                      'must be burned into both variants; a '
+                      'comment mention does not count, C20-02)')
+    draws = sum(1 for node in ast.walk(tree)
+                if isinstance(node, ast.Name) and
+                node.id == 'VARIANT_CAPTION' and
+                isinstance(node.ctx, ast.Load))
+    if draws < 2:
+        issues.append('hero variants: VARIANT_CAPTION drawn fewer '
+                      'than twice (both variants must carry it, '
+                      'Phase 20)')
+    return issues
+
+# Phase 20 contrast margin: WCAG body floor is 4.5, but every
+# shipped body pair already clears 5.5 (night min dim-on-panel-
+# focus, day min fault-on-panel-focus). Pin the margin so a
+# palette drift that eats it fails here, not at glare time.
+CONTRAST_MARGIN = 5.5
+
+def contrast_margin_issues(pairs, floor=CONTRAST_MARGIN):
+    return [f'{label}: {ratio(fg, bg):.2f}:1 below Phase 20 '
+            f'margin {floor}:1 (WCAG body floor is 4.5; margin '
+            'is the shipped truth, do not drift under it)'
+            for label, fg, bg, cls in pairs
+            if cls == 'body' and ratio(fg, bg) < floor]
+
+# Phase 20 touch exposure pin: 49/92 HU targets extend outside
+# the proven key row x316..1124 (touch beyond it UNVERIFIED).
+# This is an EXACT pin, not a ceiling (C20-04): geometry drift
+# in either direction -- worsening OR improving the exposure --
+# fails loudly and must be re-argued, not slip in under a
+# still-passing touch section (which only checks the inferred
+# design zone).
+TOUCH_EXPOSURE = (49, 92)
+
+def touch_exposure_issues(targets=None):
+    targets = TARGETS if targets is None else targets
+    all_hu = [t for ts in targets.values() for t in ts]
+    outside = sum(1 for _n, r, _k in all_hu
+                  if r[0] < KEYROW_X0 or r[2] > KEYROW_X1)
+    if (outside, len(all_hu)) != TOUCH_EXPOSURE:
+        return [f'touch exposure {outside}/{len(all_hu)} HU '
+                f'targets outside proven key row '
+                f'x{KEYROW_X0}..{KEYROW_X1}, want '
+                f'{TOUCH_EXPOSURE[0]}/{TOUCH_EXPOSURE[1]} '
+                '(Phase 20 pin; re-argue before moving)']
+    return []
 
 PHASE13_REQUIRED = ('capture protocol', 'controller is the fallback',
                     'hit slop', 'UNVERIFIED', '49/92',
@@ -1365,12 +1718,177 @@ def installer_day_tag_issues(source_text):
                 'starts 681; RC15-03)']
     return []
 
+# Phase 19 Fix2 (C19-01): living docs an implementer reads first
+# must carry current layout truth, not Phase-2 geometry/defaults.
+# Required strings pin DESIGN defaults/geometry/palette/font/
+# tap-demo and SCREEN-SPECS/BINDING hero provenance; stale forms
+# are in FORBIDDEN_DOC_TERMS. Only named docs present are checked,
+# so partial self-test doc dicts stay meaningful.
+DOC_TRUTH_REQUIRED = {
+    'DESIGN.md': ('| Gauges |', 'ECU1 (Rescan last)',
+                  '232\u00d7132', '496\u00d784', '96\u00d776',
+                  '300\u00d788', '124\u00d784', '392\u00d788',
+                  '#FF7887', 'Minimum on-screen text 14',
+                  'tap demo tile 444\u00d7180, unfocused',
+                  'historical Phase-1 only (RCD19-01)'),
+    'SCREEN-SPECS.md': ('hero car is sourced PNGWing 2021 LCI',
+                        'personal-use only, out of bundles/export'),
+    'BINDING-CONTRACTS.md': (
+        'hero car is sourced PNGWing 2021 LCI lineart',
+        'Tap demo focusable, first in order'),
+}
+def doc_truth_issues(doc_texts=None):
+    issues = []
+    for name, reqs in DOC_TRUTH_REQUIRED.items():
+        text = (doc_texts or {}).get(name)
+        if text is None:
+            continue
+        for req in reqs:
+            if req not in text:
+                issues.append(f'{name}: living-doc truth missing '
+                              f'{req!r} (C19-01)')
+    return issues
+
+# Phase 19 Fix2 (C19-03): tap qualification must reach the
+# gallery table and screen 22 headline/body, not only footers.
+# Gallery table cells (title/purpose/input/gate) may name the
+# Tap demo element, but any other tap claim needs the ? --
+# touch beyond x316..1124 is UNVERIFIED, controller proven.
+# Phase 20 Fix2 (C20-01): the REVERSED equivalence "Press = tap"
+# was banned nowhere -- it sat on screen 22 itself and in
+# DESIGN's touch spec, and DESIGN was not scanned at all. Both
+# directions (plus tap = focus / tap/Press / never one tap) are
+# now banned unqualified in render sources, declared words,
+# SCREEN-SPECS, BINDING-CONTRACTS and DESIGN's living sections
+# (top/design-system/touch + touch interaction spec + HU
+# onboarding; dated phase history stays historical).
+TAP_EQUIV_PATTERNS = (
+    r'\btap\s*=\s*Press\b',
+    r'\bPress\s*=\s*tap(?![?\w])',
+    r'\bPress\s+equals\s+tap(?![?\w])',
+    r'\btap\s*=\s*focus\b',
+    r'\btap/Press\b',
+    r'\(tap\s*=',
+    r'\bnever one tap(?![?\w])',
+    r'\bTap and Press are the same\b',
+    r'\btap equivalent\b')
+TAP_DOC_PATTERNS = TAP_EQUIV_PATTERNS + (
+    r'touch \+ controller, both first-class',
+    r'\(tap explains\)',
+    r'\btap (?:opens|explains|handler)\b',
+    r'\btap-(?:to|direct)\b')
+
+def _design_living_text(text):
+    """DESIGN.md living sections only (C20-01): everything up to
+    the historical hero section, the touch interaction spec and
+    the HU onboarding section. A text without those headings
+    (self-test fragment) is treated as living whole."""
+    def _slice(start_marker, end_marker):
+        a = text.find(start_marker)
+        if a < 0:
+            return ''
+        b = text.find(end_marker, a)
+        return text[a:] if b < 0 else text[a:b]
+    top_end = text.find('## Hero car')
+    parts = [text if top_end < 0 else text[:top_end],
+             _slice('### Touch interaction spec',
+                    '### New screens'),
+             _slice('### HU first-run onboarding',
+                    '### Iterations')]
+    return '\n'.join(parts)
+
+def tap_qualification_issues(gallery_text=None, source_text=None,
+                             words=None, doc_texts=None):
+    issues = []
+    # RCD19-02: gallery prose is scanned whole, not only
+    # table cells (a non-table "Tap tile" line used to
+    # pass).  Allowances are the element name (Tap demo /
+    # tap-demo), the qualified form (Tap?/tap?), and
+    # non-claim nouns (tap targets/claims, tappable).
+    for line in (gallery_text or '').splitlines():
+        scrubbed = re.sub(
+            r'\b[Tt]ap demo\b|\btap-demo\b|\btap targets\b'
+            r'|\btap claims\b|\btappable\b', '', line)
+        for m in re.finditer(r'\b[Tt]ap(?!\?)(?:s|ped|ping)?\b',
+                             scrubbed):
+            issues.append(
+                f'GALLERY.md: unqualified tap claim {m.group(0)!r} '
+                f'in {line.strip()[:60]!r} (touch UNVERIFIED, '
+                f'C19-03/RCD19-02)')
+    for where, text in (('render sources', source_text or ''),
+                        ('declared words',
+                         ' '.join((words or {}).values()))):
+        for bad in ('Tap, or turn the dial', 'Tap or turn the dial',
+                    'Tap an entry to open it'):
+            if bad in text:
+                issues.append(f'{where}: unqualified screen-22 tap '
+                              f'claim {bad!r} (C19-03)')
+        # C20-01: equivalence in either direction, drawn or
+        # declared (screen 22 body / layout WORDS mirror).
+        for pat in TAP_EQUIV_PATTERNS:
+            for m in re.finditer(pat, text):
+                issues.append(
+                    f'{where}: unqualified tap equivalence '
+                    f'{m.group(0)!r} (touch UNVERIFIED, C20-01)')
+    # RCD19-02 + C20-01: spec/binding equivalence prose and
+    # DESIGN living sections (phase history excluded, see
+    # _design_living_text).
+    doc_surfaces = [(name, (doc_texts or {}).get(name))
+                    for name in ('SCREEN-SPECS.md',
+                                 'BINDING-CONTRACTS.md')]
+    design_text = (doc_texts or {}).get('DESIGN.md')
+    if design_text is not None:
+        doc_surfaces.append(
+            ('DESIGN.md (living)',
+             _design_living_text(design_text)))
+    for name, text in doc_surfaces:
+        if text is None:
+            continue
+        for pat in TAP_DOC_PATTERNS:
+            for m in re.finditer(pat, text):
+                issues.append(
+                    f'{name}: unqualified tap equivalence '
+                    f'{m.group(0)!r} (touch UNVERIFIED, '
+                    f'RCD19-02/C20-01)')
+    return issues
+
+def legacy_mirror_issues(legacy_texts=None):
+    """RCD19-01: legacy Phase-1 HTML mirror + render.py
+    are outside the render-source list, so they carried
+    stale bare units / unqualified Tap / stale defaults
+    invisibly.  They are now labelled historical in
+    place (render.py behind a SystemExit guard) and this
+    scan pins label + guard + unit/Tap truth for every
+    legacy text handed in.  Only named texts present are
+    checked, so partial self-test dicts stay meaningful."""
+    issues = []
+    for name, text in (legacy_texts or {}).items():
+        if 'HISTORICAL' not in text:
+            issues.append(f'{name}: legacy Phase-1 text not '
+                          f'labelled HISTORICAL (RCD19-01)')
+        if name.endswith('render.py') and \
+                'historical Phase-1 geometry, retired' not in text:
+            issues.append('render.py: SystemExit guard missing '
+                          '(RCD19-01)')
+        # HTML tags between value and unit
+        # (&Delta; 0.3 <small>psi</small>) are markup,
+        # not a missing unit: strip tags for unit scan.
+        issues += [f'{name}: {i}' for i in
+                   unit_truth_issues(
+                       re.sub(r'<[^>]+>', ' ', text), {}, {})]
+        scrubbed = re.sub(r'\b[Tt]ap demo\b', '', text)
+        for m in re.finditer(r'\b[Tt]ap(?!\?)(?:s|ped|ping)?\b',
+                             scrubbed):
+            issues.append(f'{name}: unqualified tap claim '
+                          f'{m.group(0)!r} (RCD19-01)')
+    return issues
+
 def terminology_issues(words=None, installer_words=None,
                        gallery_text=None, gallery_dims=None,
                        doc_texts=None, state_words=None,
                        source_text=None, truth=None, guide_text=None,
                        gitignore_text=None, extra_texts=None,
-                       source_texts=None):
+                       source_texts=None, legacy_texts=None):
     words = WORDS if words is None else words
     installer_words = (INSTALLER_WORDS if installer_words is None
                        else installer_words)
@@ -1457,9 +1975,16 @@ def terminology_issues(words=None, installer_words=None,
                     'BINDING-CONTRACTS.md') if w in _texts))
     issues += hero_lci_issues(words, state_words, source_text,
                               source_texts=source_texts)
+    if source_texts is not None:
+        issues += hero_variant_issues(source_texts.get('hero_art.py'))
     if gitignore_text is not None:
         issues += derivative_issues(gitignore_text)
     issues += footer_legend_issues(source_text, words, state_words)
+    issues += unit_truth_issues(source_text, words, state_words)
+    issues += doc_truth_issues(doc_texts)
+    issues += tap_qualification_issues(gallery_text, source_text,
+                                       words, doc_texts)
+    issues += legacy_mirror_issues(legacy_texts)
     if source_text is not None:
         issues += mock_green_issues(source_text)
         issues += concept_button_issues(source_text)
@@ -1560,7 +2085,8 @@ def font_floor_issues(source_text, floor=14):
     contrast 36/36 is arithmetic, not rendered-legibility proof."""
     return [f'font size {n} below floor {floor}'
             for n in sorted({int(m) for m in re.findall(
-                r'\b(?:XB|B|SB|MD|MO)\((\d+)\)', source_text)})
+                r'\b(?:XB|B|SB|MD|MO)\s*\(\s*(\d+)\s*\)',
+                source_text)})
             if n < floor]
 
 # Phase 12 (R-CD-1/R-CD-2): primary-fill truth + installer step rail.
@@ -1876,6 +2402,69 @@ def self_test():
         ok = ok and good
         lines.append(f'- {label}: {"; ".join(iss[:2]) or "no issues"}'
                      f' | {"PASS" if good else "FAIL"}')
+    # Fix2 C18-04 negatives: synthetic dist pair; sidecar/entry/
+    # per-file-hash tampering must flag, clean pair must pass.
+    import hashlib as _hl, tempfile as _tf, zipfile as _zf
+    def _mk_bundle(dist, variant, payload=b'abc', extra=None,
+                   sidecar='ok'):
+        files = {'INSTALL.md': b'install',
+                 'apps/A/a.txt': payload}
+        man = {'variant': variant,
+               'bundle': 'mdeck-suite-9.9.9-rc1',
+               'groups': ['apps'],
+               'missing': [{'connector': 273}],
+               'apps': [{'connector': 260, 'menu_text': 'Gauges',
+                         'folder': 'A', 'group': 'apps',
+                         'bytes': 3, 'files': ['a.txt'],
+                         'redistribution': 'notice-preserved',
+                         'gateway_mode': 'pinned', 'note': ''}],
+               'files': {k: {'size': len(v),
+                             'sha256': _hl.sha256(v).hexdigest()}
+                         for k, v in files.items()}}
+        # manifest always describes payload b'abc' (tamper = zip
+        # bytes differ from manifest hash, same size)
+        man['files']['apps/A/a.txt'] = {
+            'size': 3, 'sha256': _hl.sha256(b'abc').hexdigest()}
+        raw = json.dumps(man, sort_keys=True).encode()
+        name = ('mdeck-suite-9.9.9-rc1-slim.zip' if variant == 'slim'
+                else 'mdeck-suite-9.9.9-rc1.zip')
+        path = os.path.join(dist, name)
+        with _zf.ZipFile(path, 'w') as z:
+            for k, v in files.items():
+                z.writestr(k, v)
+            if extra:
+                z.writestr(extra, b'x')
+            z.writestr('bundle-manifest.json', raw)
+            z.writestr('bundle-manifest.sha256',
+                       _hl.sha256(raw).hexdigest()
+                       + '  bundle-manifest.json\n')
+        if sidecar != 'missing':
+            digest = _hl.sha256(open(path, 'rb').read()).hexdigest()
+            if sidecar == 'bad':
+                digest = '0' * 64
+            with open(path + '.sha256', 'w') as fh:
+                fh.write(f'{digest}  {name}\n')
+    def _bundle_fixture(**kw):
+        with _tf.TemporaryDirectory() as dist:
+            _mk_bundle(dist, 'slim', **kw)
+            _mk_bundle(dist, 'full')
+            _t, _i = load_bundle_truth(dist)
+            return _i
+    for label, iss, want_bad in [
+            ('bundle sidecar+entries verified clean (C18-04)',
+             _bundle_fixture(), False),
+            ('bundle bad sidecar hash flagged (C18-04)',
+             _bundle_fixture(sidecar='bad'), True),
+            ('bundle missing sidecar flagged (C18-04)',
+             _bundle_fixture(sidecar='missing'), True),
+            ('bundle extra zip entry flagged (C18-04)',
+             _bundle_fixture(extra='apps/A/evil.txt'), True),
+            ('bundle entry hash mismatch flagged (C18-04)',
+             _bundle_fixture(payload=b'xyz'), True)]:
+        good = bool(iss) == want_bad
+        ok = ok and good
+        lines.append(f'- {label}: {"; ".join(iss[:2]) or "no issues"}'
+                     f' | {"PASS" if good else "FAIL"}')
     # Phase 11 negatives: grid / focus-pixel / font floor / counts
     import render2 as _r2
     _reg = None
@@ -1906,10 +2495,15 @@ def self_test():
             canvas.paste(ref, _BUNDLE_RAIL_CROP[:2])
             images[stem] = canvas
         return images
+    _footer_touch = (
+        "    # touch beyond key row UNVERIFIED\n"
+        "    touch_keys = ('Tap', 'Swipe')\n"
+        "    hints = [h for h in hints if h[0] not in touch_keys] + "
+        "[(k + '?', v) for k, v in hints if k in touch_keys]\n")
     _footer_clean = (
-        "def footer(d, hints, right=''):\n"
+        "def footer(d, hints, right=''):\n" + _footer_touch +
         "    txt(d, 38, 502, 'DISPLAY ONLY', XB(15), WARN)\n"
-        "def footer(d, p, hints, right=''):\n"
+        "def footer(d, p, hints, right=''):\n" + _footer_touch +
         "    txt(d, 38, 502, 'DISPLAY ONLY', XB(15), p['warn'])\n")
     _footer_chip = _footer_clean.replace(
         "txt(d, 38, 502, 'DISPLAY ONLY', XB(15), WARN)",
@@ -2006,6 +2600,125 @@ def self_test():
         ('hero LCI caption missing flagged',
          hero_lci_issues(words={**WORDS, '01-launcher':
                                 'Your car illustration'}), True),
+        ('hero likeness missing on 21 flagged (C19-02)',
+         hero_lci_issues(words={**WORDS, '21-onboard-welcome':
+                                '2021 LCI lineart your car pre-LCI'}),
+         True),
+        ('hero likeness missing on 25-day flagged (C19-02)',
+         hero_lci_issues(state_words={**STATE_WORDS,
+             'states/25-onboard-done-day':
+             '2021 LCI lineart your car pre-LCI'}), True),
+        ('living-doc stale hero/palette flagged (C19-01)',
+         terminology_issues(doc_texts={
+             'SCREEN-SPECS.md': 'hero car is an original '
+                                'stylized drawing',
+             'DESIGN.md': 'fault #FF5468'}), True),
+        ('living-doc truth clean (C19-01)',
+         doc_truth_issues({
+             'DESIGN.md': '| Gauges | ECU1 (Rescan last) '
+                          '232\u00d7132 496\u00d784 96\u00d776 '
+                          '300\u00d788 124\u00d784 392\u00d788 '
+                          '#FF7887 Minimum on-screen text 14 '
+                          'tap demo tile 444\u00d7180, unfocused '
+                          'historical Phase-1 only (RCD19-01)',
+             'SCREEN-SPECS.md': 'hero car is sourced PNGWing '
+                                '2021 LCI personal-use only, '
+                                'out of bundles/export',
+             'BINDING-CONTRACTS.md': 'hero car is sourced '
+                 'PNGWing 2021 LCI lineart Tap demo focusable, '
+                 'first in order'}), False),
+        ('gallery unqualified tap flagged (C19-03)',
+         tap_qualification_issues(
+             gallery_text='| 1 | `01-launcher.png` X | Y | '
+                          'Tap tile | Z |'), True),
+        ('gallery Tap? + Tap demo name clean (C19-03)',
+         tap_qualification_issues(
+             gallery_text='| 22 | `22-onboard-touch.png` '
+                          'tap? or turn | Y | Spatial Tap demo, '
+                          'Next | Z |'), False),
+        ('screen-22 unqualified headline flagged (C19-03)',
+         tap_qualification_issues(
+             source_text="hu_shell(2, 'Tap, or turn the dial')"),
+         True),
+        # RCD19-02: gallery prose + spec/binding equivalence
+        ('gallery non-table Tap tile flagged (RCD19-02)',
+         tap_qualification_issues(
+             gallery_text='Tap tile to open'), True),
+        ('gallery tap targets/claims prose clean (RCD19-02)',
+         tap_qualification_issues(
+             gallery_text='no Prev/Next tap targets; body tap '
+                          'claims qualified; not tappable; '
+                          'Tap? tile'), False),
+        ('spec tap=Press equivalence flagged (RCD19-02)',
+         tap_qualification_issues(doc_texts={
+             'SCREEN-SPECS.md': 'Elements (tap = Press):'}),
+         True),
+        ('binding tap explains flagged (RCD19-02)',
+         tap_qualification_issues(doc_texts={
+             'BINDING-CONTRACTS.md':
+                 'visible-disabled (tap explains)'}),
+         True),
+        ('spec/binding tap? equivalence clean (RCD19-02)',
+         tap_qualification_issues(doc_texts={
+             'SCREEN-SPECS.md':
+                 'Elements (tap? = Press if touch works):',
+             'BINDING-CONTRACTS.md':
+                 'Tap? = Press = long-press if touch works'}),
+         False),
+        # C20-01: reversed equivalence, every surface
+        ('source Press = tap flagged (C20-01)',
+         tap_qualification_issues(
+             source_text="'Rotate ring. Press = tap. Back.'"),
+         True),
+        ('source Press = tap? clean (C20-01)',
+         tap_qualification_issues(
+             source_text="'Rotate ring. Press = tap?. Back.'"),
+         False),
+        ('declared Press equals tap flagged (C20-01)',
+         tap_qualification_issues(
+             words={'22-onboard-touch': 'Press equals tap Back'}),
+         True),
+        ('spec Press = tap flagged (C20-01)',
+         tap_qualification_issues(doc_texts={
+             'SCREEN-SPECS.md': 'Press = tap equivalent'}),
+         True),
+        ('DESIGN living Press = tap flagged (C20-01)',
+         tap_qualification_issues(doc_texts={
+             'DESIGN.md': '## Touch\nPress = tap\n'
+                          '## Hero car\nhistorical'}),
+         True),
+        ('DESIGN touch-spec tap = focus flagged (C20-01)',
+         tap_qualification_issues(doc_texts={
+             'DESIGN.md': 'top\n## Hero car\nhist\n'
+                          '### Touch interaction spec (every '
+                          'screen)\ntap = focus + activate; '
+                          'tap/Press same; never one tap.\n'
+                          '### New screens\nx'}),
+         True),
+        ('DESIGN onboarding Press = tap flagged (C20-01)',
+         tap_qualification_issues(doc_texts={
+             'DESIGN.md': 'top\n## Hero car\nhist\n'
+                          '### HU first-run onboarding 21-25\n'
+                          'Press = tap\n### Iterations\nx'}),
+         True),
+        ('DESIGN historical Press = tap clean (C20-01)',
+         tap_qualification_issues(doc_texts={
+             'DESIGN.md': 'Press = tap? equivalent\n'
+                          '## Hero car\nPress = tap (old)'}),
+         False),
+        # RCD19-01 legacy mirror scan
+        ('legacy bare degree + Tap flagged (RCD19-01)',
+         legacy_mirror_issues(
+             {'mdeck.html': 'Oil 104\u00b0 Tap open'}), True),
+        ('legacy labelled + guard clean (RCD19-01)',
+         legacy_mirror_issues({
+             'mdeck.html': 'HISTORICAL Oil 104\u00b0C Tap? open',
+             'render.py': 'HISTORICAL historical Phase-1 '
+                          'geometry, retired 104\u00b0C'}),
+         False),
+        ('legacy render guard missing flagged (RCD19-01)',
+         legacy_mirror_issues(
+             {'render.py': 'HISTORICAL 104\u00b0C'}), True),
         ('derivative gitignore clean',
          derivative_issues('\n'.join(DERIVATIVE_GITIGNORE)), False),
         ('derivative gitignore missing pattern flagged',
@@ -2013,6 +2726,85 @@ def self_test():
         ('derivative gitignore negation flagged',
          derivative_issues('\n'.join(DERIVATIVE_GITIGNORE)
                            + '\n!/01-launcher.png\n'), True),
+        # Phase 20: hero variant caption / contrast margin /
+        # touch exposure pins
+        ('hero variant caption clean (Phase 20)',
+         hero_variant_issues(
+             "def variants():\n"
+             "    'mtools-picture-hero.png'\n"
+             "    'MStrobe-59000-hero.png'\n"
+             "    'lineart absent'\n"
+             "    _all_art(('side', 'top'))\n"
+             "    VARIANT_CAPTION = ('2021 LCI lineart \u00b7 '\n"
+             "                       'your car pre-LCI \u00b7 '\n"
+             "                       'likeness unverified')\n"
+             "    draw(VARIANT_CAPTION); draw(VARIANT_CAPTION)\n"),
+         False),
+        ('hero variant caption missing flagged (Phase 20)',
+         hero_variant_issues(
+             "def variants():\n"
+             "    'mtools-picture-hero.png'\n"
+             "    'MStrobe-59000-hero.png'\n"
+             "    'lineart absent'\n"), True),
+        ('hero variant generator missing flagged (Phase 20)',
+         hero_variant_issues('# no variants here\n'), True),
+        # C20-02: comment carries the full caption, value gutted
+        ('hero variant gutted caption flagged (C20-02)',
+         hero_variant_issues(
+             "def variants():\n"
+             "    'mtools-picture-hero.png'\n"
+             "    'MStrobe-59000-hero.png'\n"
+             "    'lineart absent'\n"
+             "    _all_art(('side', 'top'))\n"
+             "    # '2021 LCI lineart \u00b7 your car pre-LCI "
+             "\u00b7 likeness unverified'\n"
+             "    VARIANT_CAPTION = 'M5 F90'\n"
+             "    draw(VARIANT_CAPTION); draw(VARIANT_CAPTION)\n"),
+         True),
+        ('hero variant one draw flagged (C20-02)',
+         hero_variant_issues(
+             "def variants():\n"
+             "    'mtools-picture-hero.png'\n"
+             "    'MStrobe-59000-hero.png'\n"
+             "    'lineart absent'\n"
+             "    _all_art(('side', 'top'))\n"
+             "    VARIANT_CAPTION = ('2021 LCI lineart \u00b7 "
+             "your car pre-LCI \u00b7 likeness unverified')\n"
+             "    draw(VARIANT_CAPTION)  # VARIANT_CAPTION\n"),
+         True),
+        # C20-03: any-art gate (half-regeneration) must fail
+        ('hero variant any-art gate flagged (C20-03)',
+         hero_variant_issues(
+             "def variants():\n"
+             "    'mtools-picture-hero.png'\n"
+             "    'MStrobe-59000-hero.png'\n"
+             "    'lineart absent'\n"
+             "    _any_art(('side', 'top'))\n"
+             "    VARIANT_CAPTION = ('2021 LCI lineart \u00b7 "
+             "your car pre-LCI \u00b7 likeness unverified')\n"
+             "    draw(VARIANT_CAPTION); draw(VARIANT_CAPTION)\n"),
+         True),
+        ('derivative hero-variant rounds pattern flagged '
+         '(Phase 20)',
+         derivative_issues('\n'.join(
+             p for p in DERIVATIVE_GITIGNORE
+             if 'picture-hero' not in p)), True),
+        ('contrast margin clean (Phase 20)',
+         contrast_margin_issues(TEXT_PAIRS)
+         + contrast_margin_issues(DAY_TEXT_PAIRS), False),
+        ('contrast margin drift flagged (Phase 20)',
+         contrast_margin_issues(
+             [('dim drift', (110, 122, 140), (23, 32, 45),
+               'body')]), True),
+        ('contrast margin large exempt (Phase 20)',
+         contrast_margin_issues(
+             [('headline', (110, 122, 140), (23, 32, 45),
+               'large')]), False),
+        ('touch exposure pin clean (Phase 20)',
+         touch_exposure_issues(), False),
+        ('touch exposure drift flagged (Phase 20)',
+         touch_exposure_issues(
+             {'x': [('A', (196, 56, 400, 140), 'tap')]}), True),
         ('concept button with equivalent clean',
          concept_button_issues("i_btn(d, SEC, 'Print plan', "
                                "sub='CLI prints diff · no printer')"),
@@ -2150,6 +2942,77 @@ def self_test():
         ('footer legend undeclared flagged',
          footer_legend_issues(None, {'01-launcher': 'Tap open'},
                               {}), True),
+        # Phase 18 touch qualifier: one footer unqualified, and
+        # declared words without the qualifier, both flag.
+        ('footer touch qualifier one-sided flagged',
+         footer_legend_issues(
+             _footer_clean.replace(_footer_touch, '', 1), {}, {}),
+         True),
+        ('footer touch qualifier undeclared flagged',
+         footer_legend_issues(
+             None,
+             {'01-launcher': 'Display only footer legend'},
+             {}), True),
+        ('footer touch qualifier declared clean',
+         footer_legend_issues(
+             _footer_clean,
+             {'01-launcher': 'Display only footer legend '
+                             'touch unverified controller first'},
+             {}), False),
+        # Fix2 C18-01/02 negatives
+        ('footer Swipe hint flagged (C18-02)',
+         footer_legend_issues(
+             _footer_clean + "footer(d,[('Swipe','page')])\n",
+             {}, {}), True),
+        ('footer Press-explains hint flagged (C18-01)',
+         footer_legend_issues(
+             _footer_clean + "footer(d,[('Press','explains')])\n",
+             {}, {}), True),
+        ('declared Swipe claim flagged (C18-02)',
+         footer_legend_issues(
+             None,
+             {'02-boost': 'Display only footer legend touch '
+                          'unverified controller first Swipe page'},
+             {}), True),
+        # Phase 19 unit truth negatives + clean
+        ('bare degree flagged (P19)',
+         unit_truth_issues("'104\u00b0 / 96\u00b0'", {}, {}), True),
+        ('delta without psi flagged (P19)',
+         unit_truth_issues("'\u0394 0.3'", {}, {}), True),
+        ('declared temp/delta without unit flagged (P19)',
+         unit_truth_issues('', {'02-boost': 'Oil 104 delta 0.3'},
+                           {}), True),
+        ('explicit degC/psi clean (P19)',
+         unit_truth_issues("'104\u00b0C' '\u0394 -- psi'",
+                           {'02-boost': 'Oil 104 \u00b0C '
+                                        'delta -- psi'}, {}),
+         False),
+        # RCD19-03 escape/entity + declared variants
+        ('escape bare degree flagged (RCD19-03)',
+         unit_truth_issues(r"'104\u00b0 / 96\u00b0'", {}, {}),
+         True),
+        ('entity bare degree flagged (RCD19-03)',
+         unit_truth_issues("'104&deg; / 96&deg;C'", {}, {}),
+         True),
+        ('escape delta without psi flagged (RCD19-03)',
+         unit_truth_issues(r"'\u0394 0.3'", {}, {}), True),
+        ('declared oil/Oil:/Delta variants flagged (RCD19-03)',
+         unit_truth_issues('', {'02-boost':
+                                'oil 104 Oil: 104 Delta 0.3'},
+                           {}), True),
+        ('escape/entity explicit degC/psi clean (RCD19-03)',
+         unit_truth_issues(r"'104\u00b0C' '104&deg;C' "
+                           r"'\u0394 -- psi'",
+                           {'02-boost': 'oil: 104 \u00b0C '
+                                        'Delta: -- psi'}, {}),
+         False),
+        ('declared Press-explains claim flagged (C18-01)',
+         footer_legend_issues(
+             None,
+             {'13-updates': 'Display only footer legend touch '
+                            'unverified controller first Press '
+                            'explains'},
+             {}), True),
     ]
     p11_cases += [
         # C15-01/CD14-01 four-leg guard + C15-02 drift pin
@@ -2225,6 +3088,36 @@ def self_test():
          decision_font_issues(f"'{SSH_LINE}', f)"), True),
         ('decision font ssh variable clean helper (RC16-02)',
          decision_font_issues(f"'{SSH_LINE}',\n SB(16)"), False),
+        # RD17-04: formatting forms judge like the plain form
+        ('decision font parenthesised flagged (RD17-04)',
+         decision_font_issues(
+             "txt(d, 0, 0, 'DISPLAY ONLY', (SB(14)), WARN)"), True),
+        ('decision font keyword flagged (RD17-04)',
+         decision_font_issues(
+             "txt(d, 0, 0, 'DISPLAY ONLY', font=SB(14))"), True),
+        ('decision font concatenated flagged (RD17-04)',
+         decision_font_issues(
+             "txt(d, 0, 0, 'DISPLAY ONLY', SB(1)+SB(4), WARN)"),
+         True),
+        ('decision font variable AST flagged (RD17-04)',
+         decision_font_issues(
+             "txt(d, 0, 0, 'DISPLAY ONLY', font_var, WARN)"), True),
+        ('decision font split-string ssh flagged (RD17-04)',
+         decision_font_issues(
+             "txt(d, 0, 0, %r + %r, SB(14), WARN)"
+             % (SSH_LINE[:40], SSH_LINE[40:])), True),
+        ('decision font implicit-concat ssh flagged (RD17-04)',
+         decision_font_issues(
+             "txt(d, 0, 0, %r %r, SB(14), WARN)"
+             % (SSH_LINE[:40], SSH_LINE[40:])), True),
+        ('decision font parenthesised 16 clean (RD17-04)',
+         decision_font_issues(
+             "txt(d, 0, 0, 'DISPLAY ONLY', (SB(16)), WARN)"), False),
+        ('decision font keyword 16 clean (RD17-04)',
+         decision_font_issues(
+             "txt(d, 0, 0, 'DISPLAY ONLY', font=SB(16))"), False),
+        ('font floor spaced helper flagged (RD17-04)',
+         font_floor_issues('SB( 13 )'), True),
         ('ssh dead-code draw flagged (RC16-02)',
          ssh_unlock_issues(
              source_text=SSH_LINE * 3,
@@ -2251,14 +3144,32 @@ def self_test():
         # RC16-01: dated phase-history line exempt, current not
         ('phase-history version exempt (RC16-01)',
          superseded_version_issues(
-             {'version': '9.3.13-rc1'},
+             {'version': '9.3.17-rc1'},
              {'doc': 'Phase 15 INTEGRATION historical, '
                      'relabelled since: then 9.3.12-rc1\n'
-                     'Bundle 9.3.13-rc1'}), False),
+                     'Bundle 9.3.17-rc1'}), False),
         ('current stale version still flagged (RC16-01)',
          superseded_version_issues(
-             {'version': '9.3.13-rc1'},
+             {'version': '9.3.17-rc1'},
              {'doc': 'Bundle 9.3.12-rc1 current'}), True),
+        # RD17-02: exemption is clause-scoped, not whole-line
+        ('phase-history mega-line stale clause flagged (RD17-02)',
+         superseded_version_issues(
+             {'version': '9.3.17-rc1'},
+             {'doc': 'Phase 14 INTEGRATION historical: shipped '
+                     '9.3.11-rc1, relabelled since; '
+                     'Bundle 9.3.12-rc1 current'}), True),
+        ('phase-history clause + current clean (RD17-02)',
+         superseded_version_issues(
+             {'version': '9.3.17-rc1'},
+             {'doc': 'Phase 14 INTEGRATION historical: shipped '
+                     '9.3.11-rc1, relabelled since; '
+                     'Bundle 9.3.17-rc1 current'}), False),
+        ('phase-history stale after period flagged (RD17-02)',
+         superseded_version_issues(
+             {'version': '9.3.17-rc1'},
+             {'doc': 'Phase 15 INTEGRATION historical, '
+                     'relabelled since. Bundle 9.3.12-rc1'}), True),
         # RC15-02: location pins (synthetic per-file sources)
         ('ssh location pins clean (RC15-02)',
          ssh_unlock_issues(
@@ -2422,6 +3333,9 @@ def main():
           f'{_outside_keyrow}/{len(_all_hu)} HU targets extend outside '
           f'it (design zone is inferred, touch beyond key row '
           f'UNVERIFIED, C12-02)')
+    for _iss in touch_exposure_issues():
+        fails.append(_iss)
+        print(f'- touch exposure pin: {_iss} | FAIL')
 
     # Phase 13: hit-slop + touch/controller parity census (HU only;
     # installer is a desktop mouse surface, no slop model).
@@ -2478,6 +3392,9 @@ def main():
     for r, label, need in sorted(worst):
         contrast_pass += r >= need
         print(f'- {label}: {r:.2f}:1 (need {need}) {"PASS" if r >= need else "FAIL"}')
+    for _iss in contrast_margin_issues(TEXT_PAIRS):
+        fails.append(_iss)
+        print(f'- contrast margin (Phase 20): {_iss} | FAIL')
 
     print('\n## Focus order (completeness, no traps, touch parity)')
     focus_pass = 0
@@ -2519,6 +3436,9 @@ def main():
         if r < need: fails.append(label)
         print(f'- {label}: {r:.2f}:1 (need {need}) '
               f'{"PASS" if r >= need else "FAIL"}')
+    for _iss in contrast_margin_issues(DAY_TEXT_PAIRS):
+        fails.append(_iss)
+        print(f'- day contrast margin (Phase 20): {_iss} | FAIL')
 
     print('\n## Dimensions (Phase 5 state renders in design/states/)')
     state_pass = 0
@@ -2720,6 +3640,16 @@ def main():
         _ep = os.path.join(design_dir, _en)
         _extra_texts[_en] = (open(_ep).read()
                              if os.path.exists(_ep) else '')
+    _legacy_texts = {}
+    for _ln in ('mdeck.html', '01-launcher.html',
+                '02-boost.html', '03-fullscan.html',
+                '04-settings.html', 'render.py'):
+        _lp = os.path.join(os.path.dirname(
+            os.path.abspath(__file__)), _ln)
+        # Missing legacy file must FAIL, not silently
+        # drop out of the scan (empty text has no label).
+        _legacy_texts[_ln] = (open(_lp).read()
+                              if os.path.exists(_lp) else '')
     term_issues = terminology_issues(gallery_text=_gallery_text,
                                      gallery_dims=_gallery_dims,
                                      doc_texts=_doc_texts,
@@ -2727,7 +3657,8 @@ def main():
                                      truth=_truth, guide_text=_guide_text,
                                      gitignore_text=_gitignore_text,
                                      extra_texts=_extra_texts,
-                                     source_texts=_src_texts)
+                                     source_texts=_src_texts,
+                                     legacy_texts=_legacy_texts)
     term_issues = list(_truth_issues) + term_issues
     _pm_path = os.path.join(design_dir, 'payload-resources',
                             'manifest.json')
