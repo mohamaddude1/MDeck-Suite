@@ -313,8 +313,8 @@ class TestParity(unittest.TestCase):
                  if l and not l.startswith("#")]
         # Exact total AND unique (R8): duplicates are inherited,
         # unique is the honest coverage figure.
-        self.assertEqual(len(lines), 1385)  # +27 P17 fix3
-        self.assertEqual(len(set(lines)), 1048)
+        self.assertEqual(len(lines), 1417)  # +27 P17 fix3 +26 RD17-01
+        self.assertEqual(len(set(lines)), 1058)
         self.assertEqual(len({l.split()[0] for l in lines}), 62)  # +xd_identity/strobe_pace_reset P17 fix3
 
     def test_gcc_parity(self):
